@@ -96,8 +96,13 @@ public class IronsSpellbooksProvider extends ISpellBookProvider<MaidIronsSpellDa
     }
 
     @Override
+    protected void onDataCreated(EntityMaid maid, MaidIronsSpellData data) {
+        data.bindSyncedSpellData(maid);
+    }
+
+    @Override
     public void onMaidJoin(EntityMaid maid) {
-        MaidIronsSpellData data = getData(maid);
+        MaidIronsSpellData data = getExistingData(maid);
         if (data != null) {
             data.bindSyncedSpellData(maid);
         }
@@ -292,7 +297,7 @@ public class IronsSpellbooksProvider extends ISpellBookProvider<MaidIronsSpellDa
      */
     @Override
     public void processContinuousCasting(EntityMaid maid) {
-        MaidIronsSpellData data = getData(maid);
+        MaidIronsSpellData data = getExistingData(maid);
         if (data == null || !data.isCasting() || data.getCurrentCastingSpell() == null) {
             return;
         }
@@ -354,7 +359,7 @@ public class IronsSpellbooksProvider extends ISpellBookProvider<MaidIronsSpellDa
      */
     @Override
     public void stopCasting(EntityMaid maid) {
-        MaidIronsSpellData data = getData(maid);
+        MaidIronsSpellData data = getExistingData(maid);
         if (data == null || !data.isCasting() || data.getCurrentCastingSpell() == null) {
             return;
         }
@@ -365,7 +370,7 @@ public class IronsSpellbooksProvider extends ISpellBookProvider<MaidIronsSpellDa
 
     @Override
     public boolean shouldStopWhenTargetInvalid(EntityMaid maid) {
-        MaidIronsSpellData data = getData(maid);
+        MaidIronsSpellData data = getExistingData(maid);
         return data == null || !data.hasRecastSession();
     }
 

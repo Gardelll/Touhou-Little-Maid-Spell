@@ -4866,6 +4866,8 @@ public class MagicalWinefoxBossEntity extends AbstractSpellCastingMob
             return;
         }
         BossLifecycleAccess.withAuthorizedTeardown(this, RemovalReason.DISCARDED, () -> {
+            WinefoxChallengeProgress.clearChallengeActive(this.getServer(), this.challengerId);
+            this.challengerId = null;
             this.recallSummons();
             this.releaseRetiredMaids();
             this.bossEvent.removeAllPlayers();

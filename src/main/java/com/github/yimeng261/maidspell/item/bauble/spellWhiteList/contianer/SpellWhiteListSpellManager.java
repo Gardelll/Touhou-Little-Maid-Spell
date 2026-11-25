@@ -6,10 +6,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
-import io.redspace.ironsspellbooks.api.spells.SpellSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
@@ -109,27 +108,48 @@ public class SpellWhiteListSpellManager {
     }
 
     /**
+     * 安全检查物品是否为 Iron's Spellbooks 法术容器（软依赖隔离）。
+     */
+    public static boolean isSpellContainer(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !ModList.get().isLoaded("irons_spellbooks")) {
+            return false;
+        }
+        return IronsSpellbooksBridge.isSpellContainer(stack);
+    }
+
+    /**
      * 从ItemStackHandler中的卷轴提取法术ID
      */
     private static List<String> extractSpellIdsFromScrolls(ItemStackHandler scrollHandler) {
         List<String> spellIds = new ArrayList<>();
+        if (!ModList.get().isLoaded("irons_spellbooks")) {
+            return spellIds;
+        }
+        IronsSpellbooksBridge.extractSpellIds(scrollHandler, spellIds);
+        return spellIds;
+    }
 
-        for (int i = 0; i < scrollHandler.getSlots(); i++) {
-            ItemStack stack = scrollHandler.getStackInSlot(i);
-            if (!stack.isEmpty() && ISpellContainer.isSpellContainer(stack)) {
-                ISpellContainer container = ISpellContainer.get(stack);
-                if (!container.isEmpty()) {
-                    SpellSlot[] scrollSpells = container.getAllSpells();
-                    for (SpellSlot spellSlot : scrollSpells) {
-                        if (spellSlot != null && spellSlot.getSpell() != null) {
-                            spellIds.add(spellSlot.getSpell().getSpellId());
+    private static final class IronsSpellbooksBridge {
+        private static boolean isSpellContainer(ItemStack stack) {
+            return io.redspace.ironsspellbooks.api.spells.ISpellContainer.isSpellContainer(stack);
+        }
+
+        private static void extractSpellIds(ItemStackHandler scrollHandler, List<String> spellIds) {
+            for (int i = 0; i < scrollHandler.getSlots(); i++) {
+                ItemStack stack = scrollHandler.getStackInSlot(i);
+                if (!stack.isEmpty() && io.redspace.ironsspellbooks.api.spells.ISpellContainer.isSpellContainer(stack)) {
+                    io.redspace.ironsspellbooks.api.spells.ISpellContainer container =
+                            io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(stack);
+                    if (!container.isEmpty()) {
+                        for (io.redspace.ironsspellbooks.api.spells.SpellSlot spellSlot : container.getAllSpells()) {
+                            if (spellSlot != null && spellSlot.getSpell() != null) {
+                                spellIds.add(spellSlot.getSpell().getSpellId());
+                            }
                         }
                     }
                 }
             }
         }
-
-        return spellIds;
     }
 
     /**

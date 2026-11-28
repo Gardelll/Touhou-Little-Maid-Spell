@@ -1,6 +1,7 @@
 package com.github.yimeng261.maidspell.compat.irons_spellbooks.entity.spell;
 
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.util.MathUtil;
+import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidModelPackInstaller;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -16,8 +17,8 @@ import java.util.TreeMap;
 
 /** 在第 13 秒采样的释放变换，此时设计好的手部与标记尚未复位。 */
 public final class PalmBlackHoleLocatorPose {
-    private static final String ROOT = "/assets/touhou_little_maid_spell/tlm_custom_pack/"
-            + "star_witch_winefox-1.0.0/assets/touhou_little_maid_spell/";
+    private static final String ROOT = TouhouLittleMaidModelPackInstaller.RESOURCE_ROOT
+            + "assets/touhou_little_maid_spell/";
     private static final Matrix4f TOP_POSE = loadTopPose();
 
     private PalmBlackHoleLocatorPose() {

@@ -77,7 +77,8 @@ public class IronsSpellbooksProvider extends ISpellBookProvider<MaidIronsSpellDa
     private static List<String> cachedBlacklistSource;
     private static IdMatcher cachedBlacklist = IdMatcher.empty();
 
-    private static synchronized IdMatcher spellBlacklist() {
+    /** 女仆施法和万法酒狐模仿法术共用，配置每变一次只重编一次正则、只记一次无效正则的警告 */
+    public static synchronized IdMatcher spellBlacklist() {
         List<String> source = Config.ironsSpellBlacklist;
         if (source != cachedBlacklistSource) {
             cachedBlacklist = IdMatcher.from(source);

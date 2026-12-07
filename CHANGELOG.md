@@ -82,9 +82,9 @@
   Fixed the oath's Soul Spell and cake being lost when the challenger was offline when the Stellar Witch threw the
   Soul Spell, or logged out before receiving it; they are now handed over the next time the challenger logs in
 
-- 修复星之魔女会模仿挑战者的点石成掘、幽冥锤等破坏地形的法术，以及回溯、传送门、口袋维度、召唤骏马等传送或召唤法术的问题；她也不再模仿 `combat.toml` 中 `spellBlacklist` 列出的法术，模仿的法术施放出错时不再卡在施法状态 /
+- 修复星之魔女会模仿挑战者的点石成掘、幽冥锤等破坏地形的法术，以及回溯、传送门、口袋维度、天使之翼、召唤骏马等传送、飞行或召唤法术的问题；她也不再模仿 `combat.toml` 中 `spellBlacklist` 列出的法术，模仿的法术施放出错时不再卡在施法状态 /
   Fixed the Stellar Witch imitating the challenger's terrain-breaking spells such as Touch Dig and Spectral Hammer,
-  and teleporting or summoning spells such as Recall, Portal, Pocket Dimension and Summon Horse; she also no longer
+  and teleporting, flight or summoning spells such as Recall, Portal, Pocket Dimension, Angel Wings and Summon Horse; she also no longer
   imitates spells listed in `spellBlacklist` in `combat.toml`, and no longer gets stuck casting when an imitated spell
   fails with an error
 

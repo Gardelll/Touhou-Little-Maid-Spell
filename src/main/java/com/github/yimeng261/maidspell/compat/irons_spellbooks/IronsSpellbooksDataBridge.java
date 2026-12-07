@@ -9,6 +9,8 @@ import net.minecraft.world.entity.LivingEntity;
  * <p>
  * 本类只在 Iron's Spellbooks 已加载时才会被访问（由调用方通过 ModList 守卫），
  * 因此不会在 ISS 缺失时触发 NoClassDefFoundError。
+ * <p>
+ * 这里只查询不建档：铁魔法数据只能在女仆拿到法术书时创建，才会触发 onDataCreated 绑定施法同步数据。
  */
 public final class IronsSpellbooksDataBridge {
 
@@ -16,12 +18,15 @@ public final class IronsSpellbooksDataBridge {
     }
 
     public static LivingEntity getOriginTarget(EntityMaid maid) {
-        MaidIronsSpellData data = MaidIronsSpellData.getOrCreate(maid);
-        return data.getOriginTarget();
+        MaidIronsSpellData data = MaidIronsSpellData.get(maid.getUUID());
+        return data == null ? null : data.getOriginTarget();
     }
 
     public static boolean isSpecialOwnerCastCase(EntityMaid maid) {
-        MaidIronsSpellData data = MaidIronsSpellData.getOrCreate(maid);
+        MaidIronsSpellData data = MaidIronsSpellData.get(maid.getUUID());
+        if (data == null) {
+            return false;
+        }
         LivingEntity originTarget = data.getOriginTarget();
         return data.isCastingAtOwner() && originTarget != null && originTarget != maid.getOwner();
     }

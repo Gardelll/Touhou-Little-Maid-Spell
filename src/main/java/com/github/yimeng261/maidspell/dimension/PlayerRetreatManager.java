@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import com.github.yimeng261.maidspell.player.OfflinePlayerDataScan;
+import com.github.yimeng261.maidspell.player.ChunkLoadingData;
+import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCoreBauble;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.dimension.accessor.MinecraftServerAccessor;
@@ -308,8 +311,11 @@ public class PlayerRetreatManager {
             }
         });
         server.getPlayerList().getPlayers().forEach(player -> protectedPlayers.add(player.getUUID()));
-        // 离线玩家停在哪个维度这里查不到，过期记录先不清理，免得删掉仍停在归隐之地的玩家的记录
         int cleanedMetadata = 0;
+        if (Config.retreatRecordRetentionDays > 0) {
+            long retentionMillis = TimeUnit.DAYS.toMillis(Config.retreatRecordRetentionDays);
+            cleanedMetadata = data.cleanupOldDimensions(retentionMillis, protectedPlayers);
+        }
 
         if (!isActiveSession(server, epoch)) {
             return;
@@ -452,6 +458,28 @@ public class PlayerRetreatManager {
     private static PlayerDataRetreatReferences scanRetreatDimensionsFromPlayerData(MinecraftServer server) {
         Map<ResourceKey<Level>, UUID> retreatDimensions = new LinkedHashMap<>();
         Set<UUID> referencedPlayers = new HashSet<>();
+        OfflinePlayerDataScan.playerDimensions(server).forEach((playerUUID, dimensionKey) -> {
+            if (TheRetreatDimension.isRetreatDimension(dimensionKey.identifier())) {
+                collectRetreatReference(dimensionKey, playerUUID, retreatDimensions, referencedPlayers);
+            }
+        });
+
+        // 单人或局域网房主的玩家数据不在普通玩家存档的扫描结果里，需单独取
+        OfflinePlayerDataScan.HostPlayerDimension host = OfflinePlayerDataScan.hostPlayerDimension(server);
+        if (host != null && TheRetreatDimension.isRetreatDimension(host.dimension().identifier())) {
+            collectRetreatReference(host.dimension(), host.player(), retreatDimensions, referencedPlayers);
+        }
+
+        // 锚定核心女仆所在的归隐之地也要预载，否则其中的强加载区块开服后不会恢复
+        ChunkLoadingData.collectAllByOwner(server).forEach((owner, anchors) -> {
+            for (ChunkLoadingData.LevelAndChunkPos anchor : anchors.values()) {
+                ResourceKey<Level> anchorKey = anchor.levelKey();
+                if (TheRetreatDimension.isRetreatDimension(anchorKey.identifier())) {
+                    retreatDimensions.putIfAbsent(anchorKey, resolvePlayerDimensionOwner(anchorKey, owner));
+                }
+            }
+        });
+
         return new PlayerDataRetreatReferences(retreatDimensions, referencedPlayers);
     }
 
@@ -540,6 +568,7 @@ public class PlayerRetreatManager {
             }
 
             boolean busy = !level.players().isEmpty()
+                    || AnchorCoreBauble.hasTicketInDimension(dimensionKey)
                     || RetreatManager.hasActiveWorkInDimension(dimensionKey);
             if (busy) {
                 PRIVATE_IDLE_SINCE_TICK.remove(dimensionKey);

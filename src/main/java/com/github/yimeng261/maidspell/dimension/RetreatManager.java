@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import com.github.yimeng261.maidspell.utils.PortableTimerMath;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
@@ -90,7 +91,7 @@ public class RetreatManager {
 
         boolean isExpiredNegative(long currentTime) {
             return position == null
-                    && currentTime - timestamp >= NEGATIVE_CACHE_TTL_TICKS;
+                    && PortableTimerMath.saturatingSubtract(currentTime, timestamp) >= NEGATIVE_CACHE_TTL_TICKS;
         }
     }
 

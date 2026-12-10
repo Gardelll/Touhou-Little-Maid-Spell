@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import com.github.yimeng261.maidspell.utils.MaidHardRemovalProtection;
 import net.minecraft.core.UUIDUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -149,7 +150,7 @@ final class RetreatImprintJournal {
         for (UUID id : maidIds) {
             Entity maid = target.getEntity(id);
             if (maid instanceof EntityMaid copy) {
-                copy.discard();
+                MaidHardRemovalProtection.runAuthorizedRemoval(copy, copy::discard);
                 if (!copy.isRemoved() || target.getEntity(id) == copy) {
                     throw new IllegalStateException("Could not remove retreat imprint maid " + id);
                 }

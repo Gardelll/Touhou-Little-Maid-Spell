@@ -1,18 +1,23 @@
 package com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal;
 
 import com.github.yimeng261.maidspell.Config;
+import com.github.yimeng261.maidspell.utils.SyncedAttributes;
 import com.github.yimeng261.maidspell.utils.TooltipHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 梦云水晶 - 顶级女仆综合型饰品
@@ -20,8 +25,9 @@ import java.util.List;
  */
 public class DreamCatCrystal extends Item {
 
-    public DreamCatCrystal() {
+    public DreamCatCrystal(Identifier id) {
         super(new Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id))
                 .stacksTo(1)
                 .rarity(Rarity.EPIC)
         );
@@ -34,13 +40,14 @@ public class DreamCatCrystal extends Item {
 
     @Override
     public void appendHoverText(@Nonnull ItemStack stack, @Nonnull TooltipContext context,
-                                @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
+                                @Nonnull TooltipDisplay display, @Nonnull Consumer<Component> tooltip,
+                                @Nonnull TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
         List<Component> detailLines = new ArrayList<>();
         detailLines.add(Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc5_base")
                 .withStyle(ChatFormatting.GOLD));
-        if (IronsSpellbooksCompat.isLoaded()) {
-            detailLines.add(Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc5_iss")
+        if (!SyncedAttributes.selected().isEmpty()) {
+            detailLines.add(Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc5_synced_attributes")
                     .withStyle(ChatFormatting.GOLD));
         }
         detailLines.add(Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc6")
@@ -62,7 +69,7 @@ public class DreamCatCrystal extends Item {
         detailLines.add(Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc12")
                 .withStyle(ChatFormatting.BLUE));
 
-        TooltipHelper.addShiftTooltip(tooltip,
+        TooltipHelper.addShiftTooltip(tooltip, flag,
                 List.of(
                         Component.translatable("item.touhou_little_maid_spell.dream_cat_crystal.desc1")
                                 .withStyle(ChatFormatting.AQUA),

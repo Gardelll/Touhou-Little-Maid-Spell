@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.anchorCore;
 
+import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.bauble.BaubleManager;
@@ -7,24 +8,29 @@ import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.api.AnchorCoreWhitelist;
 import com.github.yimeng261.maidspell.api.entity.AnchoredEntityMaid;
-import com.github.yimeng261.maidspell.event.AnchorTrackingEvents;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.player.ChunkLoadingData;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
 import com.github.yimeng261.maidspell.utils.MaidHardRemovalProtection;
 import it.unimi.dsi.fastutil.Pair;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.common.world.chunk.TicketHelper;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +45,7 @@ import java.util.UUID;
  */
 public class AnchorCoreBauble implements IMaidBauble {
     private static final TicketController CHUNK_TICKET_CONTROLLER = new TicketController(
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "anchor_core"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "anchor_core"),
             AnchorCoreBauble::validateTickets);
     private static final int TICKET_CHECK_INTERVAL_TICKS = 20;
 
@@ -48,8 +54,26 @@ public class AnchorCoreBauble implements IMaidBauble {
 
     private final Map<UUID, Pair<ServerLevel, ChunkPos>> maidLastKnownChunkPos = new HashMap<>();
 
+    public static final Identifier ANCHORED_ATTACHMENT_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_anchored");
+    /** 女仆是否处于锚定状态；不存盘（由锚定核心每刻重算），同步给能看到女仆的客户端。 */
+    public static final AttachmentType<Boolean> ANCHORED_ATTACHMENT = AttachmentType.builder(() -> false)
+            .sync(ByteBufCodecs.BOOL)
+            .build();
+
+    public static final DeferredRegister<TicketType> TICKET_TYPES =
+            DeferredRegister.create(Registries.TICKET_TYPE, MaidSpellMod.MOD_ID);
+    /** 锚定女仆所在区块的临时加载票据，女仆 tick 起来后由锚定核心接手强加载。 */
+    private static final DeferredHolder<TicketType, TicketType> TEMPORARY_TICKET = TICKET_TYPES.register("maid_anchor",
+            () -> new TicketType(300L, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION));
+    private static final int TEMPORARY_TICKET_RADIUS = 3;
+
     public static void registerTicketController(RegisterTicketControllersEvent event) {
         event.register(CHUNK_TICKET_CONTROLLER);
+    }
+
+    /** 临时把一个区块加载到实体可以 tick 的程度，到期自动失效。 */
+    public static void addTemporaryTicket(ServerLevel level, ChunkPos chunkPos) {
+        level.getChunkSource().addTicketWithRadius(TEMPORARY_TICKET.get(), chunkPos, TEMPORARY_TICKET_RADIUS);
     }
 
     /**
@@ -61,9 +85,9 @@ public class AnchorCoreBauble implements IMaidBauble {
         helper.getEntityTickets().forEach((maidId, tickets) -> {
             ChunkLoadingData.LevelAndChunkPos record = records.get(maidId);
             boolean recordedHere = record != null && record.levelKey().equals(level.dimension());
-            long recordedChunk = recordedHere ? ChunkPos.asLong(record.chunkX(), record.chunkZ()) : 0L;
+            long recordedChunk = recordedHere ? ChunkPos.pack(record.chunkX(), record.chunkZ()) : 0L;
             for (boolean ticking : new boolean[] {false, true}) {
-                for (long chunk : ticking ? tickets.ticking() : tickets.nonTicking()) {
+                for (long chunk : tickets.getChunks(ticking)) {
                     if (record != null && (!recordedHere || chunk != recordedChunk)) {
                         helper.removeTicket(maidId, chunk, ticking);
                     } else {
@@ -101,7 +125,7 @@ public class AnchorCoreBauble implements IMaidBauble {
         Global.LOGGER.debug("强制加载女仆 {} 位置更新区块 {}", maidId, maid.chunkPosition());
         setChunkForced(maidId, currentLevelAndChunkPos, true);
         maidLastKnownChunkPos.put(maidId, currentLevelAndChunkPos);
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = OwnerLookup.ownerUuid(maid);
         if (ownerId == null) {
             // 无主女仆没有记录，重启后靠持久票据和周期校验
             return;
@@ -109,7 +133,7 @@ public class AnchorCoreBauble implements IMaidBauble {
         // 不论主人在不在线都跟着女仆转移强加载，主人离线时记录先存为待变更
         MinecraftServer server = serverLevel.getServer();
         var record = new ChunkLoadingData.LevelAndChunkPos(serverLevel.dimension(),
-                maid.chunkPosition().x, maid.chunkPosition().z);
+                maid.chunkPosition().x(), maid.chunkPosition().z());
         if (levelAndChunkPos == null) {
             releaseStaleRecordedChunk(server, ownerId, maidId, record);
         }
@@ -136,7 +160,7 @@ public class AnchorCoreBauble implements IMaidBauble {
             return;
         }
         MaidHardRemovalProtection.rememberProtected(maid);
-        AnchorTrackingEvents.updateEquipped(maid, true);
+        // 接缝（客户端）：AnchorTrackingEvents.updateEquipped(maid, true);
     }
 
     @Override
@@ -145,7 +169,7 @@ public class AnchorCoreBauble implements IMaidBauble {
             return;
         }
         MaidHardRemovalProtection.forgetRegistration(maid);
-        AnchorTrackingEvents.updateEquipped(maid, false);
+        // 接缝（客户端）：AnchorTrackingEvents.updateEquipped(maid, false);
         AnchoredEntityMaid anchoredEntityMaid = (AnchoredEntityMaid) maid;
         anchoredEntityMaid.maidSpell$setAnchored(false);
         releaseChunkLoading(maid);
@@ -163,9 +187,9 @@ public class AnchorCoreBauble implements IMaidBauble {
             return;
         }
 
-        UUID ownerId = maid.getOwnerUUID();
-        if (ownerId != null && maid.getServer() != null) {
-            ChunkLoadingData.removeRecord(maid.getServer(), ownerId, maid.getUUID());
+        UUID ownerId = OwnerLookup.ownerUuid(maid);
+        if (ownerId != null && maid.level().getServer() != null) {
+            ChunkLoadingData.removeRecord(maid.level().getServer(), ownerId, maid.getUUID());
         }
 
         var levelAndChunkPos = maidLastKnownChunkPos.remove(maid.getUUID());
@@ -177,7 +201,7 @@ public class AnchorCoreBauble implements IMaidBauble {
 
     private void setChunkForced(UUID maidId, Pair<ServerLevel, ChunkPos> levelAndChunkPos, boolean add) {
         ServerLevel level = levelAndChunkPos.first();
-        setChunkForced(level, new AnchorTicket(level.dimension(), maidId, levelAndChunkPos.second().toLong(), true), add);
+        setChunkForced(level, new AnchorTicket(level.dimension(), maidId, levelAndChunkPos.second().pack(), true), add);
     }
 
     private static void setChunkForced(ServerLevel level, AnchorTicket ticket, boolean add) {
@@ -192,8 +216,8 @@ public class AnchorCoreBauble implements IMaidBauble {
 
     /** 锚定核心是否正用这只女仆的票据强加载该区块。 */
     public static boolean hasTicket(ResourceKey<Level> dimension, UUID maidId, ChunkPos chunk) {
-        return ACTIVE_TICKETS.contains(new AnchorTicket(dimension, maidId, chunk.toLong(), true))
-                || ACTIVE_TICKETS.contains(new AnchorTicket(dimension, maidId, chunk.toLong(), false));
+        return ACTIVE_TICKETS.contains(new AnchorTicket(dimension, maidId, chunk.pack(), true))
+                || ACTIVE_TICKETS.contains(new AnchorTicket(dimension, maidId, chunk.pack(), false));
     }
 
     /** 锚定核心是否还在该维度挂着票据，含读档恢复后尚未校验的票据；有票据的私人归隐之地不能卸载回收。 */
@@ -235,9 +259,9 @@ public class AnchorCoreBauble implements IMaidBauble {
         if (level == null || !ACTIVE_TICKETS.contains(ticket)) {
             return;
         }
-        ChunkPos chunkPos = new ChunkPos(ticket.chunk());
+        ChunkPos chunkPos = ChunkPos.unpack(ticket.chunk());
         Entity entity = level.getEntity(ticket.maidId());
-        if (entity == null && !(level.hasChunk(chunkPos.x, chunkPos.z) && level.areEntitiesLoaded(ticket.chunk()))) {
+        if (entity == null && !(level.hasChunk(chunkPos.x(), chunkPos.z()) && level.areEntitiesLoaded(ticket.chunk()))) {
             return;
         }
         if (entity instanceof EntityMaid maid && isAnchored(maid)) {
@@ -255,12 +279,12 @@ public class AnchorCoreBauble implements IMaidBauble {
         releaseTicket(level, ticket);
         if (!isAnchoredAnywhere(server, ticket.maidId())) {
             removeRecordsPointingAt(server, ticket.maidId(),
-                    new ChunkLoadingData.LevelAndChunkPos(ticket.dimension(), chunkPos.x, chunkPos.z));
+                    new ChunkLoadingData.LevelAndChunkPos(ticket.dimension(), chunkPos.x(), chunkPos.z()));
         }
     }
 
     private void releaseTicket(ServerLevel level, AnchorTicket ticket) {
-        maidLastKnownChunkPos.remove(ticket.maidId(), Pair.of(level, new ChunkPos(ticket.chunk())));
+        maidLastKnownChunkPos.remove(ticket.maidId(), Pair.of(level, ChunkPos.unpack(ticket.chunk())));
         setChunkForced(level, ticket, false);
     }
 
@@ -302,7 +326,7 @@ public class AnchorCoreBauble implements IMaidBauble {
     }
 
     public static void clearCompound(CompoundTag compound) {
-        for (String key : new java.util.ArrayList<>(compound.getAllKeys())) {
+        for (String key : new java.util.ArrayList<>(compound.keySet())) {
             compound.remove(key);
         }
     }

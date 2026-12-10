@@ -2,12 +2,13 @@ package com.github.yimeng261.maidspell.player;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -30,12 +31,12 @@ import java.util.function.Supplier;
 public record ChunkLoadingData(Map<UUID, LevelAndChunkPos> maidChunks) {
     private static final Supplier<ChunkLoadingData> DEFAULT_FACTORY = () -> new ChunkLoadingData(new HashMap<>());
 
-    private static final Codec<ChunkLoadingData> CODEC = RecordCodecBuilder.create(instance ->
+    private static final MapCodec<ChunkLoadingData> CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(
                     Codec.unboundedMap(UUIDUtil.STRING_CODEC, LevelAndChunkPos.CODEC).fieldOf("maidChunks").forGetter(ChunkLoadingData::maidChunks)
             ).apply(instance, instance.stable(map -> new ChunkLoadingData(new HashMap<>(map)))));
 
-    public static final ResourceLocation ATTACHMENT_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid-chunks");
+    public static final Identifier ATTACHMENT_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid-chunks");
 
     public static final AttachmentType<ChunkLoadingData> ATTACHMENT_TYPE = AttachmentType.builder(ChunkLoadingData.DEFAULT_FACTORY)
             .serialize(ChunkLoadingData.CODEC)
@@ -45,9 +46,9 @@ public record ChunkLoadingData(Map<UUID, LevelAndChunkPos> maidChunks) {
 
     /** 从玩家存档 NBT 读出锚定记录；没有或解析失败时为空。 */
     public static Map<UUID, LevelAndChunkPos> readFromPlayerTag(CompoundTag playerTag) {
-        CompoundTag attachment = playerTag.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY)
-                .getCompound(ATTACHMENT_ID.toString());
-        return CODEC.parse(NbtOps.INSTANCE, attachment).result()
+        CompoundTag attachment = playerTag.getCompoundOrEmpty(AttachmentHolder.ATTACHMENTS_NBT_KEY)
+                .getCompoundOrEmpty(ATTACHMENT_ID.toString());
+        return CODEC.codec().parse(NbtOps.INSTANCE, attachment).result()
                 .map(ChunkLoadingData::maidChunks)
                 .orElseGet(Map::of);
     }
@@ -93,7 +94,7 @@ public record ChunkLoadingData(Map<UUID, LevelAndChunkPos> maidChunks) {
     /** 主人登录：把离线期间记下的待变更写进他身上的记录，之后以他身上的记录为准。 */
     public static void onOwnerLogin(ServerPlayer player) {
         OFFLINE_RECORDS.remove(player.getUUID());
-        AnchorPendingChangeData.apply(AnchorPendingChangeData.get(player.server).take(player.getUUID()),
+        AnchorPendingChangeData.apply(AnchorPendingChangeData.get(player.level().getServer()).take(player.getUUID()),
                 player.getData(ATTACHMENT_TYPE).maidChunks());
     }
 

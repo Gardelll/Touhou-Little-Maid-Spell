@@ -140,7 +140,7 @@ public class FestivalGreetingManager {
             }
 
             // 获取持久化数据
-            FestivalGreetingData data = FestivalGreetingData.get(player.getServer());
+            FestivalGreetingData data = FestivalGreetingData.get(player.level().getServer());
 
             // 检查所有节日
             for (Festival festival : FESTIVALS.values()) {

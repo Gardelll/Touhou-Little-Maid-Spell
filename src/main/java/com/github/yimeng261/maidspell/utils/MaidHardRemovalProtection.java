@@ -6,13 +6,10 @@ import com.github.yimeng261.maidspell.coremod.AnchorSectionMembership;
 import com.github.yimeng261.maidspell.mixin.accessor.AnchorEntityCallbackAccessor;
 import com.github.yimeng261.maidspell.mixin.accessor.AnchorPersistentManagerAccessor;
 import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCoreBauble;
-import com.github.yimeng261.maidspell.network.message.MaidClientRemovalGuardMessage;
-import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Map;
 import java.util.UUID;
@@ -223,8 +220,7 @@ public final class MaidHardRemovalProtection {
             return;
         }
 
-        PacketDistributor.sendToPlayersTrackingEntity(maid, new MaidClientRemovalGuardMessage(
-                maid.getId(), maid.getUUID(), MaidClientRemovalGuardMessage.Action.STOP_TRACKING));
+        // 接缝（客户端）：这里应向跟踪者发送 MaidClientRemovalGuardMessage(maid.getId(), maid.getUUID(), STOP_TRACKING)
     }
 
     private static boolean isProtectedMaid(EntityMaid maid) {
@@ -251,14 +247,7 @@ public final class MaidHardRemovalProtection {
             return;
         }
 
-        MaidEntityRestoreMessage message;
-        try {
-            message = MaidEntityRestoreMessage.remoteSnapshot(maid);
-        } catch (RuntimeException e) {
-            Global.LOGGER.warn("[MaidSpell] Failed to serialize maid {} for client restore", maid.getUUID(), e);
-            return;
-        }
-        PacketDistributor.sendToPlayersTrackingEntity(maid, message);
+        // 接缝（客户端）：这里应向跟踪者发送 MaidEntityRestoreMessage.remoteSnapshot(maid)，序列化失败时记警告并放弃
     }
 
     private static void syncPendingClientRestores(MinecraftServer server) {

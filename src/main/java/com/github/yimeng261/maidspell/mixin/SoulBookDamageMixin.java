@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.utils.SoulBookHealthProtection;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -14,24 +15,24 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 魂之书女仆在原版伤害链上的结算点：记下本次 hurt 的伤害来源，致死结算后才放行 die，
+ * 魂之书女仆在原版伤害链上的结算点：记下本次 hurtServer 的伤害来源，致死结算后才放行 die，
  * 读档时的生命直接恢复。女仆 actuallyHurt 里的写血在 {@code tlm.SoulBookMaidSettleMixin}。
  */
 @Mixin(LivingEntity.class)
 public abstract class SoulBookDamageMixin {
-    @WrapOperation(method = "hurt", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V"))
-    private void maidspell$trackSettledDamage(LivingEntity target, DamageSource source, float amount,
+    @WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V"))
+    private void maidspell$trackSettledDamage(LivingEntity target, ServerLevel level, DamageSource source, float amount,
                                             Operation<Void> original,
                                             @Share("maidspell$soulBookLethal") LocalBooleanRef lethal) {
         if (target instanceof EntityMaid maid && SoulBookHealthProtection.isProtected(maid)) {
-            lethal.set(SoulBookHealthProtection.trackDamage(maid, source, () -> original.call(target, source, amount)));
+            lethal.set(SoulBookHealthProtection.trackDamage(maid, source, () -> original.call(target, level, source, amount)));
         } else {
-            original.call(target, source, amount);
+            original.call(target, level, source, amount);
         }
     }
 
-    @WrapOperation(method = "hurt", at = @At(value = "INVOKE",
+    @WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;die(Lnet/minecraft/world/damagesource/DamageSource;)V"))
     private void maidspell$admitSettledDeath(LivingEntity target, DamageSource source, Operation<Void> original,
                                            @Share("maidspell$soulBookLethal") LocalBooleanRef lethal) {

@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,21 +13,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class FriendlyDamageHealthMixin {
-    @Inject(method = "hurt", at = @At("HEAD"))
-    private void maidspell$captureFriendlyHurt(DamageSource source, float amount,
+    @Inject(method = "hurtServer", at = @At("HEAD"))
+    private void maidspell$captureFriendlyHurt(ServerLevel level, DamageSource source, float amount,
                                                CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         FriendlyDamageHealthGuard.onDamageAttempt(self, source);
     }
 
-    @Inject(method = "hurt", at = @At("RETURN"))
-    private void maidspell$leaveFriendlyHurt(DamageSource source, float amount,
+    @Inject(method = "hurtServer", at = @At("RETURN"))
+    private void maidspell$leaveFriendlyHurt(ServerLevel level, DamageSource source, float amount,
                                              CallbackInfoReturnable<Boolean> cir) {
         FriendlyDamageHealthGuard.leaveDamageAttempt((LivingEntity) (Object) this, source);
     }
 
     @Inject(method = "actuallyHurt", at = @At("HEAD"))
-    private void maidspell$captureFriendlyActualHurt(DamageSource source, float amount,
+    private void maidspell$captureFriendlyActualHurt(ServerLevel level, DamageSource source, float amount,
                                                      CallbackInfo ci) {
         FriendlyDamageHealthGuard.onDamageAttempt((LivingEntity) (Object) this, source);
     }

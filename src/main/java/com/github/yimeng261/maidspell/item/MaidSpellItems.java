@@ -1,8 +1,30 @@
 package com.github.yimeng261.maidspell.item;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCore;
+import com.github.yimeng261.maidspell.item.bauble.bleedingHeart.BleedingHeart;
+import com.github.yimeng261.maidspell.item.bauble.chaosBook.ChaosBook;
+import com.github.yimeng261.maidspell.item.bauble.doubleHeartChain.DoubleHeartChain;
+import com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal.DreamCatCrystal;
+import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocket;
+import com.github.yimeng261.maidspell.item.bauble.floatingFoxLeaf.FloatingFoxLeaf;
+import com.github.yimeng261.maidspell.item.bauble.flowCore.FlowCore;
+import com.github.yimeng261.maidspell.item.bauble.fragrantIngenuity.FragrantIngenuity;
+import com.github.yimeng261.maidspell.item.bauble.hairpin.Hairpin;
+import com.github.yimeng261.maidspell.item.bauble.moltenFoxLeaf.MoltenFoxLeaf;
+import com.github.yimeng261.maidspell.item.bauble.quickChantRing.QuickChantRing;
+import com.github.yimeng261.maidspell.item.bauble.rockCrystal.RockCrystal;
+import com.github.yimeng261.maidspell.item.bauble.silverCercis.SilverCercis;
+import com.github.yimeng261.maidspell.item.bauble.soulBook.SoulBook;
+import com.github.yimeng261.maidspell.item.bauble.spellCore.SpellEnhancementCore;
 import com.github.yimeng261.maidspell.item.bauble.spellOverlimitCore.SpellOverlimitCore;
 import com.github.yimeng261.maidspell.item.bauble.spellRangeTable.SpellRangeTable;
+import com.github.yimeng261.maidspell.item.bauble.springBloomReturn.SpringBloomReturn;
+import com.github.yimeng261.maidspell.item.bauble.springRing.SpringRing;
+import com.github.yimeng261.maidspell.item.bauble.staranchorPearl.StaranchorPearl;
+import com.github.yimeng261.maidspell.item.bauble.transmogNecklace.TransmogNecklace;
+import com.github.yimeng261.maidspell.item.bauble.woundRimeBlade.WoundRimeBlade;
+import com.github.yimeng261.maidspell.item.common.OwnerClearTool;
 import com.github.yimeng261.maidspell.item.taskIcon.FarTaskIcon;
 import com.github.yimeng261.maidspell.item.taskIcon.MeleeTaskIcon;
 import net.minecraft.util.Util;
@@ -17,8 +39,32 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public class MaidSpellItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MaidSpellMod.MOD_ID);
 
+    public static final DeferredItem<Item> SPELL_ENHANCEMENT_CORE = ITEMS.register("spell_enhancement_core", SpellEnhancementCore::new);
+    public static final DeferredItem<Item> BLEEDING_HEART = ITEMS.register("bleeding_heart", BleedingHeart::new);
+    public static final DeferredItem<Item> FLOW_CORE = ITEMS.register("flow_core", FlowCore::new);
+    public static final DeferredItem<Item> QUICK_CHANT_RING = ITEMS.register("quick_chant_ring", QuickChantRing::new);
+    public static final DeferredItem<Item> SPRING_RING = ITEMS.register("spring_ring", SpringRing::new);
+    public static final DeferredItem<Item> DOUBLE_HEART_CHAIN = ITEMS.register("double_heart_chain", DoubleHeartChain::new);
+    public static final DeferredItem<Item> ROCK_CRYSTAL = ITEMS.register("rock_crystal", RockCrystal::new);
+    public static final DeferredItem<Item> SLIVER_CERCIS = ITEMS.register("sliver_cercis", SilverCercis::new);
+    public static final DeferredItem<Item> HAIRPIN = ITEMS.register("hairpin", Hairpin::new);
+    public static final DeferredItem<Item> TRANSMOG_NECKLACE = ITEMS.register("transmog_necklace", TransmogNecklace::new);
+    public static final DeferredItem<Item> CHAOS_BOOK = ITEMS.register("chaos_book", ChaosBook::new);
+    public static final DeferredItem<Item> SOUL_BOOK = ITEMS.register("soul_book", SoulBook::new);
+    public static final DeferredItem<Item> ENDER_POCKET = ITEMS.register("ender_pocket", EnderPocket::new);
+    public static final DeferredItem<Item> FLOATING_FOX_LEAF = ITEMS.register("floating_fox_leaf", FloatingFoxLeaf::new);
+    public static final DeferredItem<Item> MOLTEN_FOX_LEAF = ITEMS.register("molten_fox_leaf", MoltenFoxLeaf::new);
+    public static final DeferredItem<Item> WOUND_RIME_BLADE = ITEMS.register("wound_rime_blade", WoundRimeBlade::new);
+    public static final DeferredItem<Item> ANCHOR_CORE = ITEMS.register("anchor_core", AnchorCore::new);
     public static final DeferredItem<Item> SPELL_OVERLIMIT_CORE = ITEMS.register("spell_overlimit_core", SpellOverlimitCore::new);
     public static final DeferredItem<Item> SPELL_RANGE_TABLE = ITEMS.register("spell_range_table", SpellRangeTable::new);
+    public static final DeferredItem<Item> SPRING_BLOOM_RETURN = ITEMS.register("spring_bloom_return", SpringBloomReturn::new);
+    public static final DeferredItem<Item> FRAGRANT_INGENUITY = ITEMS.register("fragrant_ingenuity", FragrantIngenuity::new);
+    public static final DeferredItem<Item> DREAM_CAT_CRYSTAL = ITEMS.register("dream_cat_crystal", DreamCatCrystal::new);
+    // 星锚珍珠：玩家右键获得 35 秒虚空漫步，女仆佩戴可代挡虚空伤害并消耗耐久
+    public static final DeferredItem<Item> STARANCHOR_PEARL = ITEMS.register("staranchor_pearl", StaranchorPearl::new);
+    // 管理员工具
+    public static final DeferredItem<Item> OWNER_CLEAR_TOOL = ITEMS.register("owner_clear_tool", OwnerClearTool::new);
 
     // 任务图标物品
     public static final DeferredItem<Item> MELEE_TASK_ICON = ITEMS.register("melee_task_icon", MeleeTaskIcon::new);

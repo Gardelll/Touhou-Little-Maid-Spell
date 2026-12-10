@@ -4,14 +4,14 @@ import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 
 public class RockCrystalBauble implements IMaidBauble {
-    private static final ResourceLocation KNOCKBACK_RESISTANCE_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "knockback_resistance");
+    private static final Identifier KNOCKBACK_RESISTANCE_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "knockback_resistance");
     @Override
     public void onTick(EntityMaid maid, ItemStack baubleItem) {
         if(maid.tickCount % 10 != 0){

@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.debug;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
 import com.mojang.brigadier.CommandDispatcher;
@@ -41,7 +42,7 @@ public class HurtDebugCommand {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
         dispatcher.register(Commands.literal("hurt")
-            .requires(source -> source.hasPermission(2))
+            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
             .then(Commands.argument("maid_uuid", StringArgumentType.word())
                 .suggests(MAID_UUID_SUGGESTIONS)
                 .then(Commands.argument("damage", FloatArgumentType.floatArg(0.0f))
@@ -76,7 +77,7 @@ public class HurtDebugCommand {
         float oldHealth = maid.getHealth();
 
         DamageSource damageSource = createDamageSource(maid);
-        boolean success = maid.hurt(damageSource, damage);
+        boolean success = maid.level() instanceof ServerLevel serverLevel && maid.hurtServer(serverLevel, damageSource, damage);
         float newHealth = maid.getHealth();
 
         context.getSource().sendSuccess(() -> Component.literal(

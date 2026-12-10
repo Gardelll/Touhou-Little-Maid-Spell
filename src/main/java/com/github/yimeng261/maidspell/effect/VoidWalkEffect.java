@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell.effect;
 
-import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -51,10 +51,8 @@ public class VoidWalkEffect extends MobEffect {
     }
 
     @Override
-    public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        if (entity.level() instanceof ServerLevel level) {
-            spawnRing(level, entity);
-        }
+    public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
+        spawnRing(level, entity);
         return true;
     }
 
@@ -72,7 +70,8 @@ public class VoidWalkEffect extends MobEffect {
         for (int i = 0; i < PARTICLES_PER_TICK; i++) {
             double angle = phase + i * Math.PI;
             double radius = RING_RADIUS * (0.6D + random.nextDouble() * 0.6D);
-            level.sendParticles(MaidSpellParticles.VOID_SPELL.get(),
+            // 接缝（客户端）：粒子应换回 MaidSpellParticles.VOID_SPELL
+            level.sendParticles(ParticleTypes.PORTAL,
                     entity.getX() + Math.cos(angle) * radius,
                     entity.getY() + halfHeight + (random.nextDouble() - 0.5D) * VERTICAL_SPREAD,
                     entity.getZ() + Math.sin(angle) * radius,

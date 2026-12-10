@@ -2,7 +2,7 @@ package com.github.yimeng261.maidspell.utils.truedamage;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
@@ -35,7 +35,7 @@ public final class VitalityChannelProfile {
     }
 
     public record CapabilitySlotSpec(
-            ResourceLocation capabilityKey,
+            Identifier capabilityKey,
             List<String> leafPath,
             VitalityCodec codec) {
 
@@ -170,11 +170,11 @@ public final class VitalityChannelProfile {
         this.reboundDetected = true;
     }
 
-    public void rejectCapabilityPath(ResourceLocation capKey, List<String> leafPath) {
+    public void rejectCapabilityPath(Identifier capKey, List<String> leafPath) {
         rejectedCapabilityPaths.add(capKey + "#" + String.join(".", leafPath));
     }
 
-    public Set<String> rejectedLeafPathsForCapability(ResourceLocation capKey) {
+    public Set<String> rejectedLeafPathsForCapability(Identifier capKey) {
         String prefix = capKey + "#";
         Set<String> subset = new java.util.HashSet<>();
         for (String key : rejectedCapabilityPaths) {
@@ -194,7 +194,7 @@ public final class VitalityChannelProfile {
     }
 
     /** 按实例记录血量为 {@code observedHealth} 时的数据附件快照；同一血量只保留最新一份。 */
-    public void recordCapabilitySample(LivingEntity entity, float observedHealth, Map<ResourceLocation, CompoundTag> capTags) {
+    public void recordCapabilitySample(LivingEntity entity, float observedHealth, Map<Identifier, CompoundTag> capTags) {
         if (entity == null || !Float.isFinite(observedHealth) || capTags == null || capTags.isEmpty()) {
             return;
         }
@@ -215,7 +215,7 @@ public final class VitalityChannelProfile {
         }
     }
 
-    public Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> capabilitySamplesByKey(LivingEntity entity) {
+    public Map<Identifier, List<VitalityCodec.SnapshotSample>> capabilitySamplesByKey(LivingEntity entity) {
         SampleBuffer buffer = instanceSamples.get(entity);
         if (buffer == null) {
             return Map.of();
@@ -274,7 +274,7 @@ public final class VitalityChannelProfile {
         private final List<CapSnapshot> capabilitySamples = new ArrayList<>();
         private final List<VitalityCodec.SnapshotSample> entityNbtSamples = new ArrayList<>();
 
-        private void addCapabilitySample(float health, Map<ResourceLocation, CompoundTag> capTags) {
+        private void addCapabilitySample(float health, Map<Identifier, CompoundTag> capTags) {
             for (int i = 0; i < capabilitySamples.size(); i++) {
                 if (Math.abs(capabilitySamples.get(i).health() - health) <= VitalityCodec.MATCH_TOLERANCE) {
                     // 同一血量读数只保留最新快照
@@ -301,10 +301,10 @@ public final class VitalityChannelProfile {
             entityNbtSamples.add(new VitalityCodec.SnapshotSample(health, entityTag.copy()));
         }
 
-        private Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> capabilitySamplesByKey() {
-            Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> grouped = new LinkedHashMap<>();
+        private Map<Identifier, List<VitalityCodec.SnapshotSample>> capabilitySamplesByKey() {
+            Map<Identifier, List<VitalityCodec.SnapshotSample>> grouped = new LinkedHashMap<>();
             for (CapSnapshot snap : capabilitySamples) {
-                for (Map.Entry<ResourceLocation, CompoundTag> entry : snap.tags().entrySet()) {
+                for (Map.Entry<Identifier, CompoundTag> entry : snap.tags().entrySet()) {
                     grouped.computeIfAbsent(entry.getKey(), ignored -> new ArrayList<>())
                             .add(new VitalityCodec.SnapshotSample(snap.health(), entry.getValue()));
                 }
@@ -312,9 +312,9 @@ public final class VitalityChannelProfile {
             return grouped;
         }
 
-        private static Map<ResourceLocation, CompoundTag> copyMap(Map<ResourceLocation, CompoundTag> source) {
-            Map<ResourceLocation, CompoundTag> copied = new LinkedHashMap<>();
-            for (Map.Entry<ResourceLocation, CompoundTag> entry : source.entrySet()) {
+        private static Map<Identifier, CompoundTag> copyMap(Map<Identifier, CompoundTag> source) {
+            Map<Identifier, CompoundTag> copied = new LinkedHashMap<>();
+            for (Map.Entry<Identifier, CompoundTag> entry : source.entrySet()) {
                 if (entry.getValue() != null) {
                     copied.put(entry.getKey(), entry.getValue().copy());
                 }
@@ -322,7 +322,7 @@ public final class VitalityChannelProfile {
             return copied;
         }
 
-        private record CapSnapshot(float health, Map<ResourceLocation, CompoundTag> tags) {
+        private record CapSnapshot(float health, Map<Identifier, CompoundTag> tags) {
         }
     }
 }

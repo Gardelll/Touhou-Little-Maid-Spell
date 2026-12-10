@@ -5,8 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.registry.IronsSpellbooksCompatItems;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -16,7 +14,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * 分为「饰品」与「杂项」两个页签：
  * 「饰品」只收纳 {@link MaidBaubleRegistry} 中绑定了女仆饰品行为的物品，
  * 「杂项」收纳武器、装备、材料、装饰方块、管理员工具与生成蛋。
- * 两个页签始终注册，但只有在铁魔法模组存在时才显示相关物品。
  */
 public class MaidSpellCreativeTab {
 
@@ -31,12 +28,8 @@ public class MaidSpellCreativeTab {
             .title(Component.translatable("itemGroup.touhou_little_maid_spell"))
             .icon(() -> new ItemStack(MaidSpellItems.FLOW_CORE.get()))
             .displayItems((parameters, output) -> {
-                boolean ironsSpellbooks = IronsSpellbooksCompat.isLoaded();
-
                 // 核心类饰品
-                if (ironsSpellbooks) {
-                    output.accept(MaidSpellItems.SPELL_ENHANCEMENT_CORE.get());
-                }
+                output.accept(MaidSpellItems.SPELL_ENHANCEMENT_CORE.get());
                 output.accept(MaidSpellItems.SPELL_OVERLIMIT_CORE.get());
                 output.accept(MaidSpellItems.SPELL_RANGE_TABLE.get());
                 output.accept(MaidSpellItems.ANCHOR_CORE.get());
@@ -57,10 +50,6 @@ public class MaidSpellCreativeTab {
                 output.accept(MaidSpellItems.CHAOS_BOOK.get());
                 output.accept(MaidSpellItems.SOUL_BOOK.get());
                 output.accept(MaidSpellItems.ENDER_POCKET.get());
-                if (ironsSpellbooks) {
-                    output.accept(MaidSpellItems.SPELL_WHITE_LIST.get());
-                    output.accept(MaidSpellItems.ARC_CROSS.get());
-                }
 
                 // 战斗与生存饰品
                 output.accept(MaidSpellItems.FLOATING_FOX_LEAF.get());
@@ -78,53 +67,12 @@ public class MaidSpellCreativeTab {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAID_SPELL_MISC_TAB =
         CREATIVE_MODE_TABS.register("maid_spell_misc_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.touhou_little_maid_spell.misc"))
-            .icon(() -> new ItemStack(MaidSpellItems.WIND_SEEKING_BELL.get()))
+            .icon(() -> new ItemStack(MaidSpellItems.OWNER_CLEAR_TOOL.get()))
             // 显式排在饰品页签之后，避免不同环境下页签顺序不一致
             .withTabsBefore(MAID_SPELL_BAUBLE_TAB.getKey())
             .displayItems((parameters, output) -> {
-                boolean ironsSpellbooks = IronsSpellbooksCompat.isLoaded();
-
-                // 武器与装备
-                if (ironsSpellbooks) {
-                    output.accept(IronsSpellbooksCompatItems.STAR_SHADOW_LONGSWORD.get());
-                    output.accept(IronsSpellbooksCompatItems.STAR_SHADOW_STAFF.get());
-                    output.accept(IronsSpellbooksCompatItems.STAR_WITCH_HAT.get());
-                    output.accept(MaidSpellItems.STARGLINT_DAGGER.get());
-
-                    // 材料与道具
-                    output.accept(MaidSpellItems.NEBULA_CORE.get());
-                    output.accept(MaidSpellItems.STAR_METEORITE.get());
-                    output.accept(MaidSpellItems.RITUAL_HILT.get());
-                    output.accept(MaidSpellItems.RETURNING_STAR.get());
-                    output.accept(MaidSpellItems.WIND_SEEKING_BELL.get());
-                    output.accept(MaidSpellItems.RETREAT_IMPRINT.get());
-                    output.accept(MaidSpellItems.STARWATCH_COMPASS.get());
-                }
-
-                // 音乐唱片
-                output.accept(MaidSpellItems.MUSIC_DISC_STELLAR_ENDSHORE.get());
-                output.accept(MaidSpellItems.MUSIC_DISC_CONCERTO_NO_10_B_MINOR.get());
-
-                // 装饰方块
-                output.accept(MaidSpellItems.SCARLET_ZHUHUA.get());
-                output.accept(MaidSpellItems.YUE_LINGLAN.get());
-                output.accept(MaidSpellItems.JINGXU_YOULAN.get());
-                output.accept(MaidSpellItems.STAR_GLOW_FLOWER_CLUSTER.get());
-                output.accept(MaidSpellItems.SUPPRESSION_STONE.get());
-                output.accept(MaidSpellItems.BLACK_FRAMED_GLASS.get());
-
                 // 管理员工具
                 output.accept(MaidSpellItems.OWNER_CLEAR_TOOL.get());
-
-                // 怪物蛋
-                if (ironsSpellbooks) {
-                    output.accept(IronsSpellbooksCompatItems.MAGICAL_WINEFOX_BOSS_SPAWN_EGG.get());
-                    output.accept(IronsSpellbooksCompatItems.CORRUPTED_KNIGHT_SPAWN_EGG.get());
-                    output.accept(IronsSpellbooksCompatItems.SHADOW_ASSASSIN_SPAWN_EGG.get());
-                    output.accept(IronsSpellbooksCompatItems.ELF_TEMPLAR_SPAWN_EGG.get());
-                    output.accept(IronsSpellbooksCompatItems.HOLY_CONSTRUCT_SPAWN_EGG.get());
-                    output.accept(IronsSpellbooksCompatItems.GUARDIAN_WITCH_SPAWN_EGG.get());
-                }
             })
             .build());
 

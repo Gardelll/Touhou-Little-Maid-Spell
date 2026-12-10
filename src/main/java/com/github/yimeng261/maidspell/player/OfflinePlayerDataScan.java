@@ -1,12 +1,9 @@
 package com.github.yimeng261.maidspell.player;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.visitors.CollectFields;
@@ -14,7 +11,6 @@ import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
 
@@ -23,7 +19,6 @@ import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -85,42 +80,25 @@ public final class OfflinePlayerDataScan {
         playerDimensions = dimensions;
     }
 
-    /** 单人或局域网房主的所在维度；{@code player} 为 null 表示 level.dat 里的房主记录缺少 UUID */
+    /** 单人或局域网房主的所在维度 */
     public record HostPlayerDimension(@Nullable UUID player, ResourceKey<Level> dimension) {
     }
 
     /**
-     * 单人或局域网房主的所在维度：原版为房主读档时优先用 level.dat 的 Data.Player，而不是 playerdata 下的文件。
-     * 专用服务器返回 null：原版只为单人或局域网房主读取 level.dat 的房主记录。
+     * 单人或局域网房主的所在维度：原版按 level.dat 记下的房主 UUID 读他的玩家存档，进服时用的名字不参与。
      * 专用服务器、房主在线、没有房主记录或读取失败时返回 null。
      */
     @Nullable
     public static HostPlayerDimension hostPlayerDimension(MinecraftServer server) {
-        // 专用服务器上的 Data.Player 是转服前留下、不再更新的记录
         if (!server.isSingleplayer()) {
             return null;
         }
-        File levelDat = server.getWorldPath(LevelResource.LEVEL_DATA_FILE).toFile();
-        if (!levelDat.isFile()) {
+        UUID host = server.getWorldData().getSinglePlayerUUID();
+        if (host == null || server.getPlayerList().getPlayer(host) != null) {
             return null;
         }
-        List<String> hostPath = List.of("Data", "Player");
-        CompoundTag root = readFields(levelDat,
-                new FieldSelector(hostPath, StringTag.TYPE, "Dimension"),
-                new FieldSelector(hostPath, IntArrayTag.TYPE, "UUID"));
-        if (root == null) {
-            return null;
-        }
-        CompoundTag hostTag = root.getCompound("Data").getCompound("Player");
-        ResourceKey<Level> dimension = parseDimensionKey(hostTag);
-        if (dimension == null) {
-            return null;
-        }
-        UUID host = hostTag.hasUUID("UUID") ? hostTag.getUUID("UUID") : null;
-        if (host != null && server.getPlayerList().getPlayer(host) != null) {
-            return null;
-        }
-        return new HostPlayerDimension(host, dimension);
+        ResourceKey<Level> dimension = playerDimensions(server).get(host);
+        return dimension == null ? null : new HostPlayerDimension(host, dimension);
     }
 
     static synchronized void clear() {
@@ -161,11 +139,6 @@ public final class OfflinePlayerDataScan {
 
     @Nullable
     private static ResourceKey<Level> parseDimensionKey(CompoundTag tag) {
-        if (!tag.contains("Dimension")) {
-            return null;
-        }
-        return DimensionType.parseLegacy(new Dynamic<>(NbtOps.INSTANCE, tag.get("Dimension")))
-                .resultOrPartial(MaidSpellMod.LOGGER::error)
-                .orElse(null);
+        return tag.read("Dimension", Level.RESOURCE_KEY_CODEC).orElse(null);
     }
 }

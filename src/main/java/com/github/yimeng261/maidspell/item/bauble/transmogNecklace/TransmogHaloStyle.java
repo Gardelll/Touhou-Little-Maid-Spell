@@ -2,38 +2,38 @@ package com.github.yimeng261.maidspell.item.bauble.transmogNecklace;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Arrays;
 
 public enum TransmogHaloStyle {
     DREAM_1(
             "dream_1",
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_1.png"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_1_gui.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_1.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_1_gui.png"),
             "gui.maidspell.transmog_necklace.style.dream_1"
     ),
     DREAM_2(
             "dream_2",
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_2.png"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_2_gui.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_2.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_2_gui.png"),
             "gui.maidspell.transmog_necklace.style.dream_2"
     ),
     DREAM_3(
             "dream_3",
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_3.png"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_3_gui.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_3.png"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo_deco/dream_halo_dec_3_gui.png"),
             "gui.maidspell.transmog_necklace.style.dream_3"
     );
 
     public static final TransmogHaloStyle DEFAULT = DREAM_1;
 
     private final String id;
-    private final ResourceLocation texture;
-    private final ResourceLocation iconTexture;
+    private final Identifier texture;
+    private final Identifier iconTexture;
     private final String translationKey;
 
-    TransmogHaloStyle(String id, ResourceLocation texture, ResourceLocation iconTexture, String translationKey) {
+    TransmogHaloStyle(String id, Identifier texture, Identifier iconTexture, String translationKey) {
         this.id = id;
         this.texture = texture;
         this.iconTexture = iconTexture;
@@ -44,11 +44,11 @@ public enum TransmogHaloStyle {
         return id;
     }
 
-    public ResourceLocation texture() {
+    public Identifier texture() {
         return texture;
     }
 
-    public ResourceLocation iconTexture() {
+    public Identifier iconTexture() {
         return iconTexture;
     }
 

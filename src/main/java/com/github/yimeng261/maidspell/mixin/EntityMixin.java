@@ -1,19 +1,18 @@
 package com.github.yimeng261.maidspell.mixin;
 
 
+import net.minecraft.world.level.storage.ValueOutput;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.api.IBossSyncedDataGuard;
 import com.github.yimeng261.maidspell.api.IMovementGuardedEntity;
 import com.github.yimeng261.maidspell.api.IPersistentEncounterEntity;
 import com.github.yimeng261.maidspell.coremod.AnchorWriteHooks;
-import com.github.yimeng261.maidspell.item.bauble.unholyHat.UnholyHatBauble;
 import com.github.yimeng261.maidspell.mixin.accessor.AnchorEntityCallbackAccessor;
 import com.github.yimeng261.maidspell.utils.AnchorCoreProtection;
 import com.github.yimeng261.maidspell.utils.ClientMaidRemovalBridge;
 import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import com.github.yimeng261.maidspell.utils.PersistentEntityLifecycleGuard;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
@@ -61,41 +60,30 @@ public class EntityMixin {
         }
     }
 
-    @Inject(method = "saveAsPassenger(Lnet/minecraft/nbt/CompoundTag;)Z",
+    @Inject(method = "saveAsPassenger(Lnet/minecraft/world/level/storage/ValueOutput;)Z",
             at = @At("HEAD"),
             cancellable = true, remap = true)
-    public void onSaveAsPassenger(CompoundTag pCompound, CallbackInfoReturnable<Boolean> cir) {
-        if (maidspell$checkAndBlockSerialization(pCompound, "saveAsPassenger")) {
+    public void onSaveAsPassenger(ValueOutput output, CallbackInfoReturnable<Boolean> cir) {
+        if (maidspell$checkAndBlockSerialization(output, "saveAsPassenger")) {
             cir.setReturnValue(false);
         }
     }
 
-    @Inject(method = "save(Lnet/minecraft/nbt/CompoundTag;)Z",
+    @Inject(method = "save(Lnet/minecraft/world/level/storage/ValueOutput;)Z",
             at = @At("HEAD"),
             cancellable = true, remap = true)
-    public void onSave(CompoundTag pCompound, CallbackInfoReturnable<Boolean> cir) {
-        if (maidspell$checkAndBlockSerialization(pCompound, "save")) {
+    public void onSave(ValueOutput output, CallbackInfoReturnable<Boolean> cir) {
+        if (maidspell$checkAndBlockSerialization(output, "save")) {
             cir.setReturnValue(false);
         }
     }
 
-    @Inject(method = "saveWithoutId(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;",
+    @Inject(method = "saveWithoutId(Lnet/minecraft/world/level/storage/ValueOutput;)V",
             at = @At("HEAD"),
             cancellable = true, remap = true)
-    public void onSaveWithoutId(CompoundTag pCompound, CallbackInfoReturnable<CompoundTag> cir) {
-        if (maidspell$checkAndBlockSerialization(pCompound, "saveWithoutId")) {
-            cir.setReturnValue(pCompound);
-        }
-    }
-
-    /**
-     * 注入 fireImmune()，当女仆装备不洁圣冠（含光环版）时返回 true
-     * 与下界生物相同机制，从源头阻止着火
-     */
-    @Inject(method = "fireImmune", at = @At("HEAD"), cancellable = true, remap = true)
-    private void onFireImmune(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof EntityMaid maid && UnholyHatBauble.hasUnholyHat(maid)) {
-            cir.setReturnValue(true);
+    public void onSaveWithoutId(ValueOutput output, CallbackInfo ci) {
+        if (maidspell$checkAndBlockSerialization(output, "saveWithoutId")) {
+            ci.cancel();
         }
     }
 
@@ -123,7 +111,7 @@ public class EntityMixin {
         }
     }
 
-    private boolean maidspell$checkAndBlockSerialization(CompoundTag compound, String method) {
+    private boolean maidspell$checkAndBlockSerialization(ValueOutput compound, String method) {
         try {
             return AnchorCoreProtection.shouldBlockEntitySerialization((Entity) (Object) this, compound, method);
         } catch (Exception e) {

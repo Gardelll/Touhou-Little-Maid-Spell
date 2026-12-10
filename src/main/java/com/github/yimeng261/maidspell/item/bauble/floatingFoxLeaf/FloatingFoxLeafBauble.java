@@ -3,9 +3,11 @@ package com.github.yimeng261.maidspell.item.bauble.floatingFoxLeaf;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
-import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
 import com.github.yimeng261.maidspell.utils.FoxLeafOwnerEffectHelper;
 import com.github.yimeng261.maidspell.utils.FoxLeafSurfaceHelper;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.util.RandomSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Player;
@@ -114,8 +116,8 @@ public class FloatingFoxLeafBauble implements IMaidBauble {
         }
         FoxLeafSurfaceHelper.tryPlaceTrail(
                 level, fluidPos.above(), false, FluidTags.WATER,
-                MaidSpellBlocks::isFloatingFoxLeafTrail,
-                () -> MaidSpellBlocks.getRandomFloatingFoxLeafTrail(level.random)
+                FloatingFoxLeafBauble::isFloatingFoxLeafTrail,
+                () -> getRandomFloatingFoxLeafTrail(level.getRandom())
         );
     }
 
@@ -124,8 +126,8 @@ public class FloatingFoxLeafBauble implements IMaidBauble {
         BlockPos centerFluidPos = FoxLeafSurfaceHelper.findSurfaceFluidPos(level, maid.blockPosition(), FluidTags.WATER);
         if (centerFluidPos != null && FoxLeafSurfaceHelper.tryPlaceTrail(
                 level, centerFluidPos.above(), true, FluidTags.WATER,
-                MaidSpellBlocks::isFloatingFoxLeafTrail,
-                () -> MaidSpellBlocks.getRandomFloatingFoxLeafTrail(level.random))) {
+                FloatingFoxLeafBauble::isFloatingFoxLeafTrail,
+                () -> getRandomFloatingFoxLeafTrail(level.getRandom()))) {
             return;
         }
         for (int i = 0; i < 2; i++) {
@@ -138,8 +140,8 @@ public class FloatingFoxLeafBauble implements IMaidBauble {
             );
             if (fluidPos != null && FoxLeafSurfaceHelper.tryPlaceTrail(
                     level, fluidPos.above(), maid.getRandom().nextFloat() < 0.35F, FluidTags.WATER,
-                    MaidSpellBlocks::isFloatingFoxLeafTrail,
-                    () -> MaidSpellBlocks.getRandomFloatingFoxLeafTrail(level.random))) {
+                    FloatingFoxLeafBauble::isFloatingFoxLeafTrail,
+                    () -> getRandomFloatingFoxLeafTrail(level.getRandom()))) {
                 return;
             }
         }
@@ -154,8 +156,18 @@ public class FloatingFoxLeafBauble implements IMaidBauble {
         BlockPos trailPos = fluidPos.above();
         FoxLeafSurfaceHelper.tryPlaceTrail(
                 level, trailPos, false, FluidTags.WATER,
-                MaidSpellBlocks::isFloatingFoxLeafTrail,
-                () -> MaidSpellBlocks.getRandomFloatingFoxLeafTrail(level.random)
+                FloatingFoxLeafBauble::isFloatingFoxLeafTrail,
+                () -> getRandomFloatingFoxLeafTrail(level.getRandom())
         );
+    }
+
+    // 接缝（世界）：尾迹方块由世界块注册，下面两个方法应转调 MaidSpellBlocks 的同名方法
+    private static boolean isFloatingFoxLeafTrail(BlockState state) {
+        return false;
+    }
+
+    @Nullable
+    private static BlockState getRandomFloatingFoxLeafTrail(RandomSource random) {
+        return null;
     }
 }

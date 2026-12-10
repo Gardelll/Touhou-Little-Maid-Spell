@@ -6,7 +6,8 @@ import com.github.yimeng261.maidspell.api.AnchorCoreWhitelist;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCoreBauble;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.entity.Entity;
 
 import java.util.Iterator;
@@ -86,7 +87,7 @@ public final class AnchorCoreProtection {
         return true;
     }
 
-    public static boolean shouldBlockMaidSerialization(EntityMaid maid, CompoundTag compound, String method) {
+    public static boolean shouldBlockMaidSerialization(EntityMaid maid, ValueOutput output, String method) {
         if (isInternalSerializationAllowed(maid)) {
             return false;
         }
@@ -99,7 +100,10 @@ public final class AnchorCoreProtection {
             return false;
         }
 
-        AnchorCoreBauble.clearCompound(compound);
+        // 调用方可能已往里写过内容；能拿到底层标签时一并清空，不让半截数据流出去
+        if (output instanceof TagValueOutput tagOutput) {
+            AnchorCoreBauble.clearCompound(tagOutput.buildResult());
+        }
         Global.LOGGER.warn("[MaidSpell] Illegal {} called for {} by {} (anchor_core protection)",
                 method, maid.getUUID(), illegalCaller);
         return true;
@@ -127,8 +131,8 @@ public final class AnchorCoreProtection {
         });
     }
 
-    public static boolean shouldBlockEntitySerialization(Entity entity, CompoundTag compound, String method) {
-        return entity instanceof EntityMaid maid && shouldBlockMaidSerialization(maid, compound, method);
+    public static boolean shouldBlockEntitySerialization(Entity entity, ValueOutput output, String method) {
+        return entity instanceof EntityMaid maid && shouldBlockMaidSerialization(maid, output, method);
     }
 
     public static boolean shouldBlockAliveAnchoredDrop(Entity entity) {

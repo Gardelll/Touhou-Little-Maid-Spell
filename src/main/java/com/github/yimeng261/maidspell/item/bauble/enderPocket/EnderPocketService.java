@@ -1,16 +1,14 @@
 package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 
+import java.util.Set;
+import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.TabIndex;
 import com.github.tartaricacid.touhoulittlemaid.inventory.container.AbstractMaidContainer;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.api.EnderPocketBars;
-import com.github.yimeng261.maidspell.dimension.RetreatTransition;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.mixin.accessor.SynchedEntityDataAccessor;
-import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
-import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidData;
-import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidSnapshot;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -172,7 +170,7 @@ public class EnderPocketService {
         private static int depth(Tag tag) {
             int children = 0;
             if (tag instanceof CompoundTag compound) {
-                for (String key : compound.getAllKeys()) {
+                for (String key : compound.keySet()) {
                     children = Math.max(children, depth(Objects.requireNonNull(compound.get(key))));
                 }
             } else if (tag instanceof ListTag list) {
@@ -208,7 +206,7 @@ public class EnderPocketService {
 
         for (EntityMaid maid : maids.values()) {
             if (isEnderPocketAccessible(maid, playerUUID)
-                    && isRegisteredServerEntity(maid, player.getServer())) {
+                    && isRegisteredServerEntity(maid, player.level().getServer())) {
                 enderPocketMaids.add(new EnderPocketMaidInfo(
                         maid.getUUID(),
                         // 保留翻译组件而不是服务端解析后的纯文本：专用服务端没有客户端的模组/模型语言文件，
@@ -257,7 +255,7 @@ public class EnderPocketService {
         UUID sessionId = UUID.randomUUID();
         long now = System.nanoTime();
         RemoteSession session = new RemoteSession(
-                player.getServer(), player.getUUID(), maid.getUUID(), maid.getId(),
+                player.level().getServer(), player.getUUID(), maid.getUUID(), maid.getId(),
                 sessionId, now + PREPARE_TIMEOUT_NANOS
         );
         REMOTE_SESSIONS.put(player.getUUID(), session);
@@ -267,7 +265,7 @@ public class EnderPocketService {
         }
 
         Global.LOGGER.debug("[MaidSpell] Prepared Ender Pocket remote session player={} maid={} entityId={} dimension={}",
-                player.getUUID(), maid.getUUID(), maid.getId(), maid.level().dimension().location());
+                player.getUUID(), maid.getUUID(), maid.getId(), maid.level().dimension().identifier());
         return true;
     }
 
@@ -454,7 +452,7 @@ public class EnderPocketService {
             for (SynchedEntityData.DataItem<?> item : ((SynchedEntityDataAccessor) maid.getEntityData()).maidspell$getItemsById()) {
                 values.add(item.value());
             }
-            player.connection.send(new S2CEnderPocketMaidData(maid.getId(), values));
+            // 接缝（客户端）：这里应发送 S2CEnderPocketMaidData(maid.getId(), values)
         }
     }
 
@@ -462,7 +460,8 @@ public class EnderPocketService {
      * 把主人传送到同时佩戴末影腰包和锚定核心的女仆身边
      */
     public static boolean teleportToMaid(ServerPlayer player, UUID maidUuid) {
-        if (!canUseRemoteInteraction(player) || player.isSleeping() || RetreatTransition.isPending(player)) {
+        // 接缝（世界）：条件里还应有 RetreatTransition.isPending(player)
+        if (!canUseRemoteInteraction(player) || player.isSleeping()) {
             return false;
         }
         EntityMaid maid = getOwnedEnderPocketMaid(player, maidUuid);
@@ -475,7 +474,7 @@ public class EnderPocketService {
         clearRemoteSession(player);
         player.stopRiding();
         player.teleportTo(targetLevel, destination.x, destination.y, destination.z,
-                player.getYRot(), player.getXRot());
+                Set.of(), player.getYRot(), player.getXRot(), false);
         player.resetFallDistance();
         return true;
     }
@@ -490,7 +489,7 @@ public class EnderPocketService {
         if (maid == null
                 || !isEnderPocketAccessible(maid, player.getUUID())
                 || !maid.isOwnedBy(player)
-                || !isRegisteredServerEntity(maid, player.getServer())) {
+                || !isRegisteredServerEntity(maid, player.level().getServer())) {
             return null;
         }
         return maid;
@@ -498,7 +497,7 @@ public class EnderPocketService {
 
     @Nullable
     private static EntityMaid validateSessionMaid(ServerPlayer player, RemoteSession session) {
-        if (session.server != player.getServer() || !session.playerId.equals(player.getUUID())) {
+        if (session.server != player.level().getServer() || !session.playerId.equals(player.getUUID())) {
             return null;
         }
         EntityMaid maid = getOwnedEnderPocketMaid(player, session.maidId);
@@ -515,7 +514,7 @@ public class EnderPocketService {
      */
     private static boolean isEnderPocketAccessible(EntityMaid maid, UUID playerUUID) {
         return maid.isAlive()
-                && playerUUID.equals(maid.getOwnerUUID())
+                && playerUUID.equals(OwnerLookup.ownerUuid(maid))
                 && BaubleStateManager.hasBauble(maid, MaidSpellItems.ENDER_POCKET);
     }
 
@@ -533,8 +532,8 @@ public class EnderPocketService {
     private static boolean sendRemoteSnapshot(
             ServerPlayer player, RemoteSession session, EntityMaid maid, boolean acknowledge) {
         try {
-            player.connection.send(new S2CEnderPocketMaidSnapshot(
-                    session.sessionId, acknowledge, MaidEntityRestoreMessage.remoteSnapshot(maid)));
+            // 接缝（客户端）：这里应发送 S2CEnderPocketMaidSnapshot(session.sessionId, acknowledge,
+            // MaidEntityRestoreMessage.remoteSnapshot(maid))
             return true;
         } catch (Exception e) {
             Global.LOGGER.warn("[MaidSpell] Failed to synchronize Ender Pocket maid proxy player={} maid={}",

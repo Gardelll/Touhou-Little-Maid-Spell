@@ -119,14 +119,14 @@ public sealed interface VitalityCodec permits
                 return OptionalDouble.empty();
             }
             return switch (kind) {
-                case DIRECT_FLOAT -> tag instanceof FloatTag f ? finite(f.getAsFloat()) : OptionalDouble.empty();
-                case DIRECT_DOUBLE -> tag instanceof DoubleTag d ? finite(d.getAsDouble()) : OptionalDouble.empty();
+                case DIRECT_FLOAT -> tag instanceof FloatTag f ? finite(f.floatValue()) : OptionalDouble.empty();
+                case DIRECT_DOUBLE -> tag instanceof DoubleTag d ? finite(d.doubleValue()) : OptionalDouble.empty();
                 case RAW_BYTES_FLOAT_BE -> decodeRawFloatBytes(tag, ByteOrder.BIG_ENDIAN);
                 case RAW_BYTES_FLOAT_LE -> decodeRawFloatBytes(tag, ByteOrder.LITTLE_ENDIAN);
                 case RAW_BYTES_DOUBLE_BE -> decodeRawDoubleBytes(tag, ByteOrder.BIG_ENDIAN);
                 case RAW_BYTES_DOUBLE_LE -> decodeRawDoubleBytes(tag, ByteOrder.LITTLE_ENDIAN);
-                case DIRECT_INT -> tag instanceof IntTag i ? OptionalDouble.of(i.getAsInt()) : OptionalDouble.empty();
-                case DIRECT_SHORT -> tag instanceof ShortTag s ? OptionalDouble.of(s.getAsShort()) : OptionalDouble.empty();
+                case DIRECT_INT -> tag instanceof IntTag i ? OptionalDouble.of(i.intValue()) : OptionalDouble.empty();
+                case DIRECT_SHORT -> tag instanceof ShortTag s ? OptionalDouble.of(s.shortValue()) : OptionalDouble.empty();
                 case DECIMAL_STRING -> decodeDecimalString(tag);
             };
         }
@@ -315,7 +315,7 @@ public sealed interface VitalityCodec permits
                         .order(bigEndian ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN)
                         .getInt();
             } else if (tag instanceof IntTag i) {
-                word = i.getAsInt();
+                word = i.intValue();
             } else {
                 return OptionalDouble.empty();
             }
@@ -559,7 +559,7 @@ public sealed interface VitalityCodec permits
 
     static OptionalDouble extractNumericValue(Tag tag) {
         if (tag instanceof NumericTag n) {
-            return finite(n.getAsDouble());
+            return finite(n.doubleValue());
         }
         if (tag instanceof StringTag s) {
             return decodeDecimalString(s);
@@ -594,7 +594,7 @@ public sealed interface VitalityCodec permits
             }
             return null;
         }
-        return tag instanceof IntTag i ? i.getAsInt() : null;
+        return tag instanceof IntTag i ? i.intValue() : null;
     }
 
     static Long extractRawInt64(Tag tag, boolean byteArrayBacking) {
@@ -604,7 +604,7 @@ public sealed interface VitalityCodec permits
             }
             return null;
         }
-        return tag instanceof LongTag l ? l.getAsLong() : null;
+        return tag instanceof LongTag l ? l.longValue() : null;
     }
 
     // ==================== 内部辅助 ====================
@@ -738,7 +738,7 @@ public sealed interface VitalityCodec permits
         if (depth > MAX_NBT_DEPTH || out.size() >= MAX_LEAVES_PER_SNAPSHOT) {
             return;
         }
-        for (String key : current.getAllKeys()) {
+        for (String key : current.keySet()) {
             if (out.size() >= MAX_LEAVES_PER_SNAPSHOT) {
                 return;
             }
@@ -789,7 +789,7 @@ public sealed interface VitalityCodec permits
         if (!(tag instanceof StringTag s)) {
             return OptionalDouble.empty();
         }
-        String text = s.getAsString().trim();
+        String text = s.value().trim();
         if (text.isEmpty() || text.length() > 32) {
             return OptionalDouble.empty();
         }

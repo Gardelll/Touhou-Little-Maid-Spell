@@ -16,15 +16,16 @@ public class BaubleStateManager {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static boolean hasBauble(EntityMaid maid, ItemStack stack) {
-        return maid.getMaidBauble().containsItem(stack.getItem());
+        return hasBauble(maid, stack.getItem());
     }
 
     public static boolean hasBauble(EntityMaid maid, DeferredItem<Item> item) {
-        return maid.getMaidBauble().containsItem(item.get());
+        return hasBauble(maid, item.get());
     }
 
     public static boolean hasBauble(EntityMaid maid, Item item) {
-        return maid.getMaidBauble().containsItem(item);
+        // 女仆的父类构造函数里就会写生命、读属性，那时物品管理器还没创建
+        return maid.getItemManager() != null && maid.getMaidBauble().containsItem(item);
     }
 
 }

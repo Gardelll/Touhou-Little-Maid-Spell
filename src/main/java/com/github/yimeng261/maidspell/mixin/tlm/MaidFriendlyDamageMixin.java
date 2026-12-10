@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin.tlm;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityMaid.class)
 public abstract class MaidFriendlyDamageMixin {
-    @Inject(method = "hurt", at = @At("HEAD"))
-    private void maidspell$captureFriendlyHurt(DamageSource source, float amount,
+    @Inject(method = "hurtServer", at = @At("HEAD"))
+    private void maidspell$captureFriendlyHurt(ServerLevel level, DamageSource source, float amount,
                                                CallbackInfoReturnable<Boolean> cir) {
         FriendlyDamageHealthGuard.onDamageAttempt((LivingEntity) (Object) this, source);
     }
 
-    @Inject(method = "hurt", at = @At("RETURN"))
-    private void maidspell$leaveFriendlyHurt(DamageSource source, float amount,
+    @Inject(method = "hurtServer", at = @At("RETURN"))
+    private void maidspell$leaveFriendlyHurt(ServerLevel level, DamageSource source, float amount,
                                              CallbackInfoReturnable<Boolean> cir) {
         FriendlyDamageHealthGuard.leaveDamageAttempt((LivingEntity) (Object) this, source);
     }

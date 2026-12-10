@@ -8,7 +8,6 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.SendNameTagPacka
 import com.github.tartaricacid.touhoulittlemaid.network.message.ServantBellSetPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.SetMaidSoundIdPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.ToggleTabPackage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.YsmMaidModelPackage;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -30,8 +29,7 @@ import org.spongepowered.asm.mixin.injection.At;
         SendNameTagPackage.class,
         ServantBellSetPackage.class,
         SetMaidSoundIdPackage.class,
-        ToggleTabPackage.class,
-        YsmMaidModelPackage.class
+        ToggleTabPackage.class
 }, remap = false)
 public class RemoteMaidPackageMixin {
     @WrapOperation(
@@ -43,8 +41,7 @@ public class RemoteMaidPackageMixin {
                     "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/SendNameTagPackage;)V",
                     "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/ServantBellSetPackage;)V",
                     "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/SetMaidSoundIdPackage;)V",
-                    "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/ToggleTabPackage;)V",
-                    "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/YsmMaidModelPackage;)V"
+                    "lambda$handle$0(Lnet/neoforged/neoforge/network/handling/IPayloadContext;Lcom/github/tartaricacid/touhoulittlemaid/network/message/ToggleTabPackage;)V"
             },
             at = @At(
                     value = "INVOKE",

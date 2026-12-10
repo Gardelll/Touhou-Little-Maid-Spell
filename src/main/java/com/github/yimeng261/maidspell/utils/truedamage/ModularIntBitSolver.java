@@ -186,7 +186,7 @@ public final class ModularIntBitSolver {
             }
             return null;
         }
-        return tag instanceof IntTag i ? i.getAsInt() : null;
+        return tag instanceof IntTag i ? i.intValue() : null;
     }
 
     private static Tag wrapWord32(int word, boolean bigEndian, boolean byteArrayBacking) {

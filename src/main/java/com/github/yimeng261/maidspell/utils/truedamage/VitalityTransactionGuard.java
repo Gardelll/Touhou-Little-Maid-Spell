@@ -1,10 +1,11 @@
 package com.github.yimeng261.maidspell.utils.truedamage;
 
+import com.github.yimeng261.maidspell.utils.EntityNbt;
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import org.slf4j.Logger;
 
 /**
@@ -32,7 +33,7 @@ final class VitalityTransactionGuard {
     }
 
     /** 局部改写前深拷贝单个数据附件。 */
-    static CapabilitySnapshot captureCapability(LivingEntity owner, INBTSerializable<?> provider) {
+    static CapabilitySnapshot captureCapability(LivingEntity owner, ValueIOSerializable provider) {
         CompoundTag before = EntityCapabilityRegistry.serializeAsCompound(owner, provider);
         return new CapabilitySnapshot(owner, provider, before);
     }
@@ -40,8 +41,7 @@ final class VitalityTransactionGuard {
     /** 整实体 NBT 兜底重载前的完整快照。 */
     static EntityNbtSnapshot captureEntityNbt(LivingEntity entity) {
         try {
-            CompoundTag before = new CompoundTag();
-            entity.saveWithoutId(before);
+            CompoundTag before = EntityNbt.saveWithoutId(entity);
             return new EntityNbtSnapshot(entity, before);
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError err) {
@@ -84,10 +84,10 @@ final class VitalityTransactionGuard {
 
     static final class CapabilitySnapshot {
         private final LivingEntity owner;
-        private final INBTSerializable<?> provider;
+        private final ValueIOSerializable provider;
         private final CompoundTag priorTag;
 
-        private CapabilitySnapshot(LivingEntity owner, INBTSerializable<?> provider, CompoundTag priorTag) {
+        private CapabilitySnapshot(LivingEntity owner, ValueIOSerializable provider, CompoundTag priorTag) {
             this.owner = owner;
             this.provider = provider;
             this.priorTag = priorTag;
@@ -130,7 +130,7 @@ final class VitalityTransactionGuard {
                 return;
             }
             try {
-                entity.load(priorTag.copy());
+                EntityNbt.load(entity, priorTag.copy());
             } catch (Throwable t) {
                 if (t instanceof VirtualMachineError err) {
                     throw err;

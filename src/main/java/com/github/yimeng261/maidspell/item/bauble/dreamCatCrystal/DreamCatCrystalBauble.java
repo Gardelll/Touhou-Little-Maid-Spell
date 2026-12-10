@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal;
 
+import com.github.yimeng261.maidspell.utils.LiveStacks;
+import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleItemHandler;
@@ -8,19 +10,18 @@ import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
-import com.github.yimeng261.maidspell.dimension.RetreatImprintSites;
-import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
 import com.github.yimeng261.maidspell.mixin.LivingEntityAccessor;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
 import com.github.yimeng261.maidspell.utils.MaidSuppressionZone;
 import com.github.yimeng261.maidspell.utils.PortableTimerMath;
+import com.github.yimeng261.maidspell.utils.SyncedAttributes;
 import com.github.yimeng261.maidspell.utils.TrueDamageUtil;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
@@ -36,6 +37,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -44,9 +46,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
 import com.github.yimeng261.maidspell.compat.curios.DreamCrystalCurios;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
 import com.github.yimeng261.maidspell.utils.IdMatcher;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -76,25 +76,15 @@ public class DreamCatCrystalBauble implements IMaidBauble {
     /** 上一刻还在隐世之境拓印核心范围里的佩戴者，离开时据此补一次离开无敌 */
     private static final Set<UUID> WEARERS_IN_IMPRINT = ConcurrentHashMap.newKeySet();
 
-    // ========== 属性修饰符 ResourceLocation ==========
-    private static final ResourceLocation DC_HP_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_hp");
-    private static final ResourceLocation DC_ATTACK_SPEED_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_speed");
-    private static final ResourceLocation DC_NEARBY_DAMAGE_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_nearby_boost");
+    // ========== 属性修饰符 Identifier ==========
+    private static final Identifier DC_HP_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_hp");
+    private static final Identifier DC_ATTACK_SPEED_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_speed");
+    /** 修饰符按属性实例各存一份，翻倍的各个属性共用一个编号不会互相覆盖 */
+    private static final Identifier DC_SYNCED_ATTRIBUTE_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_synced_attribute");
+    private static final Identifier DC_NEARBY_DAMAGE_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "dream_crystal_nearby_boost");
 
-
-    // ========== ISS 属性列表 ==========
-    private static final List<Holder<net.minecraft.world.entity.ai.attributes.Attribute>> ISS_ATTRIBUTES = new ArrayList<>();
 
     static {
-        // 初始化 ISS 属性（如果铁魔法加载）
-        if (IronsSpellbooksCompat.isLoaded()) {
-            BuiltInRegistries.ATTRIBUTE.holders().forEach(holder -> {
-                if (holder.key().location().toString().startsWith("irons_spellbooks:")) {
-                    ISS_ATTRIBUTES.add(holder);
-                }
-            });
-        }
-
         // ========== 法术冷却取消 ==========
         Global.baubleCooldownHandlers.put(MaidSpellItems.DREAM_CAT_CRYSTAL.get(), (coolDown) -> {
             if (coolDown.maid != null && BaubleStateManager.hasBauble(coolDown.maid, MaidSpellItems.DREAM_CAT_CRYSTAL)) {
@@ -228,13 +218,12 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         applyAttributeModifier(maid, Attributes.ATTACK_SPEED, DC_ATTACK_SPEED_ID,
                 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-        // 3. ISS 法强翻倍（如果铁魔法已加载）
-        if (!ISS_ATTRIBUTES.isEmpty()) {
-            for (Holder<net.minecraft.world.entity.ai.attributes.Attribute> attrHolder : ISS_ATTRIBUTES) {
-                ResourceLocation issId = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID,
-                        "dream_crystal_iss_" + attrHolder.getRegisteredName().replace(':', '_'));
-                applyAttributeModifier(maid, attrHolder, issId, 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-            }
+        // 3. 配置的命名空间下的属性翻倍；女仆身上没有的属性在取实例时跳过
+        for (Holder<Attribute> attribute : SyncedAttributes.deselected()) {
+            removeAttributeModifier(maid, attribute, DC_SYNCED_ATTRIBUTE_ID);
+        }
+        for (Holder<Attribute> attribute : SyncedAttributes.selected()) {
+            applyAttributeModifier(maid, attribute, DC_SYNCED_ATTRIBUTE_ID, 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         }
 
         // 4. 维度特定 Buff
@@ -291,13 +280,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         // 卸下时移除属性修饰符
         removeAttributeModifier(maid, Attributes.MAX_HEALTH, DC_HP_ID);
         removeAttributeModifier(maid, Attributes.ATTACK_SPEED, DC_ATTACK_SPEED_ID);
-        if (!ISS_ATTRIBUTES.isEmpty()) {
-            for (Holder<net.minecraft.world.entity.ai.attributes.Attribute> attrHolder : ISS_ATTRIBUTES) {
-                ResourceLocation issId = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID,
-                        "dream_crystal_iss_" + attrHolder.getRegisteredName().replace(':', '_'));
-                removeAttributeModifier(maid, attrHolder, issId);
-            }
-        }
+        SyncedAttributes.removeModifierEverywhere(maid, DC_SYNCED_ATTRIBUTE_ID);
         maid.setHealth(Math.min(maid.getHealth(), maid.getMaxHealth()));
     }
 
@@ -305,7 +288,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      * 按最近 120 秒内的复活次数 N 以 100% - N×10% 的概率复活：回满血并获得 15 秒无敌。
      */
     public static boolean tryRevive(LivingEntity maid, ItemStack baubleStack) {
-        MinecraftServer server = maid.getServer();
+        MinecraftServer server = maid.level().getServer();
         if (server == null) {
             return false;
         }
@@ -352,7 +335,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      * 无敌按截止时间判断，物品组件只在复活、离开归隐之地或拓印核心范围和到期时改写，Curios 不会因此反复触发卸下、装备。
      */
     private void handleInvulnerable(LivingEntity wearer, ItemStack baubleItem) {
-        MinecraftServer server = wearer.getServer();
+        MinecraftServer server = wearer.level().getServer();
         if (server == null) {
             return;
         }
@@ -374,10 +357,10 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      * 佩戴者从归隐之地去往别的维度时，无敌截止时间至少延到 2 秒后，落地瞬间不会受伤。
      * 只在换维度时写一次组件，已有更晚的截止时间（如复活无敌）时不动。
      */
-    public static void extendInvulnerableOnRetreatExit(LivingEntity wearer, ItemStack stack, ResourceLocation destination) {
-        MinecraftServer server = wearer.getServer();
-        if (stack.isEmpty() || server == null || !TheRetreatDimension.isInRetreat(wearer)
-                || TheRetreatDimension.isRetreatDimension(destination)) {
+    public static void extendInvulnerableOnRetreatExit(LivingEntity wearer, ItemStack stack, Identifier destination) {
+        MinecraftServer server = wearer.level().getServer();
+        // 接缝（世界）：isRetreatDimension(destination) 应转调 TheRetreatDimension.isRetreatDimension
+        if (stack.isEmpty() || server == null || !isInRetreat(wearer) || isRetreatDimension(destination)) {
             return;
         }
         long now = PortableTimerMath.overworldGameTime(server);
@@ -404,8 +387,8 @@ public class DreamCatCrystalBauble implements IMaidBauble {
     }
 
     // ========== 属性修饰符辅助方法 ==========
-    private void applyAttributeModifier(LivingEntity maid, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
-                                        ResourceLocation id, double value,
+    private void applyAttributeModifier(LivingEntity maid, Holder<Attribute> attribute,
+                                        Identifier id, double value,
                                         AttributeModifier.Operation operation) {
         AttributeInstance instance = maid.getAttribute(attribute);
         if (instance == null) return;
@@ -414,8 +397,8 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         }
     }
 
-    private static void removeAttributeModifier(LivingEntity maid, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
-                                                ResourceLocation id) {
+    private static void removeAttributeModifier(LivingEntity maid, Holder<Attribute> attribute,
+                                                Identifier id) {
         AttributeInstance instance = maid.getAttribute(attribute);
         if (instance == null) return;
         instance.removeModifier(id);
@@ -432,18 +415,18 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         if (level.dimension() == Level.OVERWORLD) {
             // 主世界：饱和 II、抗性提升 II、生命恢复 II
             maid.addEffect(new MobEffectInstance(MobEffects.SATURATION, 300, 1, false, false));
-            maid.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 300, 1, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 300, 1, false, false));
             maid.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 300, 1, false, false));
         } else if (level.dimension() == Level.NETHER) {
             // 下界：力量 III、迅捷 III、急迫 III
-            maid.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 300, 2, false, false));
-            maid.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300, 2, false, false));
-            maid.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 300, 2, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 300, 2, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.SPEED, 300, 2, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.HASTE, 300, 2, false, false));
         } else if (level.dimension() == Level.END) {
             // 末地：夜视 IV、抗性提升 IV、伤害提升 IV
             maid.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1360, 3, false, false));
-            maid.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 300, 3, false, false));
-            maid.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 300, 3, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 300, 3, false, false));
+            maid.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 300, 3, false, false));
         }
     }
 
@@ -452,7 +435,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         if (MaidSuppressionZone.suppresses(sourceMaid)) {
             return;
         }
-        MinecraftServer server = sourceMaid.getServer();
+        MinecraftServer server = sourceMaid.level().getServer();
         if (server == null) {
             return;
         }
@@ -473,12 +456,18 @@ public class DreamCatCrystalBauble implements IMaidBauble {
 
     // ========== 修复背包耐久度 ==========
     private void repairInventory(EntityMaid maid) {
-        IItemHandler handler = maid.getAvailableInv(false);
-        for (int i = 0; i < handler.getSlots(); i++) {
-            ItemStack stack = handler.getStackInSlot(i);
-            if (!stack.isEmpty() && stack.isDamaged()) {
-                stack.setDamageValue(stack.getDamageValue() - 1);
-            }
+        // 可用背包的公开读取只给副本，耐久要改在实物上
+        int backpackSlots = maid.getMaidBackpackType().getAvailableMaxContainerIndex();
+        for (int i = 0; i < backpackSlots; i++) {
+            repairOnePoint(LiveStacks.get(maid.getMaidInv(), i));
+        }
+        repairOnePoint(maid.getMainHandItem());
+        repairOnePoint(maid.getOffhandItem());
+    }
+
+    private static void repairOnePoint(ItemStack stack) {
+        if (!stack.isEmpty() && stack.isDamaged()) {
+            stack.setDamageValue(stack.getDamageValue() - 1);
         }
     }
 
@@ -502,10 +491,10 @@ public class DreamCatCrystalBauble implements IMaidBauble {
                 : IdMatcher.empty();
         IdMatcher blacklistMatcher = IdMatcher.from(Config.dreamCrystalEffectBlacklist);
 
-        BuiltInRegistries.MOB_EFFECT.holders().forEach(holder -> {
+        BuiltInRegistries.MOB_EFFECT.listElements().forEach(holder -> {
             MobEffect effect = holder.value();
             if (effect.getCategory() == MobEffectCategory.BENEFICIAL) {
-                ResourceLocation location = holder.key().location();
+                Identifier location = holder.key().identifier();
                 if (location == null) {
                     return;
                 }
@@ -574,7 +563,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         if (isInRetreatSanctuary(wearer)) {
             return true;
         }
-        MinecraftServer server = wearer.getServer();
+        MinecraftServer server = wearer.level().getServer();
         if (server == null) {
             return false;
         }
@@ -587,17 +576,27 @@ public class DreamCatCrystalBauble implements IMaidBauble {
     }
 
     private static boolean isInRetreatSanctuary(LivingEntity wearer) {
-        return TheRetreatDimension.isInRetreat(wearer) || isInsideRetreatImprint(wearer);
+        return isInRetreat(wearer) || isInsideRetreatImprint(wearer);
     }
 
+    // 接缝（世界）：应转调 RetreatImprintSites.contains(level, wearer.blockPosition())
     private static boolean isInsideRetreatImprint(LivingEntity wearer) {
-        return wearer.level() instanceof ServerLevel level && RetreatImprintSites.contains(level, wearer.blockPosition());
+        return false;
+    }
+
+    // 接缝（世界）：应转调 TheRetreatDimension.isInRetreat(wearer)
+    private static boolean isInRetreat(LivingEntity wearer) {
+        return false;
+    }
+
+    private static boolean isRetreatDimension(Identifier dimension) {
+        return false;
     }
 
     public static ItemStack findDreamCrystalStack(EntityMaid maid) {
         BaubleItemHandler handler = maid.getMaidBauble();
-        for (int i = 0; i < handler.getSlots(); i++) {
-            ItemStack stack = handler.getStackInSlot(i);
+        for (int i = 0; i < handler.size(); i++) {
+            ItemStack stack = LiveStacks.get(handler, i);
             if (stack.is(MaidSpellItems.DREAM_CAT_CRYSTAL.get())) {
                 return stack;
             }
@@ -646,7 +645,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
                 && !baubleItem.has(MaidSpellDataComponents.DREAM_CRYSTAL_REVIVE_TIMESTAMPS)) {
             return;
         }
-        MinecraftServer server = maid.getServer();
+        MinecraftServer server = maid.level().getServer();
         if (server == null) {
             return;
         }
@@ -699,7 +698,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      */
     public static void releaseLegacyFrozenTarget(Mob mob) {
         CompoundTag data = mob.getPersistentData();
-        if (data.contains(LEGACY_FROZEN_UNTIL_TAG, Tag.TAG_LONG)) {
+        if (data.getLong(LEGACY_FROZEN_UNTIL_TAG).isPresent()) {
             data.remove(LEGACY_FROZEN_UNTIL_TAG);
             mob.setNoAi(false);
         }
@@ -710,7 +709,7 @@ public class DreamCatCrystalBauble implements IMaidBauble {
         if (state == null) {
             return false;
         }
-        MinecraftServer server = maid.getServer();
+        MinecraftServer server = maid.level().getServer();
         if (server == null) {
             return false;
         }
@@ -790,13 +789,13 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      */
     private void grantAdvancement(EntityMaid maid) {
         if (!(maid.level() instanceof ServerLevel serverLevel)) return;
-        if (maid.getOwnerUUID() == null) return;
+        if (OwnerLookup.ownerUuid(maid) == null) return;
 
         ServerPlayer owner = serverLevel.getServer().getPlayerList()
-                .getPlayer(maid.getOwnerUUID());
+                .getPlayer(OwnerLookup.ownerUuid(maid));
         if (owner == null) return;
 
-        ResourceLocation advancementId = ResourceLocation.fromNamespaceAndPath(
+        Identifier advancementId = Identifier.fromNamespaceAndPath(
                 MaidSpellMod.MOD_ID, "dream_crystal/all_spells_mastered");
 
         var advancementHolder = serverLevel.getServer().getAdvancements().get(advancementId);

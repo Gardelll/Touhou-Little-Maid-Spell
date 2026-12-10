@@ -4,6 +4,7 @@ import com.github.yimeng261.maidspell.spell.SimplifiedSpellCaster;
 import com.github.yimeng261.maidspell.task.SpellCombatFarTask;
 import com.github.yimeng261.maidspell.task.SpellCombatMeleeTask;
 import net.minecraft.resources.Identifier;
+import com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal.DreamCatCrystalBauble;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -68,6 +69,7 @@ public final class Config {
     public static volatile List<String> dreamCrystalEffectBlacklist = List.of();
     public static volatile boolean dreamCrystalUseEffectWhitelist;
     public static volatile List<String> dreamCrystalEffectWhitelist = List.of();
+    public static volatile List<String> syncedAttributeNamespaces = List.of("spell_power");
     public static volatile boolean dreamCrystalExtraTrueDamageEnabled;
 
     public static volatile boolean enablePrivateDimensions;
@@ -134,5 +136,6 @@ public final class Config {
         SimplifiedSpellCaster.FAR_RANGE = (float) farRange;
         Global.resetCommonDamageCalc();
         Global.resetCommonCoolDownCalc();
+        DreamCatCrystalBauble.registerCommonCallbacks();
     }
 }

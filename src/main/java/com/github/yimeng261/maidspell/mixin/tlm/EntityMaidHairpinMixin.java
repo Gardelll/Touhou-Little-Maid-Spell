@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin.tlm;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.item.bauble.hairpin.HairpinBauble;
 import net.minecraft.world.damagesource.DamageSource;
@@ -21,8 +22,8 @@ public abstract class EntityMaidHairpinMixin extends TamableAnimal {
     }
 
     @Inject(method = "actuallyHurt", at = @At("HEAD"))
-    private void maidspell$redirectHairpinDamage(DamageSource source, float amount, CallbackInfo ci) {
-        if (this.isInvulnerableTo(source) || this.damageContainers.isEmpty()) {
+    private void maidspell$redirectHairpinDamage(ServerLevel level, DamageSource source, float amount, CallbackInfo ci) {
+        if (this.isInvulnerableTo(level, source) || this.damageContainers == null || this.damageContainers.isEmpty()) {
             return;
         }
         HairpinBauble.redirectToOwner((EntityMaid) (Object) this, source, this.damageContainers.peek());

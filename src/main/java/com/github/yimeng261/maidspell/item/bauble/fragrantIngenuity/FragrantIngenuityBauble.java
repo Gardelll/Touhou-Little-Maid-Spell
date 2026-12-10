@@ -1,9 +1,8 @@
 package com.github.yimeng261.maidspell.item.bauble.fragrantIngenuity;
 
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
-import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
@@ -16,8 +15,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 
@@ -36,17 +34,13 @@ public class FragrantIngenuityBauble implements IMaidBauble {
     // 可用的正面buff列表
     public static final List<Holder<MobEffect>> POSITIVE_EFFECTS = new ArrayList<>();
 
-    public FragrantIngenuityBauble() {
-        NeoForge.EVENT_BUS.register(this);
-    }
-
     public static void onRegisterEffects(RegisterEvent event) {
         Registry<MobEffect> registry = event.getRegistry(Registries.MOB_EFFECT);
         if (registry == null) {
             return;
         }
         POSITIVE_EFFECTS.clear();
-        registry.holders().filter(holder -> holder.value().isBeneficial()).forEach(POSITIVE_EFFECTS::add);
+        registry.listElements().filter(holder -> holder.value().isBeneficial()).forEach(POSITIVE_EFFECTS::add);
     }
 
     /**
@@ -56,9 +50,9 @@ public class FragrantIngenuityBauble implements IMaidBauble {
     public static void refreshEffectsList() {
         IdMatcher blacklist = IdMatcher.from(Config.fragrantIngenuityEffectBlacklist);
         POSITIVE_EFFECTS.clear();
-        BuiltInRegistries.MOB_EFFECT.holders()
+        BuiltInRegistries.MOB_EFFECT.listElements()
                 .filter(holder -> holder.value().isBeneficial())
-                .filter(holder -> !blacklist.matches(holder.key().location().toString()))
+                .filter(holder -> !blacklist.matches(holder.key().identifier().toString()))
                 .forEach(POSITIVE_EFFECTS::add);
     }
 
@@ -94,18 +88,10 @@ public class FragrantIngenuityBauble implements IMaidBauble {
         }
     }
 
-    /**
-     * 监听女仆进食事件，增加额外好感度
-     */
-    @SubscribeEvent
-    public void afterMaidEat(MaidAfterEatEvent event) {
-        EntityMaid maid = event.getMaid();
-        if (ItemsUtil.getBaubleSlotInMaid(maid, this) >= 0) {
-            // 女仆进食额外增加好感
-            maid.getFavorabilityManager().add(Config.fragrantIngenuityFavorabilityGain);
-            LOGGER.debug("[FragrantIngenuity] Maid {} gained {} favorability from eating",
-                maid.getName().getString(), Config.fragrantIngenuityFavorabilityGain);
-        }
+    @Override
+    public void onMaidEat(EntityMaid maid, ItemStack baubleItem, ItemStack foodItem, MaidMealType mealType) {
+        maid.getFavorabilityManager().add(Config.fragrantIngenuityFavorabilityGain);
+        LOGGER.debug("[FragrantIngenuity] Maid {} gained {} favorability from eating",
+            maid.getName().getString(), Config.fragrantIngenuityFavorabilityGain);
     }
 }
-

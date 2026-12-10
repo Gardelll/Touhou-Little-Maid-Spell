@@ -54,7 +54,7 @@ public class DoubleHeartChainBauble implements IMaidBauble {
             }
             EntityMaid maid = data.getMaid();
             Player owner = (Player) maid.getOwner();
-            if (owner != null && !owner.level().isClientSide) {
+            if (owner != null && !owner.level().isClientSide()) {
                 float originalDamage = data.getAmount();
 
                 // 梦云水晶组合：主人不承担伤害，女仆只受 50%

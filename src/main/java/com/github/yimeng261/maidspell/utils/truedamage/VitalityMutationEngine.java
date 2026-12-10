@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.utils.truedamage;
 
+import net.minecraft.nbt.NumericTag;
+import com.github.yimeng261.maidspell.utils.EntityNbt;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.ITrueDamageRedirect;
 import com.github.yimeng261.maidspell.mixin.LivingEntityAccessor;
@@ -9,11 +11,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -84,7 +86,7 @@ public final class VitalityMutationEngine {
         if (!Float.isFinite(current)) {
             return;
         }
-        Map<ResourceLocation, CompoundTag> capSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
+        Map<Identifier, CompoundTag> capSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
         if (!capSnapshots.isEmpty()) {
             profile.recordCapabilitySample(target, current, capSnapshots);
         }
@@ -160,7 +162,7 @@ public final class VitalityMutationEngine {
         }
 
         // 记下探测前的附件快照并尝试校准（被动基本类型 -> 主动数学求解）
-        Map<ResourceLocation, CompoundTag> preCapSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
+        Map<Identifier, CompoundTag> preCapSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
         if (!preCapSnapshots.isEmpty()) {
             profile.recordCapabilitySample(target, before, preCapSnapshots);
             if (tryCalibrateCapabilityChannel(target, profile, before, targetHealth)) {
@@ -183,7 +185,7 @@ public final class VitalityMutationEngine {
 
         boolean partialProgress = Math.abs(afterStandard - before) > VitalityCodec.MATCH_TOLERANCE;
         if (partialProgress && !preCapSnapshots.isEmpty()) {
-            Map<ResourceLocation, CompoundTag> postCapSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
+            Map<Identifier, CompoundTag> postCapSnapshots = EntityCapabilityRegistry.snapshotCompoundCapabilities(target);
             if (!postCapSnapshots.isEmpty()) {
                 profile.recordCapabilitySample(target, afterStandard, postCapSnapshots);
                 // 立即重跑校准：先前省略的键刚出现时，同一 tick 内就能被各求解器锁定
@@ -245,7 +247,7 @@ public final class VitalityMutationEngine {
             VitalityChannelProfile profile,
             float currentHealth,
             float targetHealth) {
-        Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> samplesByCap = profile.capabilitySamplesByKey(target);
+        Map<Identifier, List<VitalityCodec.SnapshotSample>> samplesByCap = profile.capabilitySamplesByKey(target);
         if (samplesByCap.isEmpty()) {
             return false;
         }
@@ -262,15 +264,15 @@ public final class VitalityMutationEngine {
     private static boolean tryCalibrateBasicPassive(
             LivingEntity target,
             VitalityChannelProfile profile,
-            Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> samplesByCap,
+            Map<Identifier, List<VitalityCodec.SnapshotSample>> samplesByCap,
             float currentHealth,
             float targetHealth) {
-        record RankedBasic(ResourceLocation capKey, VitalityCodec.BasicCandidate candidate) {
+        record RankedBasic(Identifier capKey, VitalityCodec.BasicCandidate candidate) {
         }
 
         List<RankedBasic> ranked = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, List<VitalityCodec.SnapshotSample>> entry : samplesByCap.entrySet()) {
-            ResourceLocation capKey = entry.getKey();
+        for (Map.Entry<Identifier, List<VitalityCodec.SnapshotSample>> entry : samplesByCap.entrySet()) {
+            Identifier capKey = entry.getKey();
             List<VitalityCodec.BasicCandidate> inferred = VitalityCodec.inferBasicCandidates(
                     entry.getValue(),
                     false,
@@ -313,15 +315,15 @@ public final class VitalityMutationEngine {
     private static boolean tryCalibrateActiveMath(
             LivingEntity target,
             VitalityChannelProfile profile,
-            Map<ResourceLocation, List<VitalityCodec.SnapshotSample>> samplesByCap,
+            Map<Identifier, List<VitalityCodec.SnapshotSample>> samplesByCap,
             float currentHealth,
             float targetHealth) {
-        record RankedActiveLeaf(ResourceLocation capKey, VitalityCodec.ActiveLeafCandidate leaf) {
+        record RankedActiveLeaf(Identifier capKey, VitalityCodec.ActiveLeafCandidate leaf) {
         }
 
         List<RankedActiveLeaf> leaves = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, List<VitalityCodec.SnapshotSample>> entry : samplesByCap.entrySet()) {
-            ResourceLocation capKey = entry.getKey();
+        for (Map.Entry<Identifier, List<VitalityCodec.SnapshotSample>> entry : samplesByCap.entrySet()) {
+            Identifier capKey = entry.getKey();
             List<VitalityCodec.ActiveLeafCandidate> candidates = VitalityCodec.collectActiveSolverLeaves(
                     entry.getValue(),
                     false,
@@ -349,7 +351,7 @@ public final class VitalityMutationEngine {
                 break;
             }
             RankedActiveLeaf entry = leaves.get(i);
-            INBTSerializable<?> provider = EntityCapabilityRegistry.getProvider(target, entry.capKey());
+            ValueIOSerializable provider = EntityCapabilityRegistry.getProvider(target, entry.capKey());
             if (provider == null) {
                 continue;
             }
@@ -405,7 +407,7 @@ public final class VitalityMutationEngine {
             VitalityChannelProfile.CapabilitySlotSpec spec,
             float currentHealth,
             float targetHealth) {
-        INBTSerializable<?> provider = EntityCapabilityRegistry.getProvider(target, spec.capabilityKey());
+        ValueIOSerializable provider = EntityCapabilityRegistry.getProvider(target, spec.capabilityKey());
         if (provider == null) {
             return false;
         }
@@ -461,7 +463,7 @@ public final class VitalityMutationEngine {
 
     private static boolean commitPreSolvedCapabilityTag(
             LivingEntity target,
-            INBTSerializable<?> provider,
+            ValueIOSerializable provider,
             VitalityTransactionGuard.CapabilitySnapshot snapshot,
             List<String> leafPath,
             Tag solvedTag,
@@ -484,7 +486,7 @@ public final class VitalityMutationEngine {
 
     private static VitalityOracle buildCapabilityOracle(
             LivingEntity target,
-            INBTSerializable<?> provider,
+            ValueIOSerializable provider,
             CompoundTag cleanBaseSnapshot,
             List<String> leafPath) {
         return candidateLeaf -> {
@@ -519,7 +521,7 @@ public final class VitalityMutationEngine {
 
     private static boolean writeCapabilityLeaf(
             LivingEntity owner,
-            INBTSerializable<?> provider,
+            ValueIOSerializable provider,
             CompoundTag baseSnapshot,
             List<String> leafPath,
             Tag encodedValue) {
@@ -609,11 +611,11 @@ public final class VitalityMutationEngine {
         if (patched == null) {
             return false;
         }
-        if (patched.contains("Health", Tag.TAG_ANY_NUMERIC)) {
+        if (patched.get("Health") instanceof NumericTag) {
             patched.putFloat("Health", targetHealth);
         }
         try {
-            target.load(patched);
+            EntityNbt.load(target, patched);
             if (isWithinTolerance(target.getHealth(), targetHealth)) {
                 return true;
             }
@@ -634,8 +636,8 @@ public final class VitalityMutationEngine {
             float targetHealth) {
         CompoundTag patched = snapshot.priorTag().copy();
         boolean modified = false;
-        if (patched.contains("Health", Tag.TAG_ANY_NUMERIC)
-                && isWithinTolerance(patched.getFloat("Health"), currentHealth)) {
+        if (patched.get("Health") instanceof NumericTag health
+                && isWithinTolerance(health.floatValue(), currentHealth)) {
             patched.putFloat("Health", targetHealth);
             modified = true;
         }
@@ -646,7 +648,7 @@ public final class VitalityMutationEngine {
             return false;
         }
         try {
-            target.load(patched);
+            EntityNbt.load(target, patched);
             if (isWithinTolerance(target.getHealth(), targetHealth)) {
                 return true;
             }
@@ -669,10 +671,10 @@ public final class VitalityMutationEngine {
             return false;
         }
         boolean modified = false;
-        for (String key : tag.getAllKeys()) {
+        for (String key : tag.keySet()) {
             Tag child = tag.get(key);
             if (child instanceof FloatTag floatTag) {
-                if (isWithinTolerance(floatTag.getAsFloat(), originalHealth)) {
+                if (isWithinTolerance(floatTag.floatValue(), originalHealth)) {
                     tag.putFloat(key, targetHealth);
                     modified = true;
                 }

@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell;
 
+import com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal.DreamCatCrystalBauble;
+import com.github.yimeng261.maidspell.item.bauble.fragrantIngenuity.FragrantIngenuityBauble;
+import com.github.yimeng261.maidspell.utils.SyncedAttributes;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.ArrayList;
@@ -63,6 +66,7 @@ final class ConfigBaubles {
     private static final ModConfigSpec.BooleanValue DREAM_CRYSTAL_USE_EFFECT_WHITELIST;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> DREAM_CRYSTAL_EFFECT_WHITELIST;
     private static final ModConfigSpec.BooleanValue DREAM_CRYSTAL_EXTRA_TRUE_DAMAGE_ENABLED;
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> SYNCED_ATTRIBUTE_NAMESPACES;
     private static final ModConfigSpec.DoubleValue FLOATING_FOX_LEAF_OWNER_RANGE;
     private static final ModConfigSpec.DoubleValue MOLTEN_FOX_LEAF_OWNER_RANGE;
 
@@ -243,6 +247,11 @@ final class ConfigBaubles {
                 .comment("梦云水晶是否在女仆命中时追加等量真伤",
                         "Whether Dream Crystal adds true damage equal to a maid's hit.")
                 .define("dreamCrystalExtraTrueDamageEnabled", true);
+        SYNCED_ATTRIBUTE_NAMESPACES = BUILDER
+                .comment("法术强化核心同步、梦云水晶翻倍的属性：注册名的命名空间在此列表里的全部属性；女仆身上没有的属性跳过",
+                        "Attributes synced by Spell Enhancement Core and doubled by Dream Crystal: every attribute whose id namespace is listed here; attributes the maid lacks are skipped.")
+                .defineListAllowEmpty(
+                List.of("syncedAttributeNamespaces"), () -> List.of("spell_power"), obj -> obj instanceof String);
         BUILDER.pop();
 
         BUILDER.comment("移动相关饰品配置",
@@ -304,6 +313,10 @@ final class ConfigBaubles {
         Config.dreamCrystalUseEffectWhitelist = DREAM_CRYSTAL_USE_EFFECT_WHITELIST.get();
         Config.dreamCrystalEffectWhitelist = List.copyOf(DREAM_CRYSTAL_EFFECT_WHITELIST.get());
         Config.dreamCrystalExtraTrueDamageEnabled = DREAM_CRYSTAL_EXTRA_TRUE_DAMAGE_ENABLED.get();
+        Config.syncedAttributeNamespaces = List.copyOf(SYNCED_ATTRIBUTE_NAMESPACES.get());
+        SyncedAttributes.invalidate();
+        FragrantIngenuityBauble.refreshEffectsList();
+        DreamCatCrystalBauble.invalidateBeneficialEffectsCache();
     }
 
     /**

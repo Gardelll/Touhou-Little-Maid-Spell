@@ -1,12 +1,12 @@
 package com.github.yimeng261.maidspell.utils;
 
-import com.github.yimeng261.maidspell.block.custom.TransientFoxLeafTrailBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
@@ -19,6 +19,9 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class FoxLeafSurfaceHelper {
+    /** 能站在流体上的生物踩到的流体表面形状：下半格，与原版炽足兽一致。 */
+    public static final VoxelShape LIQUID_SURFACE_SHAPE = Block.column(16.0, 0.0, 8.0);
+
     private FoxLeafSurfaceHelper() {
     }
 
@@ -43,7 +46,7 @@ public final class FoxLeafSurfaceHelper {
         }
 
         CollisionContext collisionContext = CollisionContext.of(entity);
-        if (collisionContext.isAbove(LiquidBlock.STABLE_SHAPE, trueSurface, true)) {
+        if (collisionContext.isAbove(LIQUID_SURFACE_SHAPE, trueSurface, true)) {
             entity.setOnGround(true);
         }
 
@@ -82,18 +85,22 @@ public final class FoxLeafSurfaceHelper {
     public static boolean tryPlaceTrail(Level level, BlockPos pos, boolean allowCenterFallback, TagKey<Fluid> fluidTag,
                                         Predicate<BlockState> isTrailState, Supplier<BlockState> trailStateSupplier) {
         BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof TransientFoxLeafTrailBlock trailBlock && isTrailState.test(state)) {
-            trailBlock.refreshLifetime(level, pos);
+        if (isTrailState.test(state)) {
+            // 接缝（世界）：已有尾迹要调 TransientFoxLeafTrailBlock.refreshLifetime 续期
             return true;
         }
+        BlockState trailState = trailStateSupplier.get();
+        if (trailState == null) {
+            return false;
+        }
         if (canPlaceTrailAt(level, pos, fluidTag, isTrailState)) {
-            level.setBlock(pos, trailStateSupplier.get(), 3);
+            level.setBlock(pos, trailState, 3);
             return true;
         }
         if (allowCenterFallback) {
             BlockPos below = pos.below();
             if (canPlaceTrailAt(level, below, fluidTag, isTrailState)) {
-                level.setBlock(below, trailStateSupplier.get(), 3);
+                level.setBlock(below, trailState, 3);
                 return true;
             }
         }

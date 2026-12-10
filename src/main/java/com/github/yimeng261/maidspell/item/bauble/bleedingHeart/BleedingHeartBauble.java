@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 public class BleedingHeartBauble implements IMaidBauble {
     static {
         Global.baubleDamageHandlers.put(MaidSpellItems.BLEEDING_HEART.get(), (event, maid) -> {
-            float amount = event.getNewDamage();
+            float amount = event.getHealthDamage();
             Player owner = (Player) maid.getOwner();
             if (owner != null) {
                 owner.heal(amount*(float)Config.bleedingHeartHealRatio);

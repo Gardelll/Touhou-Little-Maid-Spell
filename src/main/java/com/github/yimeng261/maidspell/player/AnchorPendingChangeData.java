@@ -1,14 +1,13 @@
 package com.github.yimeng261.maidspell.player;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import net.minecraft.core.HolderLookup;
+import com.mojang.serialization.Codec;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -24,7 +23,11 @@ import java.util.function.BiConsumer;
  * 登录写进主人身上后清掉。同一只女仆只留最后一次变更。存在主世界的 data/ 目录。
  */
 public class AnchorPendingChangeData extends SavedData {
-    private static final String DATA_NAME = MaidSpellMod.MOD_ID + "_anchor_pending_removals";
+    private static final Codec<AnchorPendingChangeData> CODEC =
+            CompoundTag.CODEC.xmap(AnchorPendingChangeData::load, AnchorPendingChangeData::save);
+    private static final SavedDataType<AnchorPendingChangeData> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "anchor_pending_changes"),
+            AnchorPendingChangeData::new, CODEC);
 
     /** 主人 → 女仆 → 新位置；空表示删除 */
     private final Map<UUID, Map<UUID, Optional<ChunkLoadingData.LevelAndChunkPos>>> changesByOwner = new HashMap<>();
@@ -32,29 +35,19 @@ public class AnchorPendingChangeData extends SavedData {
     private AnchorPendingChangeData() {
     }
 
-    private static AnchorPendingChangeData load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static AnchorPendingChangeData load(CompoundTag tag) {
         AnchorPendingChangeData data = new AnchorPendingChangeData();
-        // 只记删除的格式：Owners → 主人 → 女仆 UUID 列表
-        CompoundTag removals = tag.getCompound("Owners");
-        for (String ownerKey : removals.getAllKeys()) {
-            UUID owner = parseUuid(ownerKey);
-            if (owner != null) {
-                for (Tag maidTag : removals.getList(ownerKey, Tag.TAG_INT_ARRAY)) {
-                    data.changesOf(owner).put(NbtUtils.loadUUID(maidTag), Optional.empty());
-                }
-            }
-        }
         // Changes → 主人 → 女仆 → 新位置，删除记为空的 CompoundTag
-        CompoundTag changes = tag.getCompound("Changes");
-        for (String ownerKey : changes.getAllKeys()) {
+        CompoundTag changes = tag.getCompoundOrEmpty("Changes");
+        for (String ownerKey : changes.keySet()) {
             UUID owner = parseUuid(ownerKey);
             if (owner == null) {
                 continue;
             }
-            CompoundTag maids = changes.getCompound(ownerKey);
-            for (String maidKey : maids.getAllKeys()) {
+            CompoundTag maids = changes.getCompoundOrEmpty(ownerKey);
+            for (String maidKey : maids.keySet()) {
                 UUID maid = parseUuid(maidKey);
-                CompoundTag change = maids.getCompound(maidKey);
+                CompoundTag change = maids.getCompoundOrEmpty(maidKey);
                 if (maid == null) {
                     continue;
                 }
@@ -71,9 +64,7 @@ public class AnchorPendingChangeData extends SavedData {
     }
 
     public static AnchorPendingChangeData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(AnchorPendingChangeData::new, AnchorPendingChangeData::load),
-                DATA_NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
     /** 记下一条变更：{@code pos} 为空表示删除，覆盖这只女仆之前的变更 */
@@ -117,8 +108,8 @@ public class AnchorPendingChangeData extends SavedData {
         }
     }
 
-    @Override
-    public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+    private CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         CompoundTag changes = new CompoundTag();
         this.changesByOwner.forEach((owner, maids) -> {
             CompoundTag ownerTag = new CompoundTag();

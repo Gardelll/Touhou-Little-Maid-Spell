@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin.tlm;
 
+import net.minecraft.server.level.ServerLevel;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidNavigationManager;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
@@ -46,8 +47,8 @@ public class EntityMaidGuiMovementMixin {
         }
     }
 
-    @Inject(method = "customServerAiStep()V", at = @At("TAIL"), remap = true)
-    private void maidspell$stopCastingAfterCustomServerAiStep(CallbackInfo ci) {
+    @Inject(method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", at = @At("TAIL"), remap = true)
+    private void maidspell$stopCastingAfterCustomServerAiStep(ServerLevel level, CallbackInfo ci) {
         if (!guiOpening) {
             return;
         }

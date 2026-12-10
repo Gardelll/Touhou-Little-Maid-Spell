@@ -36,8 +36,8 @@ public class WoundRimeBladeBauble implements IMaidBauble {
         // 挂在护甲、抗性、伤害吸收结算之后的 LivingDamageEvent.Post（受压制区统一管控），
         // 避免把被护甲或抗性挡掉的伤害误扣入基准血量，并在下次命中时错转为真伤。
         Global.baubleDamageHandlers.put(MaidSpellItems.WOUND_RIME_BLADE.get(), (event, maid) -> {
-            if (event.getNewDamage() > 0.0F) {
-                updateWoundRimeMap(maid, event.getEntity(), event.getNewDamage());
+            if (event.getHealthDamage() > 0.0F) {
+                updateWoundRimeMap(maid, event.getEntity(), event.getHealthDamage());
             }
             return null;
         });

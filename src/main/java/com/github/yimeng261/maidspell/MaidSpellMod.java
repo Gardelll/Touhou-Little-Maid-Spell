@@ -4,6 +4,18 @@ import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidLegacyModelPackCleaner;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidModelPackInstaller;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
+import com.github.yimeng261.maidspell.effect.MaidSpellEffects;
+import com.github.yimeng261.maidspell.effect.StaranchorStunEffect;
+import com.github.yimeng261.maidspell.event.FoxLeafOwnerWaterWalking;
+import com.github.yimeng261.maidspell.event.StaranchorPearlEvents;
+import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
+import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
+import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCoreBauble;
+import com.github.yimeng261.maidspell.item.bauble.fragrantIngenuity.FragrantIngenuityBauble;
+import com.github.yimeng261.maidspell.player.ChunkLoadingData;
+import net.minecraft.core.Registry;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -28,7 +40,21 @@ public class MaidSpellMod {
         TouhouLittleMaidLegacyModelPackCleaner.cleanGameDirectory();
 
         modEventBus.addListener(this::setup);
+        modEventBus.addListener(AnchorCoreBauble::registerTicketController);
+        AnchorCoreBauble.TICKET_TYPES.register(modEventBus);
+        // 注册额外物品数据标签
+        MaidSpellDataComponents.DATA_COMPONENTS.register(modEventBus);
+
+        Registry.register(NeoForgeRegistries.ATTACHMENT_TYPES, ChunkLoadingData.ATTACHMENT_ID, ChunkLoadingData.ATTACHMENT_TYPE);
+        Registry.register(NeoForgeRegistries.ATTACHMENT_TYPES, AnchorCoreBauble.ANCHORED_ATTACHMENT_ID, AnchorCoreBauble.ANCHORED_ATTACHMENT);
+
+        NeoForge.EVENT_BUS.register(FoxLeafOwnerWaterWalking.class);
+        NeoForge.EVENT_BUS.register(StaranchorPearlEvents.class);
+        NeoForge.EVENT_BUS.register(StaranchorStunEffect.class);
         MaidSpellItems.register(modEventBus);
+        MaidSpellCreativeTab.register(modEventBus);
+        MaidSpellEffects.register(modEventBus);
+        modEventBus.addListener(FragrantIngenuityBauble::onRegisterEffects);
         CuriosCompat.init();
 
         // 配置文件按功能放进 config/<modid>/ 目录；旧的根目录配置先迁移，再注册新配置

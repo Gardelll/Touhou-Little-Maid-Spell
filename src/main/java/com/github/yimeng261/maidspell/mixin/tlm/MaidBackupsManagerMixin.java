@@ -81,7 +81,7 @@ public class MaidBackupsManagerMixin {
 
     @Unique
     private static Path maidspell$getBackupFolder(ServerPlayer player, UUID maidUuid) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return null;
         }

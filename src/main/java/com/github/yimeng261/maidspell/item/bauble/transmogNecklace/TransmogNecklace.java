@@ -1,51 +1,55 @@
 package com.github.yimeng261.maidspell.item.bauble.transmogNecklace;
 
-import com.github.yimeng261.maidspell.client.gui.TransmogNecklaceScreen;
+import net.minecraft.world.InteractionResult;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import com.github.yimeng261.maidspell.utils.TooltipHelper;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class TransmogNecklace extends Item {
-    public TransmogNecklace() {
-        super(new Properties().stacksTo(1).rarity(Rarity.RARE));
+    public TransmogNecklace(Identifier id) {
+        super(new Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id)).stacksTo(1).rarity(Rarity.RARE));
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        int inventorySlot = hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : 40;
+        int inventorySlot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : 40;
         if (level.isClientSide()) {
-            openClientScreen(inventorySlot, getSelectedStyle(stack));
+            ClientOnly.openScreen(inventorySlot, getSelectedStyle(stack));
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void openClientScreen(int inventorySlot, TransmogHaloStyle currentStyle) {
-        Minecraft.getInstance().setScreen(new TransmogNecklaceScreen(inventorySlot, currentStyle));
+    /** 只在客户端一侧被调用，专用服因此不会加载界面类 */
+    private static final class ClientOnly {
+        private static void openScreen(int inventorySlot, TransmogHaloStyle currentStyle) {
+            // 接缝（客户端）：这里应打开 TransmogNecklaceScreen(inventorySlot, currentStyle)
+        }
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
         TransmogHaloStyle style = getSelectedStyle(stack);
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.transmog_necklace.current_style", style.getDisplayName())
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.transmog_necklace.current_style", style.getDisplayName())
                 .withStyle(ChatFormatting.AQUA));
-        TooltipHelper.addShiftTooltip(tooltip,
+        TooltipHelper.addShiftTooltip(tooltip, flag,
                 List.of(Component.translatable("item.touhou_little_maid_spell.transmog_necklace.desc1").withStyle(ChatFormatting.LIGHT_PURPLE)),
                 List.of(
                         Component.translatable("item.touhou_little_maid_spell.transmog_necklace.desc2").withStyle(ChatFormatting.GRAY),

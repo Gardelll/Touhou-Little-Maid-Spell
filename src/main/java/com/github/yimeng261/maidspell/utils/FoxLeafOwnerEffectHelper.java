@@ -62,7 +62,7 @@ public final class FoxLeafOwnerEffectHelper {
         if (maidOwner == owner) {
             return true;
         }
-        return maid.getOwnerUUID() != null && maid.getOwnerUUID().equals(owner.getUUID());
+        return OwnerLookup.ownerUuid(maid) != null && OwnerLookup.ownerUuid(maid).equals(owner.getUUID());
     }
 
     public static boolean hasMatchingFoxLeaf(EntityMaid maid, TagKey<Fluid> fluidTag) {

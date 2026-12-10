@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.item.common;
 
+import net.minecraft.server.permissions.Permissions;
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketBauble;
@@ -10,6 +13,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -24,8 +30,9 @@ import java.util.List;
  */
 public class OwnerClearTool extends Item {
 
-    public OwnerClearTool() {
+    public OwnerClearTool(Identifier id) {
         super(new Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id))
                 .stacksTo(1)
                 .rarity(Rarity.EPIC)
         );
@@ -33,7 +40,7 @@ public class OwnerClearTool extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(@Nonnull ItemStack stack, @Nonnull Player player, @Nonnull LivingEntity target, @Nonnull InteractionHand hand) {
-        if (target.level().isClientSide || hand != InteractionHand.MAIN_HAND) {
+        if (target.level().isClientSide() || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
 
@@ -50,7 +57,7 @@ public class OwnerClearTool extends Item {
         }
 
         // 只有创造模式玩家或OP可以使用
-        if (!player.isCreative() && !player.hasPermissions(2)) {
+        if (!player.isCreative() && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             player.sendSystemMessage(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.no_permission")
                     .withStyle(ChatFormatting.RED));
             return InteractionResult.SUCCESS;
@@ -65,7 +72,7 @@ public class OwnerClearTool extends Item {
 
         // 清除主人
         maid.setTame(false, true);
-        maid.setOwnerUUID(null);
+        maid.setOwnerReference(null);
         Global.updateMaidInfo(maid, true);
         if (owner instanceof ServerPlayer oldOwner) {
             EnderPocketBauble.pushEnderPocketDataToClient(oldOwner);
@@ -84,12 +91,12 @@ public class OwnerClearTool extends Item {
     }
 
     @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line1")
+    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull TooltipContext context, @Nonnull TooltipDisplay display, @Nonnull Consumer<Component> tooltip, @Nonnull TooltipFlag flag) {
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line1")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line2")
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line2")
                 .withStyle(ChatFormatting.DARK_RED));
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line3")
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.owner_clear_tool.tooltip.line3")
                 .withStyle(ChatFormatting.GOLD));
     }
 }

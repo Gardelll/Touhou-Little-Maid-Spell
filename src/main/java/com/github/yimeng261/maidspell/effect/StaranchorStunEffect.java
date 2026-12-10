@@ -1,11 +1,9 @@
 package com.github.yimeng261.maidspell.effect;
 
+import net.minecraft.core.particles.ParticleTypes;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.event.StaranchorStunSpellInterrupt;
-import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
@@ -50,7 +48,8 @@ public final class StaranchorStunEffect extends MobEffect {
             double angle = Math.PI * 2.0D * i / 48;
             double dx = Math.cos(angle);
             double dz = Math.sin(angle);
-            level.sendParticles(MaidSpellParticles.VOID_SPELL.get(),
+            // 接缝（客户端）：粒子应换回 MaidSpellParticles.VOID_SPELL
+            level.sendParticles(ParticleTypes.PORTAL,
                 center.x + dx * SHOCKWAVE_RADIUS, center.y, center.z + dz * SHOCKWAVE_RADIUS,
                 0, dx, 0.0D, dz, 0.15D);
         }
@@ -62,7 +61,7 @@ public final class StaranchorStunEffect extends MobEffect {
     }
 
     @Override
-    public boolean applyEffectTick(LivingEntity entity, int amplifier) {
+    public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
         interrupt(entity);
         return true;
     }
@@ -73,12 +72,9 @@ public final class StaranchorStunEffect extends MobEffect {
         entity.stopUsingItem();
         entity.swinging = false;
         entity.swingTime = 0;
-        if (entity.level().isClientSide) return;
+        if (entity.level().isClientSide()) return;
         entity.hurtMarked = true;
         if (entity instanceof Mob mob) mob.getNavigation().stop();
-        if (IronsSpellbooksCompat.isLoaded()) {
-            StaranchorStunSpellInterrupt.interrupt(entity);
-        }
         if (entity instanceof EntityMaid maid) {
             SpellBookManager.getOrCreateManager(maid).stopAllCasting(maid);
         }

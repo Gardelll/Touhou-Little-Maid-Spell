@@ -4,7 +4,7 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,7 +22,7 @@ public class InfoDamageSource extends DamageSource {
     // 定义自定义伤害类型的ResourceKey
     public static final ResourceKey<DamageType> INFO_DAMAGE = ResourceKey.create(
         Registries.DAMAGE_TYPE,
-        ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "info_damage")
+        Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "info_damage")
     );
 
     public void setSourceEntity(LivingEntity sourceEntity) {
@@ -63,8 +63,7 @@ public class InfoDamageSource extends DamageSource {
 
         try {
             // 尝试从注册表获取伤害类型
-            var registry = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
-            var damageTypeHolder = registry.getHolderOrThrow(INFO_DAMAGE);
+            var damageTypeHolder = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(INFO_DAMAGE);
             return new InfoDamageSource(msg_type, baseDamageSource, damageTypeHolder);
         } catch (Exception e) {
             // 如果获取失败，使用原始伤害源的类型，这样可以保证网络同步的一致性

@@ -26,6 +26,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import net.minecraft.world.phys.shapes.VoxelShape;
+import com.github.yimeng261.maidspell.utils.FoxLeafSurfaceHelper;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
@@ -58,7 +62,7 @@ public abstract class LivingEntityMixin {
     public abstract MobEffectInstance removeEffectNoUpdate(Holder<MobEffect> effect);
 
     @Shadow
-    protected abstract void onEffectRemoved(MobEffectInstance effectInstance);
+    protected abstract void onEffectsRemoved(Collection<MobEffectInstance> effects);
 
     @Shadow public abstract void remove(Entity.RemovalReason pReason);
 
@@ -127,7 +131,7 @@ public abstract class LivingEntityMixin {
                 && maidspell$shouldBlockMaidEffect(maid, effectInstance.getEffect())) {
             MobEffectInstance removed = this.removeEffectNoUpdate(effectInstance.getEffect());
             if (removed != null) {
-                this.onEffectRemoved(removed);
+                this.onEffectsRemoved(List.of(removed));
             }
             // 取消后 addAttributeModifiers 不会执行，旗标要在这里清掉，否则会吞掉下一个效果的属性修改器
             Global.effectBlockFlag.remove();
@@ -168,4 +172,15 @@ public abstract class LivingEntityMixin {
         }
     }
 
+    /**
+     * 原版只给炽足兽流体碰撞形状，其余生物是空形状，单靠 canStandOnFluid 站不住；
+     * 玩家与女仆补上表面形状，是否真能站上去仍由 canStandOnFluid 决定。
+     */
+    @Inject(method = "getLiquidCollisionShape", at = @At("RETURN"), cancellable = true)
+    private void maidspell$provideLiquidSurfaceShape(CallbackInfoReturnable<VoxelShape> cir) {
+        Object self = this;
+        if ((self instanceof Player || self instanceof EntityMaid) && cir.getReturnValue().isEmpty()) {
+            cir.setReturnValue(FoxLeafSurfaceHelper.LIQUID_SURFACE_SHAPE);
+        }
+    }
 }

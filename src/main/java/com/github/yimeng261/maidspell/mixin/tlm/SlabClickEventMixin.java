@@ -3,20 +3,22 @@ package com.github.yimeng261.maidspell.mixin.tlm;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.SlabClickEvent;
-import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.yimeng261.maidspell.utils.AnchorCoreProtection;
 import com.github.yimeng261.maidspell.utils.MaidHardRemovalProtection;
+import com.github.yimeng261.maidspell.utils.StoredMaidData;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.function.Consumer;
 
 /**
  * 魂符收女仆由服务端说了算：客户端不预测，魂符没写进女仆数据就不收，收走时的 discard 走授权移除。
@@ -38,14 +40,12 @@ public class SlabClickEventMixin {
     }
 
     @WrapOperation(method = "onInteract", remap = false, at = @At(value = "INVOKE", remap = false,
-            target = "Lcom/github/tartaricacid/touhoulittlemaid/item/ItemSmartSlab;storeMaidData(Lnet/minecraft/world/item/ItemStack;Lcom/github/tartaricacid/touhoulittlemaid/entity/passive/EntityMaid;)V"))
-    private static void maidspell$serializeForSlab(ItemStack output, EntityMaid maid, Operation<Void> original,
+            target = "Lcom/github/tartaricacid/touhoulittlemaid/util/MaidItemStorageHelper;saveMaid(Lnet/minecraft/world/item/ItemStack;Lcom/github/tartaricacid/touhoulittlemaid/entity/passive/EntityMaid;Ljava/util/function/Consumer;)V"))
+    private static void maidspell$serializeForSlab(ItemStack output, EntityMaid maid, Consumer<CompoundTag> tagEditor,
+                                                   Operation<Void> original,
                                                    @Share("maidspell$slabSerialized") LocalBooleanRef serialized) {
-        AnchorCoreProtection.runWithInternalSerialization(maid, () -> original.call(output, maid));
-        CustomData stored = output.get(InitDataComponent.MAID_INFO);
-        var data = stored == null ? null : stored.copyTag();
-        serialized.set(data != null && data.hasUUID("UUID") && maid.getUUID().equals(data.getUUID("UUID"))
-                && data.hasUUID("Owner") && data.getUUID("Owner").equals(maid.getOwnerUUID()));
+        AnchorCoreProtection.runWithInternalSerialization(maid, () -> original.call(output, maid, tagEditor));
+        serialized.set(StoredMaidData.matches(output, maid));
     }
 
     @Inject(method = "onInteract", remap = false, cancellable = true, at = @At(value = "INVOKE", remap = false,

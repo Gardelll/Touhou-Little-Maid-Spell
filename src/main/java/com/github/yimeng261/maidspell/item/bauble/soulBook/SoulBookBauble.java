@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.soulBook;
 
+import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
@@ -43,7 +44,7 @@ public class SoulBookBauble implements IMaidBauble {
 
         for (EntityMaid maid : maids.values()) {
             if (maid.isAlive()
-                    && ownerId.equals(maid.getOwnerUUID())
+                    && ownerId.equals(OwnerLookup.ownerUuid(maid))
                     && BaubleStateManager.hasBauble(maid, MaidSpellItems.SOUL_BOOK)) {
                 return true;
             }

@@ -1,8 +1,13 @@
 package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.github.yimeng261.maidspell.utils.TooltipHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -16,8 +21,9 @@ import java.util.List;
  * 允许玩家通过按键远程访问佩戴此饰品的女仆的背包
  */
 public class EnderPocket extends Item {
-    public EnderPocket() {
+    public EnderPocket(Identifier id) {
         super(new Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id))
                 .stacksTo(1)
                 .rarity(Rarity.RARE)
         );
@@ -29,10 +35,10 @@ public class EnderPocket extends Item {
     }
 
     @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
+    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull TooltipContext context, @Nonnull TooltipDisplay display, @Nonnull Consumer<Component> tooltip, @Nonnull TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
 
-        TooltipHelper.addShiftTooltip(tooltip,
+        TooltipHelper.addShiftTooltip(tooltip, flag,
                 List.of(
                         Component.translatable("item.maidspell.ender_pocket.desc1")
                                 .withStyle(ChatFormatting.GRAY)

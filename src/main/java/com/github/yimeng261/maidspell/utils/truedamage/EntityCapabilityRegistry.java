@@ -2,14 +2,15 @@ package com.github.yimeng261.maidspell.utils.truedamage;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mojang.logging.LogUtils;
+import com.github.yimeng261.maidspell.utils.EntityNbt;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.slf4j.Logger;
 
@@ -31,39 +32,39 @@ public final class EntityCapabilityRegistry {
     }
 
     /** 返回 {@code entity} 当前持有的全部可就地序列化的数据附件，键为附件类型的注册名。 */
-    public static Map<ResourceLocation, INBTSerializable<?>> getSerializableProviders(LivingEntity entity) {
+    public static Map<Identifier, ValueIOSerializable> getSerializableProviders(LivingEntity entity) {
         if (entity == null || entity instanceof Player || entity instanceof EntityMaid || !entity.hasAttachments()) {
             return Map.of();
         }
-        Map<ResourceLocation, INBTSerializable<?>> providers = new LinkedHashMap<>();
+        Map<Identifier, ValueIOSerializable> providers = new LinkedHashMap<>();
         for (Map.Entry<ResourceKey<AttachmentType<?>>, AttachmentType<?>> entry : NeoForgeRegistries.ATTACHMENT_TYPES.entrySet()) {
             AttachmentType<?> type = entry.getValue();
-            if (entity.hasData(type) && entity.getData(type) instanceof INBTSerializable<?> serializable) {
-                providers.put(entry.getKey().location(), serializable);
+            if (entity.hasData(type) && entity.getData(type) instanceof ValueIOSerializable serializable) {
+                providers.put(entry.getKey().identifier(), serializable);
             }
         }
         return providers;
     }
 
-    public static INBTSerializable<?> getProvider(LivingEntity entity, ResourceLocation key) {
+    public static ValueIOSerializable getProvider(LivingEntity entity, Identifier key) {
         if (entity == null || key == null) {
             return null;
         }
-        AttachmentType<?> type = NeoForgeRegistries.ATTACHMENT_TYPES.get(key);
+        AttachmentType<?> type = NeoForgeRegistries.ATTACHMENT_TYPES.getValue(key);
         if (type == null || !entity.hasData(type)) {
             return null;
         }
-        return entity.getData(type) instanceof INBTSerializable<?> serializable ? serializable : null;
+        return entity.getData(type) instanceof ValueIOSerializable serializable ? serializable : null;
     }
 
     /** 逐个序列化 {@code entity} 上结果为 {@link CompoundTag} 的数据附件，失败的跳过。 */
-    public static Map<ResourceLocation, CompoundTag> snapshotCompoundCapabilities(LivingEntity entity) {
-        Map<ResourceLocation, INBTSerializable<?>> providers = getSerializableProviders(entity);
+    public static Map<Identifier, CompoundTag> snapshotCompoundCapabilities(LivingEntity entity) {
+        Map<Identifier, ValueIOSerializable> providers = getSerializableProviders(entity);
         if (providers.isEmpty()) {
             return Map.of();
         }
-        Map<ResourceLocation, CompoundTag> snapshots = new LinkedHashMap<>();
-        for (Map.Entry<ResourceLocation, INBTSerializable<?>> entry : providers.entrySet()) {
+        Map<Identifier, CompoundTag> snapshots = new LinkedHashMap<>();
+        for (Map.Entry<Identifier, ValueIOSerializable> entry : providers.entrySet()) {
             CompoundTag serialized = serializeAsCompound(entity, entry.getValue());
             if (serialized != null) {
                 snapshots.put(entry.getKey(), serialized);
@@ -72,35 +73,35 @@ public final class EntityCapabilityRegistry {
         return snapshots;
     }
 
-    public static CompoundTag serializeAsCompound(LivingEntity owner, INBTSerializable<?> provider) {
+    public static CompoundTag serializeAsCompound(LivingEntity owner, ValueIOSerializable provider) {
         if (owner == null || provider == null) {
             return null;
         }
         try {
-            Tag tag = provider.serializeNBT(owner.registryAccess());
-            return tag instanceof CompoundTag compound ? compound.copy() : null;
+            TagValueOutput output = EntityNbt.output(owner.registryAccess());
+            provider.serialize(output);
+            return output.buildResult();
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError err) {
                 throw err;
             }
-            LOGGER.debug("[TrueDamage] Attachment serializeNBT failed: {}", t.getMessage());
+            LOGGER.debug("[TrueDamage] Attachment serialize failed: {}", t.getMessage());
             return null;
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static boolean deserializeCompound(LivingEntity owner, INBTSerializable<?> provider, CompoundTag tag) {
+    public static boolean deserializeCompound(LivingEntity owner, ValueIOSerializable provider, CompoundTag tag) {
         if (owner == null || provider == null || tag == null) {
             return false;
         }
         try {
-            ((INBTSerializable) provider).deserializeNBT(owner.registryAccess(), tag.copy());
+            provider.deserialize(EntityNbt.input(owner.registryAccess(), tag.copy()));
             return true;
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError err) {
                 throw err;
             }
-            LOGGER.debug("[TrueDamage] Attachment deserializeNBT failed: {}", t.getMessage());
+            LOGGER.debug("[TrueDamage] Attachment deserialize failed: {}", t.getMessage());
             return false;
         }
     }

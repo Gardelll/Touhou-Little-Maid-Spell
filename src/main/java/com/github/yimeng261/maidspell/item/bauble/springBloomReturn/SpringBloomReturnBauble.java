@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.item.bauble.springBloomReturn;
 
+import com.github.yimeng261.maidspell.utils.LiveStacks;
+import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
@@ -42,7 +44,7 @@ public class SpringBloomReturnBauble implements IMaidBauble {
     public void onPutOn(EntityMaid maid, ItemStack baubleItem) {
         refreshEquippedSlotCache(maid, baubleItem);
         if (!maid.level().isClientSide() && !baubleItem.isEmpty()) {
-            long now = PortableTimerMath.overworldGameTime(maid.getServer());
+            long now = PortableTimerMath.overworldGameTime(maid.level().getServer());
             prepareTimerState(baubleItem, maid, now);
         }
     }
@@ -72,7 +74,7 @@ public class SpringBloomReturnBauble implements IMaidBauble {
             return;
         }
 
-        long now = PortableTimerMath.overworldGameTime(maid.getServer());
+        long now = PortableTimerMath.overworldGameTime(maid.level().getServer());
         TimerState state = prepareTimerState(stack, maid, now);
         if (!state.writable()) {
             return;
@@ -127,7 +129,7 @@ public class SpringBloomReturnBauble implements IMaidBauble {
             return;
         }
 
-        long now = PortableTimerMath.overworldGameTime(maid.getServer());
+        long now = PortableTimerMath.overworldGameTime(maid.level().getServer());
         TimerState state = prepareTimerState(stack, maid, now);
         if (!state.writable()) {
             return;
@@ -167,7 +169,7 @@ public class SpringBloomReturnBauble implements IMaidBauble {
         Map<UUID, EntityMaid> ownedMaids = Global.getOrCreatePlayerMaidMap(player.getUUID());
         return ownedMaids.values().stream()
                 .filter(maid -> maid != null && maid.isAlive() && maid.level() == player.level())
-                .filter(maid -> player.getUUID().equals(maid.getOwnerUUID()))
+                .filter(maid -> player.getUUID().equals(OwnerLookup.ownerUuid(maid)))
                 .filter(maid -> !MaidSuppressionZone.suppresses(maid))
                 .filter(maid -> !findEquippedStack(maid).isEmpty())
                 .max(Comparator.comparingInt(SpringBloomReturnBauble::getAvailableLayerCount))
@@ -179,7 +181,7 @@ public class SpringBloomReturnBauble implements IMaidBauble {
         if (stack.isEmpty()) {
             return 0;
         }
-        long now = PortableTimerMath.overworldGameTime(maid.getServer());
+        long now = PortableTimerMath.overworldGameTime(maid.level().getServer());
         TimerState state = prepareTimerState(stack, maid, now);
         if (!state.writable()) {
             return 0;
@@ -189,14 +191,14 @@ public class SpringBloomReturnBauble implements IMaidBauble {
 
     private static ItemStack findEquippedStack(EntityMaid maid) {
         Integer cachedSlot = EQUIPPED_SLOT_CACHE.get(maid.getUUID());
-        if (cachedSlot != null && cachedSlot >= 0 && cachedSlot < maid.getMaidBauble().getSlots()) {
-            ItemStack cachedStack = maid.getMaidBauble().getStackInSlot(cachedSlot);
+        if (cachedSlot != null && cachedSlot >= 0 && cachedSlot < maid.getMaidBauble().size()) {
+            ItemStack cachedStack = LiveStacks.get(maid.getMaidBauble(), cachedSlot);
             if (cachedStack.is(MaidSpellItems.SPRING_BLOOM_RETURN.get())) {
                 return cachedStack;
             }
         }
-        for (int i = 0; i < maid.getMaidBauble().getSlots(); i++) {
-            ItemStack stack = maid.getMaidBauble().getStackInSlot(i);
+        for (int i = 0; i < maid.getMaidBauble().size(); i++) {
+            ItemStack stack = LiveStacks.get(maid.getMaidBauble(), i);
             if (stack.is(MaidSpellItems.SPRING_BLOOM_RETURN.get())) {
                 EQUIPPED_SLOT_CACHE.put(maid.getUUID(), i);
                 return stack;
@@ -207,8 +209,8 @@ public class SpringBloomReturnBauble implements IMaidBauble {
     }
 
     private static void refreshEquippedSlotCache(EntityMaid maid, ItemStack baubleItem) {
-        for (int i = 0; i < maid.getMaidBauble().getSlots(); i++) {
-            ItemStack stack = maid.getMaidBauble().getStackInSlot(i);
+        for (int i = 0; i < maid.getMaidBauble().size(); i++) {
+            ItemStack stack = LiveStacks.get(maid.getMaidBauble(), i);
             if (stack == baubleItem || stack.is(MaidSpellItems.SPRING_BLOOM_RETURN.get())) {
                 EQUIPPED_SLOT_CACHE.put(maid.getUUID(), i);
                 return;

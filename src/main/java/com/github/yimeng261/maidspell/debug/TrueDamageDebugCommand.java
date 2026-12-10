@@ -27,7 +27,7 @@ public class TrueDamageDebugCommand {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
         dispatcher.register(Commands.literal("truedamage")
-            .requires(source -> source.hasPermission(2)) // 需要OP权限
+            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)) // 需要OP权限
             .then(Commands.literal("setHealth")
                 .then(Commands.argument("target", EntityArgument.entity())
                     .then(Commands.argument("health", FloatArgumentType.floatArg())

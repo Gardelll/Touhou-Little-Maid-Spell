@@ -184,7 +184,7 @@ public class TrueDamageUtil {
 
             StringBuilder sb = new StringBuilder();
             sb.append("=== EntityData Analysis for ").append(entity.getClass().getSimpleName()).append(" ===\n");
-            sb.append("Dimension: ").append(entity.level().dimension().location()).append('\n');
+            sb.append("Dimension: ").append(entity.level().dimension().identifier()).append('\n');
             sb.append("Current Health: ").append(health).append('\n');
             sb.append("Max Health: ").append(entity.getMaxHealth()).append('\n');
             sb.append("Health Data ID: ").append(dataHealthIdAccessor.id()).append('\n');
@@ -208,10 +208,9 @@ public class TrueDamageUtil {
 
             sb.append("\n=== NBT Health Information ===\n");
             try {
-                CompoundTag nbt = new CompoundTag();
-                entity.saveWithoutId(nbt);
+                CompoundTag nbt = EntityNbt.saveWithoutId(entity);
                 if (nbt.contains("Health")) {
-                    sb.append("NBT Health: ").append(nbt.getFloat("Health")).append('\n');
+                    sb.append("NBT Health: ").append(nbt.getFloatOr("Health", 0.0F)).append('\n');
                 }
             } catch (Exception e) {
                 sb.append("Failed to read NBT: ").append(e.getMessage()).append('\n');

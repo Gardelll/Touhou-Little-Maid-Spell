@@ -19,7 +19,7 @@ public final class SoulBookHealthProtection {
 
     public static boolean isProtected(EntityMaid maid) {
         // LivingEntity 构造时就会写入生命，那时女仆的饰品栏还没创建
-        return !maid.level().isClientSide() && maid.getMaidBauble() != null
+        return !maid.level().isClientSide() && maid.getItemManager() != null
                 && BaubleStateManager.hasBauble(maid, MaidSpellItems.SOUL_BOOK);
     }
 

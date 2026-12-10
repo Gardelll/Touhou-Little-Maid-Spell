@@ -62,7 +62,7 @@ public class DreamCrystalMaidEvents {
         if (!BaubleStateManager.hasBauble(maid, MaidSpellItems.DREAM_CAT_CRYSTAL)) return;
 
         LivingEntity attacker = event.getEntity();
-        boolean isBoss = attacker.getType().is(Tags.EntityTypes.BOSSES);
+        boolean isBoss = attacker.is(Tags.EntityTypes.BOSSES);
 
         if (isBoss) {
             // Boss 中立：只有女仆先攻击才反击
@@ -84,7 +84,7 @@ public class DreamCrystalMaidEvents {
         if (!BaubleStateManager.hasBauble(maid, MaidSpellItems.DREAM_CAT_CRYSTAL)) return;
 
         LivingEntity target = event.getEntity();
-        boolean isBoss = target.getType().is(Tags.EntityTypes.BOSSES);
+        boolean isBoss = target.is(Tags.EntityTypes.BOSSES);
 
         if (isBoss) {
             recordMaidAttackedBoss(maid, target);
@@ -122,7 +122,7 @@ public class DreamCrystalMaidEvents {
     public static void onMaidTravelToDimension(EntityTravelToDimensionEvent event) {
         if (event.getEntity() instanceof EntityMaid maid && !maid.level().isClientSide()) {
             DreamCatCrystalBauble.extendInvulnerableOnRetreatExit(maid,
-                    DreamCatCrystalBauble.findDreamCrystalStack(maid), event.getDimension().location());
+                    DreamCatCrystalBauble.findDreamCrystalStack(maid), event.getDimension().identifier());
         }
     }
 
@@ -187,7 +187,7 @@ public class DreamCrystalMaidEvents {
     }
 
     private static void recordMaidAttackedBoss(EntityMaid maid, LivingEntity boss) {
-        MinecraftServer server = maid.getServer();
+        MinecraftServer server = maid.level().getServer();
         if (server == null) {
             return;
         }
@@ -203,7 +203,7 @@ public class DreamCrystalMaidEvents {
     }
 
     private static boolean hasMaidRecentlyAttackedBoss(EntityMaid maid, LivingEntity boss) {
-        MinecraftServer server = maid.getServer();
+        MinecraftServer server = maid.level().getServer();
         if (server == null) {
             return false;
         }

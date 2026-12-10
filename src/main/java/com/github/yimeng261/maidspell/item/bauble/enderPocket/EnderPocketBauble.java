@@ -3,11 +3,8 @@ package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
-import com.github.yimeng261.maidspell.network.message.S2CEnderPocketPushUpdate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.List;
 
@@ -58,25 +55,17 @@ public class EnderPocketBauble implements IMaidBauble {
             List<EnderPocketService.EnderPocketMaidInfo> maidInfos =
                     EnderPocketService.getPlayerEnderPocketMaids(player);
 
-            // 使用便利方法创建服务器推送更新消息
-            player.connection.send(new S2CEnderPocketPushUpdate(maidInfos, true));
+            // 接缝（客户端）：这里应发送 S2CEnderPocketPushUpdate(maidInfos, true)
         } catch (Exception e) {
             Global.LOGGER.error("Failed to push ender pocket data to client for player: {}", player.getName().getString(), e);
         }
     }
 
-    /**
-     * 客户端处理类 - 只在客户端环境中存在
-     */
-    @OnlyIn(Dist.CLIENT)
+    /** 只在客户端一侧被调用，专用服因此不会加载客户端类 */
     private static class ClientHandler {
         public static void handleBaubleChange() {
             try {
-                // 确保Minecraft实例可用后再调用客户端方法
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                if (mc.getConnection() != null) {
-                    com.github.yimeng261.maidspell.client.event.MaidBackpackEnderPocketIntegration.forceRefreshData();
-                }
+                // 接缝（客户端）：连接可用时应调 MaidBackpackEnderPocketIntegration.forceRefreshData()
             } catch (Exception e) {
                 Global.LOGGER.error("Failed to handle bauble change on client side: {}", e.getMessage(), e);
             }

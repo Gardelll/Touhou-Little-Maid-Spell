@@ -71,6 +71,34 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "touhou_little_maid_spell:nebula_core",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 95
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "touhou_little_maid_spell:music_disc_concerto_no_10_b_minor",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 97
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "touhou_little_maid:explosion_protect_bauble",
           "weight": 10
         },

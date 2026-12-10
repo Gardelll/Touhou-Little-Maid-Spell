@@ -141,6 +141,7 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
         ListTag posTag = tag.getListOrEmpty("Pos");
         BlockPos blockPos = BlockPos.containing(posTag.getDoubleOr(0, 0.0D), posTag.getDoubleOr(1, 0.0D), posTag.getDoubleOr(2, 0.0D));
         MaidOriginData.captureTemplatePresetEffects(tag);
+        AbsentTemplateContent.stripAbsentEffects(tag);
         if ("touhou_little_maid:maid".equals(tag.getStringOr("id", ""))
                 && !tag.contains("Owner") && MaidOriginData.isHiddenRetreatMaid(tag)) {
             try {

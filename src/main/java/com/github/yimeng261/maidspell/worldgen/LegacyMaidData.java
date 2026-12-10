@@ -2,6 +2,8 @@ package com.github.yimeng261.maidspell.worldgen;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +24,7 @@ public final class LegacyMaidData {
     private static final String CONFIG = "touhou_little_maid:config";
     private static final String BACKPACK = "touhou_little_maid:backpack";
     private static final String GAME = "touhou_little_maid:game";
+    private static final String CURIOS_INVENTORY = "curios:inventory";
 
     private static final String DEFAULT_MODEL_ID = "touhou_little_maid:hakurei_reimu";
     private static final String DEFAULT_TASK_ID = "touhou_little_maid:idle";
@@ -62,6 +65,7 @@ public final class LegacyMaidData {
         convertConfig(maid, attachments);
         convertBackpack(maid, attachments);
         convertGame(maid, attachments);
+        discardEmptyLegacyCurios(attachments);
         if (!attachments.isEmpty()) {
             maid.put(ATTACHMENTS, attachments);
         }
@@ -181,6 +185,21 @@ public final class LegacyMaidData {
             attachments.put(GAME, game);
         }
         maid.remove("MaidGameSkillData");
+    }
+
+    /** 饰品栏附件的旧写法现行版本读不出，每放置一次就整段报错；里面没有物品时去掉，读档时按默认重建。 */
+    private static void discardEmptyLegacyCurios(CompoundTag attachments) {
+        for (Tag slotType : attachments.getCompoundOrEmpty(CURIOS_INVENTORY).getListOrEmpty("Curios")) {
+            if (!(slotType instanceof CompoundTag slot) || !(slot.get("Identifier") instanceof StringTag)) {
+                return;
+            }
+            CompoundTag handler = slot.getCompoundOrEmpty("StacksHandler");
+            if (!handler.getCompoundOrEmpty("Stacks").getListOrEmpty("Items").isEmpty()
+                    || !handler.getCompoundOrEmpty("Cosmetics").getListOrEmpty("Items").isEmpty()) {
+                return;
+            }
+        }
+        attachments.remove(CURIOS_INVENTORY);
     }
 
     /** 旧版把总击杀数写在与外层同名的键下，新版读的是 TotalCount。 */

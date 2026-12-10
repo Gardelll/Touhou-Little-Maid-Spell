@@ -92,12 +92,31 @@ public final class AbsentTemplateContent {
         // 装备按部位名存放，其中一件认不出会连累整套装备读不出来
         entity.getCompound("equipment").ifPresent(equipment -> equipment.keySet().removeIf(slot ->
                 equipment.get(slot) instanceof CompoundTag stack && isAbsentStack(stack)));
+        // 物品展示框里认不出的展示物只会留下空框，先拿掉免得每次放置都报一遍
+        if (entity.get("Item") instanceof CompoundTag displayed && isAbsentStack(displayed)) {
+            entity.remove("Item");
+        }
+        // 女仆的效果留到放置时再剔：预设效果快照要先按完整列表记下未安装模组的效果名
+        if (!LegacyMaidData.MAID_ID.equals(entity.getStringOr("id", ""))) {
+            stripAbsentEffects(entity);
+        }
         stripAbsentAttachments(entity);
         for (Tag passenger : entity.getListOrEmpty("Passengers")) {
             if (passenger instanceof CompoundTag passengerTag) {
                 repairEntity(passengerTag);
             }
         }
+    }
+
+    /** 效果列表整体解码，其中一条认不出会连累其余效果一起丢失。 */
+    public static void stripAbsentEffects(CompoundTag entity) {
+        entity.getList("active_effects").ifPresent(effects -> effects.removeIf(element ->
+                element instanceof CompoundTag effect && isAbsentEffect(effect)));
+    }
+
+    private static boolean isAbsentEffect(CompoundTag effect) {
+        Identifier effectId = Identifier.tryParse(effect.getStringOr("id", ""));
+        return effectId != null && !BuiltInRegistries.MOB_EFFECT.containsKey(effectId);
     }
 
     private static void stripAbsentAttachments(CompoundTag holder) {

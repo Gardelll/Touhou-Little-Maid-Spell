@@ -1,9 +1,7 @@
 package com.github.yimeng261.maidspell.task;
 
-import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunCommonUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.task.MaidRangedWalkToTarget;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
@@ -12,7 +10,6 @@ import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.github.yimeng261.maidspell.api.SpellCombatTargets;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksDataBridge;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.spell.SimplifiedSpellCaster;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
@@ -24,7 +21,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -36,7 +33,6 @@ import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
@@ -57,7 +53,7 @@ import java.util.function.Predicate;
  */
 public class SpellCombatMeleeTask implements IRangedAttackTask {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath("maidspell", "spell_combat_melee");
+    public static final Identifier UID = Identifier.fromNamespaceAndPath("maidspell", "spell_combat_melee");
     private static final MutableComponent NAME = Component.translatable("task.maidspell.spell_combat");
     private static float SPELL_RANGE;
     /** 视线控制行为的优先级 */
@@ -78,7 +74,7 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
     }
 
     @Override
-    public @NotNull ResourceLocation getUid() {
+    public @NotNull Identifier getUid() {
         return UID;
     }
 
@@ -120,9 +116,6 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
                 Pair.of(COMBAT_PRIORITY, createSpellCastingBehavior(false)),
                 Pair.of(COMBAT_PRIORITY, createStrafingBehavior(maid))
         );
-        if (GunCommonUtil.isInstalled()) {
-            tasks.add(Pair.of(GUN_PRIORITY, new SpellCombatGunBehavior(this)));
-        }
         return finishBrainTasks(maid, false, tasks);
     }
 
@@ -146,12 +139,14 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
 
     /** 索敌并锁定攻击目标（注入点） */
     protected BehaviorControl<EntityMaid> createStartAttackingBehavior(EntityMaid maid, boolean ridePose) {
-        return StartAttacking.create(ridePose ? this::canCastInRidePose : this::hasSpellBook, this::findValidAttackTarget);
+        return StartAttacking.create(
+                (level, attacker) -> ridePose ? canCastInRidePose(attacker) : hasSpellBook(attacker),
+                (level, attacker) -> findValidAttackTarget(attacker));
     }
 
     /** 目标失效或走远时放弃（注入点） */
     protected BehaviorControl<EntityMaid> createStopAttackingBehavior(EntityMaid maid, boolean ridePose) {
-        return StopAttackingIfTargetInvalid.create(target -> (ridePose && !isRidePoseSpellcastingEnabled(maid))
+        return StopAttackingIfTargetInvalid.create((level, target) -> (ridePose && !isRidePoseSpellcastingEnabled(maid))
                 || farAway(target, maid)
                 || !SpellCombatMeleeTask.isValidSpellCombatTarget(maid, target));
     }
@@ -203,7 +198,7 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
     protected Optional<? extends LivingEntity> findValidAttackTarget(EntityMaid maid) {
         return maid.getBrain().getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
                 .flatMap(entities -> entities.findClosest(target -> maid.canAttack(target)
-                        && maid.isWithinRestriction(target.blockPosition())
+                        && maid.isWithinHome(target.blockPosition())
                         && isValidSpellCombatTarget(maid, target)));
     }
 
@@ -213,11 +208,6 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
         }
         // 压制区里的女仆不参与战斗。
         if (MaidSuppressionZone.suppresses(maid)) {
-            return false;
-        }
-        // 坐姿待机中的 IMaid（待机中的星之魔女就是这种）不是战斗目标：待机只认玩家递来的邀战物。
-        // 事件那边也会拦（WinefoxNonLethalGuard），但挡在谓词里索敌才会继续找下一个目标，不会被最近的那一个卡住。
-        if (target instanceof IMaid sitting && sitting.isMaidInSittingPose()) {
             return false;
         }
         return !MaidSpellAllyResolver.areFriendly(maid, target) && passesTargetFilters(maid, target);
@@ -264,8 +254,8 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
     @Override
     public @NotNull AABB searchDimension(EntityMaid maid) {
         float searchRange = SPELL_RANGE;
-        return maid.hasRestriction()
-            ? new AABB(maid.getRestrictCenter()).inflate(searchRange)
+        return maid.hasHome()
+            ? new AABB(maid.getHomePosition()).inflate(searchRange)
             : maid.getBoundingBox().inflate(searchRange);
     }
 
@@ -306,19 +296,14 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
         return maid.distanceTo(target) > this.searchRadius(maid);
     }
 
+    /** 目标是主人时换回原本的战斗目标；本版本没有对主人施放的法术，原样返回（注入点，名称保持稳定） */
     protected static LivingEntity resolveIronsSpellbooksOwnerCastTarget(EntityMaid maid, LivingEntity fallbackTarget) {
-        if (fallbackTarget != maid.getOwner() || !IronsSpellbooksCompat.isLoaded()) {
-            return fallbackTarget;
-        }
-        LivingEntity origin = IronsSpellbooksDataBridge.getOriginTarget(maid);
-        return origin instanceof LivingEntity ? origin : fallbackTarget;
+        return fallbackTarget;
     }
 
+    /** 是否处于对主人施放的特殊情形；本版本恒为否（注入点，名称保持稳定） */
     protected static boolean isIronsSpellbooksSpecialCase(EntityMaid maid) {
-        if (!IronsSpellbooksCompat.isLoaded()) {
-            return false;
-        }
-        return IronsSpellbooksDataBridge.isSpecialOwnerCastCase(maid);
+        return false;
     }
 
     /**

@@ -6,12 +6,13 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,8 +33,8 @@ public final class MaidOriginPresetReloadListener extends SimplePreparableReload
     }
 
     @SubscribeEvent
-    public static void addListener(AddReloadListenerEvent event) {
-        event.addListener(new MaidOriginPresetReloadListener());
+    public static void addListener(AddServerReloadListenersEvent event) {
+        event.addListener(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_origin_presets"), new MaidOriginPresetReloadListener());
     }
 
     @SubscribeEvent
@@ -49,16 +50,16 @@ public final class MaidOriginPresetReloadListener extends SimplePreparableReload
                 && id.getPath().endsWith(".nbt")).forEach((id, resource) -> {
             try (var input = resource.open()) {
                 CompoundTag template = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
-                for (Tag element : template.getList("entities", Tag.TAG_COMPOUND)) {
-                    CompoundTag maid = ((CompoundTag) element).getCompound("nbt");
-                    if (!"touhou_little_maid:maid".equals(maid.getString("id"))) {
+                for (Tag element : template.getListOrEmpty("entities")) {
+                    CompoundTag maid = ((CompoundTag) element).getCompoundOrEmpty("nbt");
+                    if (!"touhou_little_maid:maid".equals(maid.getStringOr("id", ""))) {
                         continue;
                     }
-                    String source = MaidOriginData.getOrigin(maid).getString("Source");
+                    String source = MaidOriginData.getOrigin(maid).getStringOr("Source", "");
                     if (source.isEmpty()) {
                         continue;
                     }
-                    ListTag effects = MaidOriginData.collectPresetEffects(maid.getList("active_effects", Tag.TAG_COMPOUND));
+                    ListTag effects = MaidOriginData.collectPresetEffects(maid.getListOrEmpty("active_effects"));
                     if (!mergeSource(result, source, effects)) {
                         ambiguous.add(source);
                     }

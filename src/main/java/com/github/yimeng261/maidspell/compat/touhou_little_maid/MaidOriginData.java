@@ -4,8 +4,9 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,14 +21,11 @@ public final class MaidOriginData {
     public static final String HIDDEN_RETREAT_SOURCE = "touhou_little_maid_spell:hidden_retreat";
     public static final String STAR_WITCH_VICTORY_TAMED = "MaidSpellStarWitchVictoryTamed";
     public static final String HIDDEN_RETREAT_MAID = "MaidSpellHiddenRetreatMaid";
-    private static final String SPELL_CONTAINER = "irons_spellbooks:spell_container";
     private static final String PERSISTENT_DATA = "NeoForgeData";
     private static final String ACTIVE_EFFECTS = "active_effects";
     private static final String EFFECT_DURATION = "duration";
     private static final String EFFECT_ID = "id";
     private static final String HIDDEN_EFFECT = "hidden_effect";
-    private static final String MAX_SPELLS = "maxSpells";
-    private static final int STAR_WITCH_SPELL_SLOTS = 20;
 
     private MaidOriginData() {
     }
@@ -38,7 +36,7 @@ public final class MaidOriginData {
 
     public static void markHiddenRetreatMaid(EntityMaid maid) {
         maid.getPersistentData().putBoolean(HIDDEN_RETREAT_MAID, true);
-        if (!maid.getPersistentData().contains(ORIGIN, Tag.TAG_COMPOUND)) {
+        if (!maid.getPersistentData().getCompound(ORIGIN).isPresent()) {
             maid.getPersistentData().put(ORIGIN, createOrigin(HIDDEN_RETREAT_SOURCE, false));
         }
     }
@@ -65,25 +63,25 @@ public final class MaidOriginData {
 
     /** 与 {@link #getOrigin} 取同一处来源标记，但返回原对象而不是副本。 */
     private static CompoundTag originIn(CompoundTag data) {
-        CompoundTag persistent = data.getCompound(PERSISTENT_DATA);
-        return persistent.contains(ORIGIN, Tag.TAG_COMPOUND)
-                ? persistent.getCompound(ORIGIN) : data.getCompound(ORIGIN);
+        CompoundTag persistent = data.getCompoundOrEmpty(PERSISTENT_DATA);
+        return persistent.getCompound(ORIGIN).isPresent()
+                ? persistent.getCompoundOrEmpty(ORIGIN) : data.getCompoundOrEmpty(ORIGIN);
     }
 
     public static boolean preservesPermanentEffects(CompoundTag data) {
         CompoundTag origin = originIn(data);
-        return validOrigin(origin) && origin.getBoolean("PreservePermanentEffects");
+        return validOrigin(origin) && origin.getBooleanOr("PreservePermanentEffects", false);
     }
 
     private static boolean validOrigin(CompoundTag origin) {
-        return origin.getInt("Version") >= ORIGIN_VERSION
-                && !origin.getString("Source").isEmpty()
-                && ResourceLocation.tryParse(origin.getString("Source")) != null;
+        return origin.getIntOr("Version", 0) >= ORIGIN_VERSION
+                && !origin.getStringOr("Source", "").isEmpty()
+                && Identifier.tryParse(origin.getStringOr("Source", "")) != null;
     }
 
     /** 只在构造结构模板实体时捕获，普通的实体加载不走这里。 */
     public static void captureTemplatePresetEffects(CompoundTag entityData) {
-        if (!"touhou_little_maid:maid".equals(entityData.getString("id"))) {
+        if (!"touhou_little_maid:maid".equals(entityData.getStringOr("id", ""))) {
             return;
         }
         CompoundTag origin = getOrigin(entityData);
@@ -91,7 +89,7 @@ public final class MaidOriginData {
             return;
         }
         // 以本次放置的模板数据为准，数据包覆盖过的模板也一样。
-        origin.put(PRESET_EFFECTS, collectPresetEffects(entityData.getList(ACTIVE_EFFECTS, Tag.TAG_COMPOUND)));
+        origin.put(PRESET_EFFECTS, collectPresetEffects(entityData.getListOrEmpty(ACTIVE_EFFECTS)));
         writeOrigin(entityData, origin);
     }
 
@@ -101,9 +99,9 @@ public final class MaidOriginData {
         Set<String> seen = new HashSet<>();
         for (Tag element : initialEffects) {
             CompoundTag effect = (CompoundTag) element;
-            String id = effect.getString(EFFECT_ID);
-            if (effect.getInt(EFFECT_DURATION) == MobEffectInstance.INFINITE_DURATION && !id.isEmpty()
-                    && ResourceLocation.tryParse(id) != null && seen.add(id)) {
+            String id = effect.getStringOr(EFFECT_ID, "");
+            if (effect.getIntOr(EFFECT_DURATION, 0) == MobEffectInstance.INFINITE_DURATION && !id.isEmpty()
+                    && Identifier.tryParse(id) != null && seen.add(id)) {
                 CompoundTag copy = effect.copy();
                 copy.remove(HIDDEN_EFFECT);
                 preset.add(copy);
@@ -130,8 +128,8 @@ public final class MaidOriginData {
         if (!validOrigin(origin)) {
             return;
         }
-        initializeLegacyPresets(persistent, MaidOriginPresetReloadListener.find(origin.getString("Source")));
-        ListTag preset = origin.getList(PRESET_EFFECTS, Tag.TAG_COMPOUND);
+        initializeLegacyPresets(persistent, MaidOriginPresetReloadListener.find(origin.getStringOr("Source", "")));
+        ListTag preset = origin.getListOrEmpty(PRESET_EFFECTS);
         for (Tag element : preset) {
             MobEffectInstance expected = loadPresetEffect((CompoundTag) element);
             if (expected == null || !expected.isInfiniteDuration()) {
@@ -154,28 +152,28 @@ public final class MaidOriginData {
     /** 效果模组缺失或数据损坏时返回 null。 */
     @Nullable
     static MobEffectInstance loadPresetEffect(CompoundTag effect) {
-        ResourceLocation id = effectId(effect);
-        if (effect.getInt(EFFECT_DURATION) != MobEffectInstance.INFINITE_DURATION
+        Identifier id = effectId(effect);
+        if (effect.getIntOr(EFFECT_DURATION, 0) != MobEffectInstance.INFINITE_DURATION
                 || id == null || !BuiltInRegistries.MOB_EFFECT.containsKey(id)) {
             return null;
         }
-        return MobEffectInstance.load(effect.copy());
+        return MobEffectInstance.CODEC.parse(NbtOps.INSTANCE, effect).result().orElse(null);
     }
 
     @Nullable
-    private static ResourceLocation effectId(CompoundTag effect) {
-        if (effect.contains(EFFECT_ID, Tag.TAG_STRING)) {
-            return ResourceLocation.tryParse(effect.getString(EFFECT_ID));
+    private static Identifier effectId(CompoundTag effect) {
+        if (effect.getString(EFFECT_ID).isPresent()) {
+            return Identifier.tryParse(effect.getStringOr(EFFECT_ID, ""));
         }
         return null;
     }
 
     private static void writeOrigin(CompoundTag data, CompoundTag origin) {
-        if (data.contains(PERSISTENT_DATA, Tag.TAG_COMPOUND) || data.contains("id", Tag.TAG_STRING)) {
-            if (!data.contains(PERSISTENT_DATA, Tag.TAG_COMPOUND)) {
+        if (data.getCompound(PERSISTENT_DATA).isPresent() || data.getString("id").isPresent()) {
+            if (!data.getCompound(PERSISTENT_DATA).isPresent()) {
                 data.put(PERSISTENT_DATA, new CompoundTag());
             }
-            data.getCompound(PERSISTENT_DATA).put(ORIGIN, origin);
+            data.getCompoundOrEmpty(PERSISTENT_DATA).put(ORIGIN, origin);
             if (data.contains(ORIGIN)) {
                 data.put(ORIGIN, origin.copy());
             }
@@ -185,75 +183,42 @@ public final class MaidOriginData {
     }
 
     public static boolean isHiddenRetreatMaid(CompoundTag data) {
-        return data.getBoolean(HIDDEN_RETREAT_MAID)
-                || data.getCompound(PERSISTENT_DATA).getBoolean(HIDDEN_RETREAT_MAID)
-                || HIDDEN_RETREAT_SOURCE.equals(getOrigin(data).getString("Source"));
+        return data.getBooleanOr(HIDDEN_RETREAT_MAID, false)
+                || data.getCompoundOrEmpty(PERSISTENT_DATA).getBooleanOr(HIDDEN_RETREAT_MAID, false)
+                || HIDDEN_RETREAT_SOURCE.equals(getOrigin(data).getStringOr("Source", ""));
     }
 
     public static boolean isHiddenRetreatMaid(EntityMaid maid) {
         return isHiddenRetreatMaid(maid.getPersistentData());
     }
 
-    /**
-     * 把出厂魂符序列化背包里的铁魔法法术书容量抬到 {@link #STAR_WITCH_SPELL_SLOTS}。
-     *
-     * <p><b>只在出厂时调用一次</b>（{@link StellarWitchStarterMaid#createSoulCharm}），
-     * 不参与女仆入世流程：出厂之后玩家再往她背包里塞的法术书保持物品原本的容量，
-     * 不会被这条逻辑顺手升级。书里的法术列表、等级与其它容器字段一概不动，
-     * 只改 {@code irons_spellbooks:spell_container} 组件里的 {@code maxSpells}，
-     * 因为铁魔法解码时槽位数组长度完全取自这个值。
-     *
-     * <p>只抬不降：原容量已超过 20 时保持原值。铁魔法解码不检查 {@code index} 越界，
-     * 把容量压回 20 会让 {@code index >= 20} 的法术在放出魂符时抛数组越界。
-     *
-     * <p>模板本身已经写着 20；这条逻辑是给被数据包覆盖的模板、以及未来改版兜底。
-     */
-    public static void upgradeStarWitchSpellBookData(CompoundTag maidData) {
-        CompoundTag inventory = maidData.getCompound(EntityMaid.MAID_INVENTORY_TAG);
-        if (!inventory.contains("Items", Tag.TAG_LIST)) {
-            return;
-        }
-        ListTag items = inventory.getList("Items", Tag.TAG_COMPOUND);
-        for (Tag element : items) {
-            CompoundTag item = (CompoundTag) element;
-            String id = item.getString("id");
-            if (!id.startsWith("irons_spellbooks:") || !id.contains("spell_book")) {
-                continue;
-            }
-            CompoundTag components = item.getCompound("components");
-            if (components.contains(SPELL_CONTAINER, Tag.TAG_COMPOUND)) {
-                CompoundTag container = components.getCompound(SPELL_CONTAINER);
-                container.putInt(MAX_SPELLS, Math.max(container.getInt(MAX_SPELLS), STAR_WITCH_SPELL_SLOTS));
-            }
-        }
-    }
-
     public static boolean isStarWitchVictoryTamed(EntityMaid maid) {
-        return maid != null && maid.getPersistentData().getBoolean(STAR_WITCH_VICTORY_TAMED);
+        return maid != null && maid.getPersistentData().getBooleanOr(STAR_WITCH_VICTORY_TAMED, false);
     }
 
     /** 女仆变成物品前，把标记写进 TLM 的转运数据。 */
     public static void writeTransportData(EntityMaid maid, CompoundTag data) {
         CompoundTag persistent = maid.getPersistentData();
-        initializeLegacyPresets(persistent, MaidOriginPresetReloadListener.find(originIn(persistent).getString("Source")));
+        initializeLegacyPresets(persistent, MaidOriginPresetReloadListener.find(originIn(persistent).getStringOr("Source", "")));
         copyToTransport(persistent, data);
         // 死亡胶片会在发出 ToItem 事件前清掉状态效果；只给声明保留永久效果的女仆补回无限时长的效果。
-        if (preservesPermanentEffects(persistent) && !data.contains(ACTIVE_EFFECTS, Tag.TAG_LIST)) {
+        if (preservesPermanentEffects(persistent) && !data.getList(ACTIVE_EFFECTS).isPresent()) {
             ListTag effects = new ListTag();
-            maid.getActiveEffects().forEach(effect -> effects.add(effect.save()));
+            maid.getActiveEffects().forEach(effect -> MobEffectInstance.CODEC.encodeStart(NbtOps.INSTANCE, effect)
+                    .resultOrPartial().ifPresent(effects::add));
             restorePermanentEffects(persistent, effects, data);
         }
         mergePresetEffects(persistent, data);
     }
 
     static void restorePermanentEffects(CompoundTag persistent, ListTag activeEffects, CompoundTag data) {
-        if (!preservesPermanentEffects(persistent) || data.contains(ACTIVE_EFFECTS, Tag.TAG_LIST)) {
+        if (!preservesPermanentEffects(persistent) || data.getList(ACTIVE_EFFECTS).isPresent()) {
             return;
         }
         ListTag permanent = new ListTag();
         for (Tag element : activeEffects) {
             if (element instanceof CompoundTag effect
-                    && effect.getInt(EFFECT_DURATION) == MobEffectInstance.INFINITE_DURATION) {
+                    && effect.getIntOr(EFFECT_DURATION, 0) == MobEffectInstance.INFINITE_DURATION) {
                 permanent.add(effect.copy());
             }
         }
@@ -268,13 +233,13 @@ public final class MaidOriginData {
         if (!validOrigin(origin)) {
             return;
         }
-        ListTag current = data.contains(ACTIVE_EFFECTS, Tag.TAG_LIST)
-                ? data.getList(ACTIVE_EFFECTS, Tag.TAG_COMPOUND).copy() : new ListTag();
-        ListTag preset = origin.getList(PRESET_EFFECTS, Tag.TAG_COMPOUND);
+        ListTag current = data.getList(ACTIVE_EFFECTS).isPresent()
+                ? data.getListOrEmpty(ACTIVE_EFFECTS).copy() : new ListTag();
+        ListTag preset = origin.getListOrEmpty(PRESET_EFFECTS);
         for (Tag element : preset) {
             CompoundTag expected = (CompoundTag) element;
-            ResourceLocation expectedId = effectId(expected);
-            if (expectedId == null || expected.getInt(EFFECT_DURATION) != MobEffectInstance.INFINITE_DURATION) {
+            Identifier expectedId = effectId(expected);
+            if (expectedId == null || expected.getIntOr(EFFECT_DURATION, 0) != MobEffectInstance.INFINITE_DURATION) {
                 continue;
             }
             boolean present = false;
@@ -299,7 +264,7 @@ public final class MaidOriginData {
         copyBoolean(persistent, data, STAR_WITCH_VICTORY_TAMED);
         copyBoolean(persistent, data, HIDDEN_RETREAT_MAID);
         copyOrigin(persistent, data);
-        CompoundTag persistentData = data.getCompound(PERSISTENT_DATA);
+        CompoundTag persistentData = data.getCompoundOrEmpty(PERSISTENT_DATA);
         copyBoolean(persistent, persistentData, STAR_WITCH_VICTORY_TAMED);
         copyBoolean(persistent, persistentData, HIDDEN_RETREAT_MAID);
         copyOrigin(persistent, persistentData);
@@ -317,13 +282,13 @@ public final class MaidOriginData {
         copyBoolean(data, persistent, STAR_WITCH_VICTORY_TAMED);
         copyBoolean(data, persistent, HIDDEN_RETREAT_MAID);
         copyOrigin(data, persistent);
-        CompoundTag persistentData = data.getCompound(PERSISTENT_DATA);
+        CompoundTag persistentData = data.getCompoundOrEmpty(PERSISTENT_DATA);
         copyBoolean(persistentData, persistent, STAR_WITCH_VICTORY_TAMED);
         copyBoolean(persistentData, persistent, HIDDEN_RETREAT_MAID);
         copyOrigin(persistentData, persistent);
         if (isHiddenRetreatMaid(persistent)) {
             persistent.putBoolean(HIDDEN_RETREAT_MAID, true);
-            if (!persistent.contains(ORIGIN, Tag.TAG_COMPOUND)) {
+            if (!persistent.getCompound(ORIGIN).isPresent()) {
                 persistent.put(ORIGIN, createOrigin(HIDDEN_RETREAT_SOURCE, false));
             }
         }
@@ -334,13 +299,13 @@ public final class MaidOriginData {
     }
 
     private static void copyOrigin(CompoundTag source, CompoundTag target) {
-        if (source.contains(ORIGIN, Tag.TAG_COMPOUND)) {
-            target.put(ORIGIN, source.getCompound(ORIGIN).copy());
+        if (source.getCompound(ORIGIN).isPresent()) {
+            target.put(ORIGIN, source.getCompoundOrEmpty(ORIGIN).copy());
         }
     }
 
     private static void copyBoolean(CompoundTag source, CompoundTag target, String key) {
-        if (source.getBoolean(key)) {
+        if (source.getBooleanOr(key, false)) {
             target.putBoolean(key, true);
         }
     }

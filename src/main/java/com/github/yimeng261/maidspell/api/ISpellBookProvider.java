@@ -159,7 +159,7 @@ public abstract class ISpellBookProvider<T extends IMaidSpellData, S> {
      * 处理物品堆栈，用于初始化或更新法术书
      */
     public void handleItemStack(EntityMaid maid, ItemStack spellBook, boolean isAddOperation) {
-        if(maid.level().isClientSide){
+        if(maid.level().isClientSide()){
             return;
         }
         if(isAddOperation) {

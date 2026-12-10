@@ -2,13 +2,10 @@ package com.github.yimeng261.maidspell.compat;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.MaidSpellAllies;
-import com.github.yimeng261.maidspell.compat.goety.GoetyMinionOwners;
-import com.github.yimeng261.maidspell.compat.goety.GoetySpellEntityOwners;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellEntityOwners;
-import com.github.yimeng261.maidspell.compat.usefulmagic.UsefulMagicEntityOwners;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TraceableEntity;
@@ -18,7 +15,6 @@ import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -38,10 +34,6 @@ public final class MaidSpellAllyResolver {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int OWNER_TRACE_LIMIT = 8;
 
-    private static final String ARS_SUMMON = "com.hollingsworth.arsnouveau.api.entity.ISummon";
-    private static final String SLASHBLADE_SHOOTABLE = "mods.flammpfeil.slashblade.entity.IShootable";
-    private static final Map<String, Optional<Class<?>>> OPTIONAL_TYPES = new ConcurrentHashMap<>();
-    private static final Map<MethodKey, Optional<Method>> METHODS = new ConcurrentHashMap<>();
     private static final Map<Class<?>, Boolean> OWNER_CAPABLE_CACHE = new ConcurrentHashMap<>();
     /** 每类实体在各桥接表里命中的表项，按表序；常见实体为空表 */
     private static final Map<Class<?>, List<BridgedGetter>> BRIDGED_GETTERS = new ConcurrentHashMap<>();
@@ -281,7 +273,7 @@ public final class MaidSpellAllyResolver {
         if (maid == null) {
             return null;
         }
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = ownerId(maid);
         // 女仆的 getOwner() 走 PlayerList，测试假玩家等只在关卡玩家表里，按 UUID 在关卡里再找一次
         return ownerId == null ? null : maid.level().getPlayerByUUID(ownerId);
     }
@@ -333,7 +325,7 @@ public final class MaidSpellAllyResolver {
         }
 
         if (entity instanceof EntityMaid maid) {
-            UUID maidOwnerId = maid.getOwnerUUID();
+            UUID maidOwnerId = ownerId(maid);
             if (maidOwnerId != null) {
                 ids.add(maidOwnerId);
                 collectAffinityIds(maid.getOwner(), null, ids, visited, depth + 1);
@@ -371,21 +363,13 @@ public final class MaidSpellAllyResolver {
         if (entity instanceof Player) {
             return null;
         }
-        // 铁魔法召唤物、Goety 仆从和两边的法术实体按桥接表取，排在原版 OwnableEntity 之前
+        // 可选模组的召唤物和法术实体按桥接表取，排在原版 OwnableEntity 之前
         Entity bridged = getBridgedOwner(entity);
         if (bridged != null) {
             return bridged;
         }
-        if (isOptionalInstance(entity, ARS_SUMMON)) {
-            Entity owner = invokeOptionalEntity(entity, ARS_SUMMON, "getOwnerAlt");
-            if (owner != null) {
-                return owner;
-            }
-            return findEntity(entity, invokeOptionalUuid(entity, ARS_SUMMON, "getOwnerUUID"));
-        } else if (entity instanceof OwnableEntity ownable) {
+        if (entity instanceof OwnableEntity ownable) {
             return ownable.getOwner();
-        } else if (isOptionalInstance(entity, SLASHBLADE_SHOOTABLE)) {
-            return invokeOptionalEntity(entity, SLASHBLADE_SHOOTABLE, "getShooter");
         } else if (entity instanceof TraceableEntity traceable) {
             return traceable.getOwner();
         }
@@ -427,32 +411,13 @@ public final class MaidSpellAllyResolver {
     }
 
     @Nullable
-    private static UUID getGoetyOwnerId(Entity entity) {
-        OwnerBridge bridge = OwnerBridge.GOETY_MINIONS;
-        if (bridge.enabled) {
-            try {
-                return GoetyMinionOwners.getOwnerId(entity);
-            } catch (LinkageError e) {
-                bridge.disable(e);
-            }
-        }
-        return null;
-    }
-
-    @Nullable
     private static UUID getDirectOwnerId(Entity entity) {
         if (entity instanceof EntityMaid maid) {
-            return maid.getOwnerUUID();
-        } else if (isOptionalInstance(entity, ARS_SUMMON)) {
-            return invokeOptionalUuid(entity, ARS_SUMMON, "getOwnerUUID");
-        }
-        UUID goetyOwnerId = getGoetyOwnerId(entity);
-        if (goetyOwnerId != null) {
-            return goetyOwnerId;
+            return ownerId(maid);
         } else if (entity instanceof Player) {
             return null;
         } else if (entity instanceof OwnableEntity ownable) {
-            return ownable.getOwnerUUID();
+            return ownerId(ownable);
         } else if (entity instanceof TraceableEntity traceable) {
             Entity owner = traceable.getOwner();
             return owner != null ? owner.getUUID() : null;
@@ -460,58 +425,10 @@ public final class MaidSpellAllyResolver {
         return null;
     }
 
-    private static boolean isOptionalInstance(Entity entity, String className) {
-        return OPTIONAL_TYPES.computeIfAbsent(className, MaidSpellAllyResolver::loadOptionalType)
-                .map(type -> type.isInstance(entity))
-                .orElse(false);
-    }
-
-    private static Optional<Class<?>> loadOptionalType(String className) {
-        try {
-            return Optional.of(Class.forName(className, false, MaidSpellAllyResolver.class.getClassLoader()));
-        } catch (ClassNotFoundException | RuntimeException | LinkageError ignored) {
-            return Optional.empty();
-        }
-    }
-
     @Nullable
-    private static Entity invokeOptionalEntity(Entity entity, String className, String methodName) {
-        Object value = invokeOptionalNoArg(entity, className, methodName, Entity.class);
-        return value instanceof Entity owner ? owner : null;
-    }
-
-    @Nullable
-    private static UUID invokeOptionalUuid(Entity entity, String className, String methodName) {
-        Object value = invokeOptionalNoArg(entity, className, methodName, UUID.class);
-        return value instanceof UUID uuid ? uuid : null;
-    }
-
-    @Nullable
-    private static Object invokeOptionalNoArg(Object target, String className, String methodName, Class<?> returnType) {
-        // 调用方已用 isOptionalInstance 校验过 target 类型
-        Optional<Method> cached = OPTIONAL_TYPES.computeIfAbsent(className, MaidSpellAllyResolver::loadOptionalType)
-                .flatMap(type -> METHODS.computeIfAbsent(
-                        new MethodKey(type, methodName, returnType),
-                        MaidSpellAllyResolver::findPublicNoArgMethod));
-        if (cached.isEmpty()) {
-            return null;
-        }
-        try {
-            return cached.get().invoke(target);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-            return null;
-        }
-    }
-
-    private static Optional<Method> findPublicNoArgMethod(MethodKey key) {
-        try {
-            Method method = key.type().getMethod(key.name());
-            if (key.returnType().isAssignableFrom(method.getReturnType())) {
-                return Optional.of(method);
-            }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-        }
-        return Optional.empty();
+    private static UUID ownerId(OwnableEntity ownable) {
+        EntityReference<LivingEntity> owner = ownable.getOwnerReference();
+        return owner == null ? null : owner.getUUID();
     }
 
     @Nullable
@@ -520,7 +437,7 @@ public final class MaidSpellAllyResolver {
             return null;
         }
         Entity entity = serverLevel.getEntity(id);
-        if (entity == null && context instanceof EntityMaid maid && maid.getOwner() != null && id.equals(maid.getOwnerUUID())) {
+        if (entity == null && context instanceof EntityMaid maid && maid.getOwner() != null && id.equals(ownerId(maid))) {
             return maid.getOwner();
         }
         if (entity == null) {
@@ -543,18 +460,7 @@ public final class MaidSpellAllyResolver {
                 || Player.class.isAssignableFrom(type)) {
             return true;
         }
-        return !bridgedGetters(type).isEmpty()
-                || isTypeAssignableTo(type, ARS_SUMMON)
-                || isTypeAssignableTo(type, SLASHBLADE_SHOOTABLE);
-    }
-
-    private static boolean isTypeAssignableTo(Class<?> type, String className) {
-        return OPTIONAL_TYPES.computeIfAbsent(className, MaidSpellAllyResolver::loadOptionalType)
-                .map(optionalType -> optionalType.isAssignableFrom(type))
-                .orElse(false);
-    }
-
-    private record MethodKey(Class<?> type, String name, Class<?> returnType) {
+        return !bridgedGetters(type).isEmpty();
     }
 
     private record BridgedGetter(OwnerBridge bridge, EntityOwnerGetter<?> getter) {
@@ -564,30 +470,7 @@ public final class MaidSpellAllyResolver {
      * 可选模组的主人桥接表，各自独立失效：模组版本对不上时首次访问会抛 LinkageError，只停用出错的那一张。
      */
     private enum OwnerBridge {
-        IRONS("irons_spellbooks", "铁魔法的召唤物和法术实体") {
-            @Override
-            EntityOwnerGetter<?> find(Class<?> type) {
-                return IronsSpellEntityOwners.getterFor(type);
-            }
-        },
-        GOETY_MINIONS("goety", "Goety 的仆从") {
-            @Override
-            EntityOwnerGetter<?> find(Class<?> type) {
-                return GoetyMinionOwners.getterFor(type);
-            }
-        },
-        USEFUL_MAGIC("usefulmagic", "UsefulMagic 的核心和子眼") {
-            @Override
-            EntityOwnerGetter<?> find(Class<?> type) {
-                return UsefulMagicEntityOwners.getterFor(type);
-            }
-        },
-        GOETY_SPELLS("goety", "Goety 的法术实体") {
-            @Override
-            EntityOwnerGetter<?> find(Class<?> type) {
-                return GoetySpellEntityOwners.getterFor(type);
-            }
-        };
+        ;
 
         private final String description;
         private volatile boolean enabled;
@@ -597,8 +480,11 @@ public final class MaidSpellAllyResolver {
             this.enabled = ModList.get().isLoaded(modId);
         }
 
+        /** 各桥接表的常量覆写本方法；没有常量的枚举不能声明抽象方法，所以给了空实现 */
         @Nullable
-        abstract EntityOwnerGetter<?> find(Class<?> type);
+        EntityOwnerGetter<?> find(Class<?> type) {
+            return null;
+        }
 
         @Nullable
         EntityOwnerGetter<?> lookup(Class<?> type) {

@@ -34,7 +34,7 @@ public final class MaidSuppressionZone {
      * @param radius 半径（方块）
      */
     public static void refresh(Entity owner, double radius) {
-        if (owner.level().isClientSide) {
+        if (owner.level().isClientSide()) {
             return;
         }
         ResourceKey<Level> dimension = owner.level().dimension();
@@ -56,7 +56,7 @@ public final class MaidSuppressionZone {
      */
     public static void release(Entity owner) {
         // 登记方每 tick 都会调一次这个方法来"确认自己没在登记"，而表通常是空的。
-        if (ZONES.isEmpty() || owner.level().isClientSide) {
+        if (ZONES.isEmpty() || owner.level().isClientSide()) {
             return;
         }
         ResourceKey<Level> dimension = owner.level().dimension();
@@ -69,7 +69,7 @@ public final class MaidSuppressionZone {
      * <p>顺手清掉过期区域——没有别的地方会定时来扫，就着查询做最省事。
      */
     public static boolean suppresses(@Nullable Entity entity) {
-        if (!isActive() || entity == null || entity.level().isClientSide) {
+        if (!isActive() || entity == null || entity.level().isClientSide()) {
             return false;
         }
         long now = currentServerTick(entity.level());

@@ -15,8 +15,18 @@ public final class CuriosEventHandler {
     private CuriosEventHandler() {
     }
 
+    // CurioChangeEvent 是抽象类，事件总线只接受它的两个子类：换了物品与同一物品换了组件
     @SubscribeEvent
-    public static void onMaidCurioChange(CurioChangeEvent event) {
+    public static void onMaidCurioItemChange(CurioChangeEvent.Item event) {
+        onMaidCurioChange(event);
+    }
+
+    @SubscribeEvent
+    public static void onMaidCurioStateChange(CurioChangeEvent.State event) {
+        onMaidCurioChange(event);
+    }
+
+    private static void onMaidCurioChange(CurioChangeEvent event) {
         if (!(event.getEntity() instanceof EntityMaid maid)) {
             return;
         }

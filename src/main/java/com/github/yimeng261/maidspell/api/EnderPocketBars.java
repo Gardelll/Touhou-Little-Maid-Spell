@@ -3,7 +3,7 @@ package com.github.yimeng261.maidspell.api;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketBarRegistry;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import javax.annotation.Nullable;
@@ -28,7 +28,7 @@ public final class EnderPocketBars {
     /**
      * 注册附加条提供者，在模组构造或通用初始化阶段调用；同一 id 重复注册时后注册的覆盖，位置不变
      */
-    public static void register(ResourceLocation id, BarProvider provider) {
+    public static void register(Identifier id, BarProvider provider) {
         EnderPocketBarRegistry.register(id, provider);
     }
 
@@ -60,7 +60,7 @@ public final class EnderPocketBars {
         @Nullable
         private final Component label;
         @Nullable
-        private final ResourceLocation icon;
+        private final Identifier icon;
         private final int width;
         private final int height;
         private final int iconSize;
@@ -68,7 +68,7 @@ public final class EnderPocketBars {
 
         /** 内部与网络解码用，外部请用 {@link #builder} */
         public Bar(float current, float max, int fillColor, boolean showLabel, @Nullable Component label,
-                   @Nullable ResourceLocation icon, int width, int height, int iconSize, float textScale) {
+                   @Nullable Identifier icon, int width, int height, int iconSize, float textScale) {
             this.current = current;
             this.max = max;
             this.fillColor = fillColor;
@@ -111,7 +111,7 @@ public final class EnderPocketBars {
         }
 
         /** 条尾图标的物品 id；客户端找不到该物品时不画 */
-        public Optional<ResourceLocation> icon() {
+        public Optional<Identifier> icon() {
             return Optional.ofNullable(icon);
         }
 
@@ -140,7 +140,7 @@ public final class EnderPocketBars {
         @Nullable
         private Component label;
         @Nullable
-        private ResourceLocation icon;
+        private Identifier icon;
         private int width = Bar.MAX_WIDTH;
         private int height = 5;
         private int iconSize = 9;
@@ -167,7 +167,7 @@ public final class EnderPocketBars {
         }
 
         /** 条尾图标的物品 id */
-        public Builder icon(ResourceLocation itemId) {
+        public Builder icon(Identifier itemId) {
             this.icon = Objects.requireNonNull(itemId, "itemId");
             return this;
         }

@@ -7,7 +7,7 @@ import com.github.yimeng261.maidspell.spell.SimplifiedSpellCaster;
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,7 +30,7 @@ import org.slf4j.Logger;
  */
 public class SpellCombatFarTask extends SpellCombatMeleeTask {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath("maidspell", "spell_combat_far");
+    public static final Identifier UID = Identifier.fromNamespaceAndPath("maidspell", "spell_combat_far");
     private static final MutableComponent NAME = Component.translatable("task.maidspell.spell_combat_far");
     private static float SPELL_RANGE;
 
@@ -39,7 +39,7 @@ public class SpellCombatFarTask extends SpellCombatMeleeTask {
     }
 
     @Override
-    public @NotNull ResourceLocation getUid() {
+    public @NotNull Identifier getUid() {
         return UID;
     }
 

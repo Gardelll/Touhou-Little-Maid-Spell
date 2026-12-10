@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -29,8 +29,8 @@ public final class EnderPocketBarRegistry {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** 注册顺序即显示顺序；写时整表替换，读时无锁 */
-    private static volatile Map<ResourceLocation, EnderPocketBars.BarProvider> providers = Map.of();
-    private static final Set<ResourceLocation> FAILED_PROVIDERS = ConcurrentHashMap.newKeySet();
+    private static volatile Map<Identifier, EnderPocketBars.BarProvider> providers = Map.of();
+    private static final Set<Identifier> FAILED_PROVIDERS = ConcurrentHashMap.newKeySet();
 
     public static final StreamCodec<RegistryFriendlyByteBuf, EnderPocketBars.Bar> BAR_STREAM_CODEC = StreamCodec.of(
             (buf, bar) -> {
@@ -39,7 +39,7 @@ public final class EnderPocketBarRegistry {
                 buf.writeInt(bar.fillColor());
                 buf.writeBoolean(bar.showsLabel());
                 ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC).encode(buf, bar.label());
-                ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).encode(buf, bar.icon());
+                ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(buf, bar.icon());
                 ByteBufCodecs.VAR_INT.encode(buf, bar.width());
                 ByteBufCodecs.VAR_INT.encode(buf, bar.height());
                 ByteBufCodecs.VAR_INT.encode(buf, bar.iconSize());
@@ -51,7 +51,7 @@ public final class EnderPocketBarRegistry {
                     buf.readInt(),
                     buf.readBoolean(),
                     ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC).decode(buf).orElse(null),
-                    ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).decode(buf).orElse(null),
+                    ByteBufCodecs.optional(Identifier.STREAM_CODEC).decode(buf).orElse(null),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
@@ -65,22 +65,22 @@ public final class EnderPocketBarRegistry {
     private EnderPocketBarRegistry() {
     }
 
-    public static synchronized void register(ResourceLocation id, EnderPocketBars.BarProvider provider) {
+    public static synchronized void register(Identifier id, EnderPocketBars.BarProvider provider) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(provider, "provider");
-        Map<ResourceLocation, EnderPocketBars.BarProvider> next = new LinkedHashMap<>(providers);
+        Map<Identifier, EnderPocketBars.BarProvider> next = new LinkedHashMap<>(providers);
         next.put(id, provider);
         providers = next;
     }
 
     /** 按注册顺序收集这位女仆的附加条，最多 {@link EnderPocketBars#MAX_BARS} 根 */
     public static List<EnderPocketBars.Bar> collect(EntityMaid maid) {
-        Map<ResourceLocation, EnderPocketBars.BarProvider> snapshot = providers;
+        Map<Identifier, EnderPocketBars.BarProvider> snapshot = providers;
         if (snapshot.isEmpty()) {
             return List.of();
         }
         List<EnderPocketBars.Bar> bars = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, EnderPocketBars.BarProvider> entry : snapshot.entrySet()) {
+        for (Map.Entry<Identifier, EnderPocketBars.BarProvider> entry : snapshot.entrySet()) {
             if (bars.size() >= EnderPocketBars.MAX_BARS) {
                 break;
             }

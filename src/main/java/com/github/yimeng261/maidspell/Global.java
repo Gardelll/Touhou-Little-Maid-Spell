@@ -263,7 +263,7 @@ public class Global {
     }
 
     public static void updateMaidInfo(EntityMaid maid, Boolean add) {
-        UUID ownerUUID = maid.getOwnerUUID();
+        UUID ownerUUID = maid.getOwnerReference() != null ? maid.getOwnerReference().getUUID() : null;
         UUID maidUUID = maid.getUUID();
         if(add){
             activeMaids.add(maid);

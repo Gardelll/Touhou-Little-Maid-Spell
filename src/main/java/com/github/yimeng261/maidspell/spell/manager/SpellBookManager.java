@@ -12,7 +12,9 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.ModLoader;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -112,17 +114,6 @@ public class SpellBookManager {
     private static void initializeProviderFactories() {
         LOGGER.info("Initializing spell book provider factories...");
 
-        registerProviderFactory("irons_spellbooks", "IronsSpellbooksProvider", "com.github.yimeng261.maidspell.spell.providers.IronsSpellbooksProvider");
-        registerProviderFactory("ars_nouveau", "ArsNouveauProvider", "com.github.yimeng261.maidspell.spell.providers.ArsNouveauProvider");
-        registerProviderFactory("psi", "PsiProvider", "com.github.yimeng261.maidspell.spell.providers.PsiProvider");
-        registerProviderFactory("goety", "GoetyProvider", "com.github.yimeng261.maidspell.spell.providers.GoetyProvider");
-        registerProviderFactory("usefulmagic", "UsefulMagicProvider", "com.github.yimeng261.maidspell.spell.providers.UsefulMagicProvider");
-        registerProviderFactory("slashblade", "SlashBladeProvider", "com.github.yimeng261.maidspell.spell.providers.SlashBladeProvider");
-        registerProviderFactory("omnira", "OmniraProvider", "com.github.yimeng261.maidspell.spell.providers.OmniraProvider");
-        // 妖怪们的归家的弹幕与符卡只有 1.21 非官方移植版有（内嵌 danmaku_api），官方 1.21 版没有，靠 danmaku_api 区分
-        if (ModList.get().isLoaded("danmaku_api")) {
-            registerProviderFactory("youkaishomecoming", "YoukaiHomecomingProvider", "com.github.yimeng261.maidspell.spell.providers.YoukaiHomecomingProvider");
-        }
     }
 
     /**
@@ -406,13 +397,13 @@ public class SpellBookManager {
     }
 
     public void initSpellBooks(EntityMaid maid){
-        CombinedInvWrapper wrapper = maid.getAvailableInv(true);
+        ResourceHandler<ItemResource> wrapper = maid.getAvailableInv(true);
         List<ItemStack> curioStacks = collectCurioStacks(maid);
         for (ISpellBookProvider<?, ?> provider : getProviders()) {
             try {
                 provider.clearSpellItems(maid);
-                for (int slot = 0; slot < wrapper.getSlots(); slot++) {
-                    ItemStack itemStack = wrapper.getStackInSlot(slot);
+                for (int slot = 0; slot < wrapper.size(); slot++) {
+                    ItemStack itemStack = ItemUtil.getStack(wrapper, slot);
                     provider.handleItemStack(maid, itemStack, true);
                 }
                 for (ItemStack curioStack : curioStacks) {

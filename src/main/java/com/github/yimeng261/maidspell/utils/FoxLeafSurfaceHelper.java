@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.utils;
 
+import com.github.yimeng261.maidspell.block.custom.TransientFoxLeafTrailBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
@@ -85,8 +86,8 @@ public final class FoxLeafSurfaceHelper {
     public static boolean tryPlaceTrail(Level level, BlockPos pos, boolean allowCenterFallback, TagKey<Fluid> fluidTag,
                                         Predicate<BlockState> isTrailState, Supplier<BlockState> trailStateSupplier) {
         BlockState state = level.getBlockState(pos);
-        if (isTrailState.test(state)) {
-            // 接缝（世界）：已有尾迹要调 TransientFoxLeafTrailBlock.refreshLifetime 续期
+        if (state.getBlock() instanceof TransientFoxLeafTrailBlock trailBlock && isTrailState.test(state)) {
+            trailBlock.refreshLifetime(level, pos);
             return true;
         }
         BlockState trailState = trailStateSupplier.get();

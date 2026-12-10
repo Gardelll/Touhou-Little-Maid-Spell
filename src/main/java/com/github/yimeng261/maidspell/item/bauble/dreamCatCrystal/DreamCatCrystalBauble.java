@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal;
 
+import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
+import com.github.yimeng261.maidspell.dimension.RetreatImprintSites;
 import com.github.yimeng261.maidspell.utils.LiveStacks;
 import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
@@ -359,8 +361,8 @@ public class DreamCatCrystalBauble implements IMaidBauble {
      */
     public static void extendInvulnerableOnRetreatExit(LivingEntity wearer, ItemStack stack, Identifier destination) {
         MinecraftServer server = wearer.level().getServer();
-        // 接缝（世界）：isRetreatDimension(destination) 应转调 TheRetreatDimension.isRetreatDimension
-        if (stack.isEmpty() || server == null || !isInRetreat(wearer) || isRetreatDimension(destination)) {
+        if (stack.isEmpty() || server == null || !TheRetreatDimension.isInRetreat(wearer)
+                || TheRetreatDimension.isRetreatDimension(destination)) {
             return;
         }
         long now = PortableTimerMath.overworldGameTime(server);
@@ -576,21 +578,11 @@ public class DreamCatCrystalBauble implements IMaidBauble {
     }
 
     private static boolean isInRetreatSanctuary(LivingEntity wearer) {
-        return isInRetreat(wearer) || isInsideRetreatImprint(wearer);
+        return TheRetreatDimension.isInRetreat(wearer) || isInsideRetreatImprint(wearer);
     }
 
-    // 接缝（世界）：应转调 RetreatImprintSites.contains(level, wearer.blockPosition())
     private static boolean isInsideRetreatImprint(LivingEntity wearer) {
-        return false;
-    }
-
-    // 接缝（世界）：应转调 TheRetreatDimension.isInRetreat(wearer)
-    private static boolean isInRetreat(LivingEntity wearer) {
-        return false;
-    }
-
-    private static boolean isRetreatDimension(Identifier dimension) {
-        return false;
+        return wearer.level() instanceof ServerLevel level && RetreatImprintSites.contains(level, wearer.blockPosition());
     }
 
     public static ItemStack findDreamCrystalStack(EntityMaid maid) {

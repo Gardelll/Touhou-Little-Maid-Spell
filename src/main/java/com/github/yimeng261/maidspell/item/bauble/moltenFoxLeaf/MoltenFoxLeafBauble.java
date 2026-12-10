@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.moltenFoxLeaf;
 
+import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
@@ -169,13 +170,11 @@ public class MoltenFoxLeafBauble implements IMaidBauble {
         );
     }
 
-    // 接缝（世界）：尾迹方块由世界块注册，下面两个方法应转调 MaidSpellBlocks 的同名方法
     private static boolean isMoltenFoxLeafTrail(BlockState state) {
-        return false;
+        return MaidSpellBlocks.isMoltenFoxLeafTrail(state);
     }
 
-    @Nullable
     private static BlockState getRandomMoltenFoxLeafTrail(RandomSource random) {
-        return null;
+        return MaidSpellBlocks.getRandomMoltenFoxLeafTrail(random);
     }
 }

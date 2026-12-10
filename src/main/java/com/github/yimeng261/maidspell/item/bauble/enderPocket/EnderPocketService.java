@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 
+import com.github.yimeng261.maidspell.dimension.RetreatTransition;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidSnapshot;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidData;
 import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
@@ -463,8 +464,7 @@ public class EnderPocketService {
      * 把主人传送到同时佩戴末影腰包和锚定核心的女仆身边
      */
     public static boolean teleportToMaid(ServerPlayer player, UUID maidUuid) {
-        // 接缝（世界）：条件里还应有 RetreatTransition.isPending(player)
-        if (!canUseRemoteInteraction(player) || player.isSleeping()) {
+        if (!canUseRemoteInteraction(player) || player.isSleeping() || RetreatTransition.isPending(player)) {
             return false;
         }
         EntityMaid maid = getOwnedEnderPocketMaid(player, maidUuid);

@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.debug;
 
+import net.minecraft.commands.arguments.EntityArgument;
+import com.github.yimeng261.maidspell.dimension.RetreatManager;
+import com.github.yimeng261.maidspell.dimension.RetreatDimensionData;
 import com.github.yimeng261.maidspell.event.FestivalGreetingManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -21,6 +24,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * Maid Spell 统一命令
  * <p>
  * 用法:
+ * /maidspell retreat reset <player>                   - 重置隐世之境额度
  * /maidspell festival <festival_id>                   - 节日祝福测试
  */
 @EventBusSubscriber
@@ -38,7 +42,14 @@ public class MaidSpellCommand {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("maidspell")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
 
-        // 接缝（世界）：/maidspell retreat reset <player> 依赖归隐之地的数据类
+        // /maidspell retreat reset <player>
+        root.then(Commands.literal("retreat")
+                .then(Commands.literal("reset")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(MaidSpellCommand::executeRetreatReset)
+                        )
+                )
+        );
 
         // 节日祝福测试命令
         // /maidspell festival <festival_id>
@@ -50,6 +61,27 @@ public class MaidSpellCommand {
         );
 
         dispatcher.register(root);
+    }
+
+    /**
+     * 执行归隐之地额度重置命令
+     */
+    private static int executeRetreatReset(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = EntityArgument.getPlayer(context, "player");
+        RetreatDimensionData data = RetreatDimensionData.get(context.getSource().getServer());
+
+        if (!data.hasDimension(player.getUUID())) {
+            context.getSource().sendFailure(Component.translatable("command.maidspell.retreat.reset.no_record"));
+            return 0;
+        }
+
+        data.removeDimension(player.getUUID());
+        RetreatManager.clearPlayerCache(player.getUUID());
+        RetreatManager.removeCachedPlayerRetreat(player.getUUID());
+
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.maidspell.retreat.reset.success", player.getName().getString()), true);
+        return 1;
     }
 
     /**

@@ -167,6 +167,10 @@ dependencies {
     // JEI：只用于状态栏避让排除区域
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
 
+    // 开发运行时的辅助模组
+    runtimeOnly("maven.modrinth:appleskin:${appleskin_version}")
+    runtimeOnly("maven.modrinth:c2me-neoforge:${c2me_version}")
+
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

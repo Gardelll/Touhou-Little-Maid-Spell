@@ -52,7 +52,9 @@ public abstract class ChunkGeneratorMixin {
             ResourceKey<Level> dimension,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!maidspell$isRetreatDimension(RandomStateAccessor.dimensionOf(randomState))) {
+        // 结构自己选址时只拿得到 RandomState，在这里把维度记上去
+        ((RandomStateAccessor) (Object) randomState).maidspell$setDimensionKey(dimension);
+        if (!maidspell$isRetreatDimension(dimension)) {
             return;
         }
 

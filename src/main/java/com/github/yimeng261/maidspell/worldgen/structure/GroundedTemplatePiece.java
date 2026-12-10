@@ -74,7 +74,8 @@ public class GroundedTemplatePiece extends PoolElementStructurePiece {
                             @NotNull ChunkGenerator generator, @NotNull RandomSource random, @NotNull BoundingBox chunkBox,
                             @NotNull ChunkPos chunkPos, @NotNull BlockPos pivot) {
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
-        boolean nether = level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pivot);
+        // 世界生成用的区块区域读不到环境属性，只能从维度类型上取
+        boolean nether = level.dimensionType().attributes().applyModifier(EnvironmentAttributes.WATER_EVAPORATES, false);
         Map<BlockState, Integer> fills = new HashMap<>();
         Map<BlockState, Integer> surfaces = new HashMap<>();
         List<StructureTemplate.StructureBlockInfo> carved = new ArrayList<>();

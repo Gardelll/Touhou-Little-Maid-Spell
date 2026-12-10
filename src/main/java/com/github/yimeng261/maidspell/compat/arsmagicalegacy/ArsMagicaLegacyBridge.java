@@ -1,0 +1,177 @@
+package com.github.yimeng261.maidspell.compat.arsmagicalegacy;
+
+import at.minecraftschurli.mods.arsmagicalegacy.AMServerConfig;
+import at.minecraftschurli.mods.arsmagicalegacy.api.ArsMagicaApi;
+import at.minecraftschurli.mods.arsmagicalegacy.api.constants.AMRegistries;
+import at.minecraftschurli.mods.arsmagicalegacy.api.magic.Affinity;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.PrimarySpellShape;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.Spell;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellCastContext;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellHelper;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellModifier;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellPart;
+import at.minecraftschurli.mods.arsmagicalegacy.init.AMDataComponents;
+import at.minecraftschurli.mods.arsmagicalegacy.init.AMSpells;
+import at.minecraftschurli.mods.arsmagicalegacy.item.ArcaneSpellBookItem;
+import at.minecraftschurli.mods.arsmagicalegacy.item.SpellBookItem;
+import at.minecraftschurli.mods.arsmagicalegacy.item.SpellItem;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Projectile;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Touch;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 对 Ars Magica: Legacy 的全部直接引用。只有它在场时才会被加载：调用方是反射登记的提供者。
+ */
+public final class ArsMagicaLegacyBridge {
+    public static final String MOD_ID = ArsMagicaApi.MOD_ID;
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** 法术弹的射程按速度乘存活时间估算，留一点余量免得弹体刚好在目标身前消失 */
+    private static final double PROJECTILE_REACH_MARGIN = 0.9;
+    /** 施放时抛过异常的法术，每种只记一次警告 */
+    private static final Set<String> FAILED_SPELLS = ConcurrentHashMap.newKeySet();
+
+    private ArsMagicaLegacyBridge() {
+    }
+
+    /**
+     * 女仆手里的一个可施放法术。
+     *
+     * @param source         法术所在的物品（单个法术或法术书）
+     * @param spellId        冷却与施法钩子用的标识：形状部件与语法部件的注册名，见 {@link #spellId}
+     * @param partIds        当前形状组与语法里全部部件的注册名，黑名单按它匹配
+     * @param manaCost       一次施放的法力消耗（持续型为每刻），已含奥术法术书的消耗倍率
+     * @param statMultiplier 法术书带来的属性倍率
+     * @param reach          能打到目标的最大距离，不受限时为正无穷
+     */
+    public record MaidSpell(Spell spell, ItemStack source, String spellId, List<String> partIds, double manaCost,
+                            boolean continuous, double statMultiplier, double reach) {
+    }
+
+    public static boolean isSpellItem(ItemStack stack) {
+        Item item = stack.getItem();
+        return item instanceof SpellItem || item instanceof SpellBookItem;
+    }
+
+    /**
+     * 物品里女仆能施放的法术：单个法术物品就是它自己；法术书取快捷栏那 8 格，其余格子只是存放处，玩家也施放不了。
+     */
+    public static List<MaidSpell> collectSpells(ItemStack stack, EntityMaid maid) {
+        Item item = stack.getItem();
+        List<MaidSpell> spells = new ArrayList<>();
+        if (item instanceof SpellBookItem) {
+            boolean arcane = item instanceof ArcaneSpellBookItem;
+            double manaMultiplier = arcane ? AMServerConfig.ARCANE_SPELL_BOOK_MANA_MULTIPLIER.get() : 1;
+            double statMultiplier = arcane ? AMServerConfig.ARCANE_SPELL_BOOK_STAT_MULTIPLIER.get() : 1;
+            ItemContainerContents contents = stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            int slots = Math.min(contents.getSlots(), SpellBookItem.HOTBAR_SLOTS);
+            for (int slot = 0; slot < slots; slot++) {
+                addSpell(spells, contents.getStackInSlot(slot).get(AMDataComponents.SPELL), stack, maid, manaMultiplier, statMultiplier);
+            }
+        } else if (item instanceof SpellItem) {
+            addSpell(spells, stack.get(AMDataComponents.SPELL), stack, maid, 1, 1);
+        }
+        return spells;
+    }
+
+    private static void addSpell(List<MaidSpell> spells, @Nullable Spell spell, ItemStack source, EntityMaid maid,
+                                 double manaMultiplier, double statMultiplier) {
+        if (spell == null || spell.isEmpty() || spell.isMalformed()) {
+            return;
+        }
+        RegistryAccess registryAccess = maid.registryAccess();
+        List<String> partIds = new ArrayList<>();
+        String shapeIds = joinPartIds(spell.currentShapeGroup().parts(), partIds);
+        String grammarIds = joinPartIds(spell.grammar().parts(), partIds);
+        spells.add(new MaidSpell(spell, source, spellId(shapeIds, grammarIds), List.copyOf(partIds),
+                spell.getManaCost(registryAccess) * manaMultiplier, spell.isContinuous(), statMultiplier,
+                reach(spell, maid, statMultiplier)));
+    }
+
+    /** 法术没有注册名，用"形状部件|语法部件"标识，部件之间用逗号；配方相同的法术共用冷却 */
+    public static String spellId(String shapeIds, String grammarIds) {
+        return shapeIds + '|' + grammarIds;
+    }
+
+    private static String joinPartIds(List<SpellPart> parts, List<String> collected) {
+        StringBuilder joined = new StringBuilder();
+        for (SpellPart part : parts) {
+            Identifier id = AMRegistries.SPELL_PARTS.getKey(part);
+            String name = id == null ? part.getClass().getName() : id.toString();
+            collected.add(name);
+            if (!joined.isEmpty()) {
+                joined.append(',');
+            }
+            joined.append(name);
+        }
+        return joined.toString();
+    }
+
+    private static double reach(Spell spell, EntityMaid maid, double statMultiplier) {
+        PrimarySpellShape shape = spell.currentShapeGroup().primaryShape();
+        if (shape instanceof Touch) {
+            return maid.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        }
+        if (shape instanceof Projectile) {
+            SpellHelper helper = ArsMagicaApi.spellHelper();
+            List<SpellModifier> modifiers = spell.currentShapeGroup().primaryModifiers();
+            SpellCastContext context = new SpellCastContext(spell, maid.level(), maid, false, false, statMultiplier);
+            double speed = helper.getModifiedStat(AMServerConfig.PROJECTILE_SPEED.get(), AMSpells.SPEED_STAT, modifiers, context);
+            double duration = helper.getModifiedStat(AMServerConfig.PROJECTILE_DURATION.get(), AMSpells.DURATION_STAT, modifiers, context);
+            return speed * duration * PROJECTILE_REACH_MARGIN;
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * 以女仆为施法者施放一次，不耗法力、不给经验：法力与倦怠的上限属性只注册给玩家，女仆的法力恒为零。
+     * 法术按施法者朝向瞄准，调用前须先转向目标。
+     */
+    public static boolean cast(MaidSpell maidSpell, EntityMaid maid) {
+        Level level = maid.level();
+        Spell spell = maidSpell.spell();
+        try {
+            if (!ArsMagicaApi.spellHelper().cast(spell, level, maid, false, false, 1, maidSpell.statMultiplier()).isSuccess()) {
+                return false;
+            }
+        } catch (RuntimeException e) {
+            // 部件按玩家施法写成时，可能读女仆没有的属性或附加数据
+            if (FAILED_SPELLS.add(maidSpell.spellId())) {
+                LOGGER.warn("[MaidSpell] Ars Magica spell {} cannot be cast by a maid", maidSpell.spellId(), e);
+            }
+            return false;
+        }
+        playCastSound(spell, level, maid);
+        return true;
+    }
+
+    private static void playCastSound(Spell spell, Level level, EntityMaid maid) {
+        RegistryAccess registryAccess = level.registryAccess();
+        Affinity affinity = AMRegistries.affinities(registryAccess).getValue(spell.grammar().primaryAffinity(registryAccess));
+        if (affinity == null) {
+            return;
+        }
+        Optional<Holder<SoundEvent>> sound = spell.isContinuous() ? affinity.loopSound() : affinity.castSound();
+        sound.ifPresent(event -> level.playSeededSound(null, maid, event, SoundSource.NEUTRAL, 1f, 1f, level.getRandom().nextLong()));
+    }
+}

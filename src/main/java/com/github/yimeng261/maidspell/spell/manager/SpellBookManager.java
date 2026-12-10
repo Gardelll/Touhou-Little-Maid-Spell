@@ -114,6 +114,7 @@ public class SpellBookManager {
     private static void initializeProviderFactories() {
         LOGGER.info("Initializing spell book provider factories...");
 
+        registerProviderFactory("arsmagicalegacy", "ArsMagicaLegacy", "com.github.yimeng261.maidspell.spell.providers.ArsMagicaLegacyProvider");
     }
 
     /**

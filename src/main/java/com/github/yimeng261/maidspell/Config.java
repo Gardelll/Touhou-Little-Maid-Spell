@@ -81,6 +81,7 @@ public final class Config {
     public static volatile boolean allowHostileMobSpawnsInRetreat;
     public static volatile int retreatRecordRetentionDays;
     public static volatile boolean autoInstallTlmModelPack;
+    public static volatile double arsMagicaCooldownTicksPerMana = 1.0;
     public static volatile boolean enableStarfallGarden = true;
 
 

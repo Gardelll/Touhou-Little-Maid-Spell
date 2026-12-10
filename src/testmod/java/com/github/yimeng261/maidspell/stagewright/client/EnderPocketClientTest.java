@@ -19,6 +19,7 @@ import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -388,7 +389,11 @@ class EnderPocketClientTest {
         });
         float max = ctx.get(maid::getMaxHealth);
         awaitHudHealth(ctx, maid, max, 100);
-        ctx.run(() -> Actors.setMaidHealth(maid, max / 2));
+        ctx.run(() -> {
+            // 车万女仆未满血时每刻有小概率自己回 1 点血；把生命上限一起压到半血，她处在满血状态就不会回血
+            maid.getAttribute(Attributes.MAX_HEALTH).setBaseValue(max / 2);
+            Actors.setMaidHealth(maid, max / 2);
+        });
         awaitHudHealth(ctx, maid, max / 2, 40);
         ctx.record("note", "状态栏生命已刷新");
     }

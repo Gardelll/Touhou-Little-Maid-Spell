@@ -172,7 +172,7 @@ public final class WorldExtract {
         return out.toString();
     }
 
-    /** 女仆的手持、护甲、背包、饰品与效果里去掉未注册的项；手持与护甲按槽位排列，去掉的位置留空。 */
+    /** 女仆的手持、护甲、背包、饰品、饰品上的法术列表与效果里去掉未注册的项；手持与护甲按槽位排列，去掉的位置留空。 */
     private static Map<String, String> registeredMaid(Map<String, String> maid) {
         Map<String, String> out = new LinkedHashMap<>(maid);
         for (String field : List.of("hand", "armor")) {
@@ -184,6 +184,10 @@ public final class WorldExtract {
                     slot -> registered(BuiltInRegistries.ITEM, slot.substring(slot.indexOf(':') + 1))));
         }
         out.computeIfPresent("effects", (key, value) -> keepListed(value, effect -> registered(BuiltInRegistries.MOB_EFFECT, effect)));
+        // 法术列表记在法术白名单（blue_note）上，这件饰品未注册时随它一起被跳过
+        if (!registered(BuiltInRegistries.ITEM, Checks.NS + "blue_note")) {
+            out.computeIfPresent("blueNoteSpells", (key, value) -> "");
+        }
         return out;
     }
 

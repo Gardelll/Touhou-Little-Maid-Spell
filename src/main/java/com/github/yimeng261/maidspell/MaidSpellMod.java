@@ -46,7 +46,7 @@ public class MaidSpellMod {
         MaidSpellDataComponents.DATA_COMPONENTS.register(modEventBus);
 
         Registry.register(NeoForgeRegistries.ATTACHMENT_TYPES, ChunkLoadingData.ATTACHMENT_ID, ChunkLoadingData.ATTACHMENT_TYPE);
-        Registry.register(NeoForgeRegistries.ATTACHMENT_TYPES, AnchorCoreBauble.ANCHORED_ATTACHMENT_ID, AnchorCoreBauble.ANCHORED_ATTACHMENT);
+        AnchorCoreBauble.ATTACHMENT_TYPES.register(modEventBus);
 
         NeoForge.EVENT_BUS.register(FoxLeafOwnerWaterWalking.class);
         NeoForge.EVENT_BUS.register(StaranchorPearlEvents.class);

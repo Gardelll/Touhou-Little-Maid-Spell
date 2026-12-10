@@ -20,14 +20,14 @@ public abstract class EntityMaidMixin extends TamableAnimal implements AnchoredE
 
     @Override
     public boolean maidSpell$isAnchored() {
-        return getData(AnchorCoreBauble.ANCHORED_ATTACHMENT);
+        return getData(AnchorCoreBauble.ANCHORED_ATTACHMENT.get());
     }
 
     @Override
     public void maidSpell$setAnchored(boolean anchored) {
         // 每次写入都会向跟踪者发一次同步包，状态没变时不写
         if (maidSpell$isAnchored() != anchored) {
-            setData(AnchorCoreBauble.ANCHORED_ATTACHMENT, anchored);
+            setData(AnchorCoreBauble.ANCHORED_ATTACHMENT.get(), anchored);
         }
     }
 }

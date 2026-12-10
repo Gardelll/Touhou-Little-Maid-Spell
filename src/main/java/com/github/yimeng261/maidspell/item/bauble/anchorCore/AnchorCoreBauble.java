@@ -31,6 +31,7 @@ import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.common.world.chunk.TicketHelper;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,11 +55,16 @@ public class AnchorCoreBauble implements IMaidBauble {
 
     private final Map<UUID, Pair<ServerLevel, ChunkPos>> maidLastKnownChunkPos = new HashMap<>();
 
-    public static final Identifier ANCHORED_ATTACHMENT_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_anchored");
-    /** 女仆是否处于锚定状态；不存盘（由锚定核心每刻重算），同步给能看到女仆的客户端。 */
-    public static final AttachmentType<Boolean> ANCHORED_ATTACHMENT = AttachmentType.builder(() -> false)
-            .sync(ByteBufCodecs.BOOL)
-            .build();
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MaidSpellMod.MOD_ID);
+    /**
+     * 女仆是否处于锚定状态；不存盘（由锚定核心每刻重算），同步给能看到女仆的客户端。
+     * 会同步的附件要在注册事件里登记，NeoForge 才给它分配网络编号。
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> ANCHORED_ATTACHMENT =
+            ATTACHMENT_TYPES.register("maid_anchored", () -> AttachmentType.builder(() -> false)
+                    .sync(ByteBufCodecs.BOOL)
+                    .build());
 
     public static final DeferredRegister<TicketType> TICKET_TYPES =
             DeferredRegister.create(Registries.TICKET_TYPE, MaidSpellMod.MOD_ID);

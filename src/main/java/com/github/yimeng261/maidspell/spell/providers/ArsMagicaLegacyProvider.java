@@ -7,19 +7,14 @@ import com.github.yimeng261.maidspell.api.MaidSpellHooks;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge.MaidSpell;
 import com.github.yimeng261.maidspell.spell.data.MaidArsMagicaSpellData;
-import com.mojang.logging.LogUtils;
+import com.github.yimeng261.maidspell.utils.IdMatcher;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * Ars Magica: Legacy 的法术提供者：女仆施放单个法术物品里的法术，以及法术书快捷栏里的法术。
@@ -34,15 +29,18 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
     /** 施放失败的法术过这么久再试，免得每个攻击间隔都重试同一个放不出来的法术 */
     public static final int FAILED_CAST_RETRY_TICKS = 20;
 
-    private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String REGEX_PREFIX = "regex:";
-
     private static volatile List<String> blacklistSource = List.of();
-    private static volatile Blacklist blacklist = new Blacklist(Set.of(), List.of());
+    private static volatile IdMatcher blacklist = IdMatcher.empty();
 
     public ArsMagicaLegacyProvider() {
         super(MaidArsMagicaSpellData::getOrCreate, MaidArsMagicaSpellData::get,
                 MaidArsMagicaSpellData::remove, MaidArsMagicaSpellData::clearAll, MaidSpell.class);
+    }
+
+    /** 单个法术物品、法术书与奥术法术书是三个物品类，算作同一种法术书 */
+    @Override
+    public String getExclusiveGroup(ItemStack spellBook) {
+        return MOD_ID;
     }
 
     @Override
@@ -138,10 +136,10 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
     }
 
     private List<MaidSpell> castableSpells(EntityMaid maid, MaidArsMagicaSpellData data, LivingEntity target) {
-        Blacklist blacklist = currentBlacklist();
+        IdMatcher blacklist = currentBlacklist();
         List<MaidSpell> castable = new ArrayList<>();
         for (MaidSpell spell : collectSpellFromAvailableSpellBooks(maid)) {
-            if (!data.isSpellOnCooldown(spell.spellId()) && !blacklist.blocks(spell) && withinReach(maid, target, spell)) {
+            if (!data.isSpellOnCooldown(spell.spellId()) && !isBlacklisted(blacklist, spell) && withinReach(maid, target, spell)) {
                 castable.add(spell);
             }
         }
@@ -164,10 +162,10 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
                 || target.getBoundingBox().distanceToSqr(maid.getEyePosition()) <= reach * reach;
     }
 
-    private static Blacklist currentBlacklist() {
+    private static IdMatcher currentBlacklist() {
         List<String> source = Config.spellBlacklist;
         if (source != blacklistSource) {
-            blacklist = Blacklist.from(source);
+            blacklist = IdMatcher.from(source);
             blacklistSource = source;
         }
         return blacklist;
@@ -177,52 +175,18 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
      * 法术黑名单在这里的含义：法术是玩家自组的，没有注册名，条目按部件注册名匹配，
      * 含有任一被列部件的法术整个不施放；条目也可以匹配完整的法术标识。
      */
-    private record Blacklist(Set<String> exact, List<Pattern> patterns) {
-        static Blacklist from(List<String> entries) {
-            Set<String> exact = new HashSet<>();
-            List<Pattern> patterns = new ArrayList<>();
-            for (String entry : entries) {
-                if (entry == null || entry.isBlank()) {
-                    continue;
-                }
-                if (!entry.startsWith(REGEX_PREFIX)) {
-                    exact.add(entry);
-                    continue;
-                }
-                try {
-                    patterns.add(Pattern.compile(entry.substring(REGEX_PREFIX.length())));
-                } catch (PatternSyntaxException e) {
-                    LOGGER.warn("[MaidSpell] Invalid regex in spellBlacklist: {}", entry, e);
-                }
-            }
-            return new Blacklist(exact, patterns);
-        }
-
-        boolean blocks(MaidSpell spell) {
-            if (exact.isEmpty() && patterns.isEmpty()) {
-                return false;
-            }
-            if (matches(spell.spellId())) {
-                return true;
-            }
-            for (String partId : spell.partIds()) {
-                if (matches(partId)) {
-                    return true;
-                }
-            }
+    private static boolean isBlacklisted(IdMatcher blacklist, MaidSpell spell) {
+        if (blacklist == IdMatcher.empty()) {
             return false;
         }
-
-        private boolean matches(String id) {
-            if (exact.contains(id)) {
+        if (blacklist.matches(spell.spellId())) {
+            return true;
+        }
+        for (String partId : spell.partIds()) {
+            if (blacklist.matches(partId)) {
                 return true;
             }
-            for (Pattern pattern : patterns) {
-                if (pattern.matcher(id).matches()) {
-                    return true;
-                }
-            }
-            return false;
         }
+        return false;
     }
 }

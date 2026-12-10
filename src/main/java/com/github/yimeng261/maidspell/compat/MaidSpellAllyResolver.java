@@ -486,11 +486,8 @@ public final class MaidSpellAllyResolver {
             this.enabled = ModList.get().isLoaded(modId);
         }
 
-        /** 各桥接表的常量覆写本方法；没有常量的枚举不能声明抽象方法，所以给了空实现 */
         @Nullable
-        EntityOwnerGetter<?> find(Class<?> type) {
-            return null;
-        }
+        abstract EntityOwnerGetter<?> find(Class<?> type);
 
         @Nullable
         EntityOwnerGetter<?> lookup(Class<?> type) {

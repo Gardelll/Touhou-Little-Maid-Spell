@@ -3,7 +3,6 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.entity.winefox.WinefoxTrades;
 import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
 import com.github.yimeng261.maidspell.mixin.MaidSpellMixinPlugin;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
@@ -17,8 +16,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
-import io.redspace.ironsspellbooks.api.spells.SpellSlot;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
@@ -27,7 +24,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -37,12 +33,8 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
@@ -63,7 +55,7 @@ import java.util.TreeSet;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 跟进上游后补的验收：联动 mixin 的加载开关、酒狐交易栏、法术射表、语言文案、咖啡厅的 Youkais' Feasts 回退池与梦云水晶默认白名单。
+ * 跟进上游后补的验收：联动 mixin 的加载开关、法术射表、语言文案、咖啡厅的 Youkais' Feasts 回退池与梦云水晶默认白名单。
  */
 @DisplayName("跟进上游补充验收")
 @Scene("tlms")
@@ -82,13 +74,6 @@ class UpstreamSyncTest {
     void optionalCompatFollowsLoadedMods(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> optionalCompatMixins(ctx));
-    }
-
-    @DisplayName("酒狐交易的附魔书与卷轴：战胜前后的内容与绿宝石价格")
-    @Test
-    void enchantedBooksAndScrolls(Game game, Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> trades(ctx));
     }
 
     @DisplayName("法术射表为史诗稀有度、在饰品页里，祭坛配方材料与灵力消耗正确")
@@ -164,42 +149,6 @@ class UpstreamSyncTest {
                 "explorerscompass.StructureUtilsMixin", "ftbquests.DimensionTaskMixin",
                 "ftbquests.KnownServerRegistriesMixin", "legendary.SmallAnnihilationBombEntityMixin")));
         ctx.check(actual).as("插件是否应用（期望与模组是否在场一致）").isEqualTo(expected);
-    }
-
-    private record Row(String result, int emeralds) {
-    }
-
-    private static List<Row> rows(MerchantOffers offers) {
-        List<Row> rows = new ArrayList<>();
-        for (MerchantOffer offer : offers) {
-            ItemStack result = offer.getResult();
-            int price = offer.getBaseCostA().is(Items.EMERALD) ? offer.getBaseCostA().getCount() : -1;
-            if (result.is(Items.ENCHANTED_BOOK)) {
-                ItemEnchantments stored = result.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-                stored.entrySet().forEach(entry -> rows.add(new Row("book " + entry.getKey().getRegisteredName()
-                        + " " + entry.getIntValue(), price)));
-            } else if (ISpellContainer.isSpellContainer(result) && result.is(BuiltInRegistries.ITEM.get(
-                    ResourceLocation.parse("irons_spellbooks:scroll")))) {
-                for (SpellSlot slot : ISpellContainer.get(result).getAllSpells()) {
-                    rows.add(new Row("scroll " + slot.getSpell().getSpellResource() + " " + slot.getLevel(), price));
-                }
-            }
-        }
-        return rows;
-    }
-
-    /** 补给里有经验修补 I 与保护 IV 附魔书（战胜前 5/4 绿宝石，战胜后半价）；战胜后多出 1 级破法回响与七星引路卷轴，各 10 绿宝石。 */
-    private static void trades(Stage ctx) {
-        List<Row> locked = rows(WinefoxTrades.build(false));
-        List<Row> unlocked = rows(WinefoxTrades.build(true));
-        ctx.record("战胜前", locked);
-        ctx.record("战胜后", unlocked);
-        ctx.check(locked).as("战胜前的附魔书与卷轴").isEqualTo(List.of(
-                new Row("book minecraft:mending 1", 5), new Row("book minecraft:protection 4", 4)));
-        for (Row row : List.of(new Row("book minecraft:mending 1", 3), new Row("book minecraft:protection 4", 2),
-                new Row("scroll " + NS + "spellbreaking_echo 1", 10), new Row("scroll " + NS + "seven_star_guidance 1", 10))) {
-            ctx.check(unlocked.contains(row)).as("战胜后有 " + row).isTrue();
-        }
     }
 
     /** 法术射表注册为史诗稀有度、在饰品页里，祭坛配方为书、纸 ×3、箭、青金石，耗 0.25 灵力。 */

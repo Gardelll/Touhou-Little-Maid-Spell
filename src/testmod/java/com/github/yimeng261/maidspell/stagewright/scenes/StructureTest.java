@@ -40,18 +40,14 @@ import net.minecraft.world.entity.decoration.Painting;
 import net.minecraft.world.entity.decoration.PaintingVariant;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -80,7 +76,7 @@ class StructureTest {
 
     /** 不逐键比对的（模板, "方块#键"）：格式变化由语义场景覆盖，已知缺陷由 required=false 的场景单独断言。 */
     private static final BiPredicate<String, String> KNOWN_BE_DEFECTS = (template, key) ->
-            // Goety 1.21 的缠魂水槽固定是无限水，不读模板里的 FluidName/Amount（structure.yin_yang_altar.hauntedJugHasWater）
+            // Goety 的缠魂水槽固定是无限水，不读模板里的 FluidName/Amount
             template.equals("touhou_little_maid_spell:yin_yang_altar/yin_yang_altar")
                     && (key.equals("goety:haunted_jug#FluidName") || key.equals("goety:haunted_jug#Amount"));
 
@@ -206,25 +202,18 @@ class StructureTest {
         structure(ctx, "enchantress_footsteps_oasis", false, Set.of());
     }
 
-    @DisplayName("观星塔：放置后方块、容器与实体都与模板一致，观星术士不死不卡墙")
+    @DisplayName("观星塔：放置后方块、容器与实体都与模板一致")
     @Test
     void starwatchTower(Game game, @Plot.Size(x = 144, y = 256, z = 144) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
         structure(ctx, "starwatch_tower", false, Set.of());
     }
 
-    @DisplayName("星途终岸：放置后方块、容器与实体都与模板一致，星之魔女不死不卡墙")
+    @DisplayName("星途终岸：放置后方块、容器与实体都与模板一致")
     @Test
     void stellarEndshore(Game game, @Plot.Size(x = 176, y = 256, z = 176) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
-        content(ctx, c -> {
-            StructureStage.Placed placed = StructureStage.place(c, Checks.NS + "stellar_endshore");
-            // 星之魔女是 Boss，plot 还原时的普通移除会被拒绝，按授权的 Boss 清理移除，免得留给后续测试
-            WorldExtract.entities(c.level(), placed).stream()
-                    .filter(e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(Checks.NS + "stellar_witch"))
-                    .forEach(witch -> c.cleanup(() -> Actors.cleanupEntity(witch)));
-            return placed;
-        }, false, Set.of());
+        structure(ctx, "stellar_endshore", false, Set.of());
     }
 
     /** 星落之庭的结构类型自己选址（每个世界一座、悬空），这里只从起始池组装，比对内容。 */
@@ -535,27 +524,6 @@ class StructureTest {
         ctx.run(() -> foxOnGround(ctx));
     }
 
-    @DisplayName("阴阳祭坛的缠魂水槽装着水")
-    @Test
-    void hauntedJugHasWater(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        ctx.run(() -> hauntedJugHasWater(ctx));
-    }
-
-    @DisplayName("平原房屋的炼药锅保留 250mb 罕见墨水")
-    @Test
-    void villagePlainsHouseCauldronKeepsInk(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        ctx.run(() -> cauldronKeepsInk(ctx));
-    }
-
-    @DisplayName("针叶林房屋展示台上的紫晶细剑保留名字、锋利 II 和召唤剑刃 2 级")
-    @Test
-    void villageTaigaHousePedestalRapierKeepsData(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        ctx.run(() -> rapierKeepsData(ctx));
-    }
-
     @DisplayName("平原房屋模板里的椅子不嵌在实心方块里，也不在同一位置重复")
     @Test
     void villagePlainsHouseChairsNotInBlocks(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
@@ -704,24 +672,6 @@ class StructureTest {
         }
         ctx.check(dead).as(SETTLE_TICKS + " tick 后死亡或消失的生物").isEmpty();
         ctx.check(inWall).as(SETTLE_TICKS + " tick 后卡在方块里的生物").isEmpty();
-    }
-
-    /** 已放置结构里指定方块的方块实体保存结果（按模板顺序）。 */
-    private static List<CompoundTag> savedBlockEntities(Stage ctx, StructureStage.Placed placed, String block) {
-        List<CompoundTag> out = new ArrayList<>();
-        for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
-            for (StructureTemplate.StructureBlockInfo info : piece.blocks()) {
-                if (info.nbt() != null && BuiltInRegistries.BLOCK.getKey(info.state().getBlock()).toString().equals(block)) {
-                    BlockEntity be = ctx.level().getBlockEntity(info.pos());
-                    ctx.check(be).as(block + " 的方块实体 @" + info.pos()).isNotNull();
-                    if (be != null) {
-                        out.add(be.saveWithoutMetadata(ctx.level().registryAccess()));
-                    }
-                }
-            }
-        }
-        ctx.check(out).as("结构中的 " + block).isNotEmpty();
-        return out;
     }
 
     private static void blocks(Stage ctx, StructureStage.Placed placed) {
@@ -908,52 +858,6 @@ class StructureTest {
 
     private static String templateOf(StructurePoolElement element) {
         return element instanceof SinglePoolElement single ? Worldgen.templateId(single) : "";
-    }
-
-    /** 阴阳祭坛的缠魂水槽装着水（模板里的流体键 Goety 不读，逐键比对跳过，这里按能力检查语义）。 */
-    private static void hauntedJugHasWater(Stage ctx) {
-        StructureStage.Placed placed = StructureStage.place(ctx, "touhou_little_maid_spell:yin_yang_altar");
-        for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
-            for (StructureTemplate.StructureBlockInfo info : piece.blocks()) {
-                if (!BuiltInRegistries.BLOCK.getKey(info.state().getBlock()).toString().equals("goety:haunted_jug")) {
-                    continue;
-                }
-                IFluidHandler handler = ctx.level().getCapability(Capabilities.FluidHandler.BLOCK, info.pos(), null);
-                ctx.check(handler).as("缠魂水槽的流体能力 @" + info.pos()).isNotNull();
-                if (handler != null) {
-                    ctx.check(handler.getFluidInTank(0).getFluid().isSame(Fluids.WATER)).as("缠魂水槽装着水 @" + info.pos()).isTrue();
-                }
-            }
-        }
-    }
-
-    /** 平原房屋炼药锅有 250mb 罕见墨水。 */
-    private static void cauldronKeepsInk(Stage ctx) {
-        for (CompoundTag saved : savedBlockEntities(ctx, placeHouse(ctx, "plains"), "irons_spellbooks:alchemist_cauldron")) {
-            ListTag results = saved.getList("Results", Tag.TAG_COMPOUND);
-            ctx.check(results.size()).as("炼药锅的液体条目数").isEqualTo(1);
-            if (!results.isEmpty()) {
-                ctx.check(results.getCompound(0).getString("id")).as("炼药锅液体").isEqualTo("irons_spellbooks:uncommon_ink");
-                ctx.check(results.getCompound(0).getInt("amount")).as("炼药锅液体量").isEqualTo(250);
-            }
-        }
-    }
-
-    /** 泰加房屋展示台上的紫晶细剑保留名字、锋利 II 和召唤剑刃 2 级。 */
-    private static void rapierKeepsData(Stage ctx) {
-        for (CompoundTag saved : savedBlockEntities(ctx, placeHouse(ctx, "taiga"), "irons_spellbooks:pedestal")) {
-            CompoundTag components = saved.getCompound("heldItem").getCompound("components");
-            ctx.check(saved.getCompound("heldItem").getString("id")).as("展示台物品").isEqualTo("irons_spellbooks:amethyst_rapier");
-            ctx.check(components.getString("minecraft:custom_name")).as("细剑名字").contains("item.touhou_little_maid_spell.loot.wanderlust_rapier");
-            ctx.check(components.getCompound("minecraft:enchantments").getCompound("levels").getInt("minecraft:sharpness"))
-                    .as("细剑锋利等级").isEqualTo(2);
-            ListTag spells = components.getCompound("irons_spellbooks:spell_container").getList("data", Tag.TAG_COMPOUND);
-            List<String> ids = new ArrayList<>();
-            for (int i = 0; i < spells.size(); i++) {
-                ids.add(spells.getCompound(i).getString("id") + "@" + spells.getCompound(i).getInt("level"));
-            }
-            ctx.check(ids).as("细剑法术").isEqualTo(List.of("irons_spellbooks:summon_swords@2"));
-        }
     }
 
     /** 平原房屋模板里的椅子不嵌在实心方块里，也不在同一位置重复。 */

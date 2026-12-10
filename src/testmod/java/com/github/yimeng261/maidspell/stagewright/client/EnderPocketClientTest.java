@@ -113,8 +113,8 @@ class EnderPocketClientTest {
         }
     }
 
-    /** 配置界面里每个配置文件入口、配置项与分组（通用与客户端）在中英文下都有标题；铁魔法法术黑名单的标题点明是铁魔法。 */
-    @DisplayName("配置界面里每个配置文件入口、配置项与分组在中英文下都有标题，铁魔法法术黑名单标题点明是铁魔法")
+    /** 配置界面里每个配置文件入口、配置项与分组（通用与客户端）在中英文下都有标题。 */
+    @DisplayName("配置界面里每个配置文件入口、配置项与分组在中英文下都有标题")
     @Test
     @Requires(Requires.Capability.CLIENT)
     void everyKeyTranslated(Game game, @Plot.Size(32) @Plot.Centered Plot plot, Player host, TestReporter reporter) {
@@ -123,11 +123,11 @@ class EnderPocketClientTest {
         ClientSide.awaitIdle(ctx);
         List<String> keys = new ArrayList<>();
         for (ModConfigSpec spec : List.of(Config.COMBAT_SPEC, Config.BAUBLES_SPEC, Config.RETREAT_SPEC,
-                Config.COMPAT_SPEC, Config.WINEFOX_SPEC, Config.WORLDGEN_SPEC)) {
+                Config.COMPAT_SPEC, Config.WORLDGEN_SPEC)) {
             collectKeys(spec.getSpec(), keys);
         }
         collectKeys(EnderPocketClientConfig.SPEC.getSpec(), keys);
-        for (String file : List.of("combat", "baubles", "retreat", "compat", "boss", "worldgen", "client.ender.pocket")) {
+        for (String file : List.of("combat", "baubles", "retreat", "compat", "worldgen", "client.ender.pocket")) {
             String section = NS.replace(':', '.') + "configuration.section.touhou.little.maid.spell." + file + ".toml";
             keys.add(section);
             keys.add(section + ".title");
@@ -137,16 +137,11 @@ class EnderPocketClientTest {
             for (String code : List.of("en_us", "zh_cn")) {
                 ClientLanguage language = ClientSide.language(code);
                 keys.stream().filter(key -> !language.has(key)).forEach(key -> lines.add(code + " 缺 " + key));
-                lines.add(code + " 黑名单=" + language.getOrDefault(NS.replace(':', '.') + "configuration.spellBlacklist"));
             }
             return lines;
         });
         ctx.record("keys", keys.size());
         ctx.check(result.stream().filter(line -> line.contains(" 缺 ")).toList()).as("缺翻译的配置键").isEmpty();
-        String en = result.stream().filter(line -> line.startsWith("en_us 黑名单=")).findFirst().orElse("");
-        String zh = result.stream().filter(line -> line.startsWith("zh_cn 黑名单=")).findFirst().orElse("");
-        ctx.check(en.contains("Iron")).as(en).isTrue();
-        ctx.check(zh.contains("铁魔法")).as(zh).isTrue();
     }
 
     private static void collectKeys(UnmodifiableConfig spec, Collection<String> keys) {

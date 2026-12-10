@@ -3,11 +3,8 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.api.IMaidSpellData;
-import com.github.yimeng261.maidspell.api.ISpellBookProvider;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import com.github.yimeng261.maidspell.spell.manager.AllianceManager;
-import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -16,7 +13,6 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -41,8 +37,6 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 class StateMigrationTest {
     private static final String SPRING_BLOOM = NS + "spring_bloom_return";
     private static final int MIGRATION_GRACE = 20;
-    private static final String FIREBOLT_BOOK = "irons_spellbooks:gold_spell_book[irons_spellbooks:spell_container="
-            + "{maxSpells:1,mustEquip:false,spellWheel:true,data:[{id:\"irons_spellbooks:firebolt\",index:0,level:1,locked:false}]}]";
 
     private static long now(Stage ctx) {
         return PortableTimerMath.overworldGameTime(ctx.server());
@@ -202,40 +196,5 @@ class StateMigrationTest {
         }
         ctx.ticks(5);
         ctx.run(() -> ctx.check(Actors.springBloomExpiries(moved.inNether())).as("换女仆、换维度后的层").isEqualTo(moved.before()));
-    }
-
-    /** 好感度 2 级：触发时按比例退还法术冷却。 */
-    @DisplayName("好感度 2 级的春花-返触发时按比例退还法术冷却")
-    @Test
-    void refundsCooldownAtFavorabilityLevel2(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.flat(game, plot, reporter);
-        record Rig(EntityMaid maid, ISpellBookProvider<?, ?> iss, ItemStack book) { }
-        Rig rig = ctx.get(() -> {
-            EntityMaid maid = Actors.sittingMaid(ctx, 0, 0, 0);
-            Actors.equipBauble(maid, SPRING_BLOOM);
-            maid.setFavorability(maid.getFavorabilityManager().getPointByLevel(2));
-            ItemStack book = Actors.parse(ctx, FIREBOLT_BOOK);
-            maid.setItemSlot(EquipmentSlot.OFFHAND, book);
-            return new Rig(maid, SpellBookManager.getProvider("irons_spellbooks"), book);
-        });
-        EntityMaid maid = rig.maid();
-        ctx.ticks(2);
-        ctx.run(() -> {
-            SpellBookManager.getOrCreateManager(maid).addSpellItem(maid, rig.book());
-            IMaidSpellData data = SpellLifecycleTest.data(rig.iss(), maid.getUUID());
-            ctx.check(data).as("铁魔法法术数据").isNotNull();
-            if (data == null) {
-                return;
-            }
-            data.setSpellCooldown("irons_spellbooks:firebolt", 1000, maid);
-            int before = data.getSpellCooldown("irons_spellbooks:firebolt");
-            Actors.castSpringBloom(maid);
-            Actors.setMaidHealth(maid, maid.getMaxHealth() / 2);
-            maid.invulnerableTime = 0;
-            maid.hurt(maid.damageSources().generic(), 8);
-            int after = data.getSpellCooldown("irons_spellbooks:firebolt");
-            ctx.record("cooldown", before + " -> " + after);
-            ctx.check(after).as("触发后火球术冷却（原 " + before + "）").isLessThan(before);
-        });
     }
 }

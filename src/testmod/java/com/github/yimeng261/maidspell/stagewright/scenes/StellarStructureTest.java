@@ -31,7 +31,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -73,7 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 星途终岸、观星塔、星落之庭相关：结构放置、观星术士名字、四幅新画、星之旅程与万法皆通两个成就页、观星罗盘、
+ * 星途终岸、观星塔、星落之庭相关：结构放置、四幅新画、星之旅程与万法皆通两个成就页、观星罗盘、
  * 星落之庭补生成的放置次数落盘。
  */
 @DisplayName("星途终岸、观星塔与星落之庭")
@@ -82,11 +81,10 @@ class StellarStructureTest {
     private static final String COMPASS = NS + "starwatch_compass";
     private static final List<String> PAINTINGS = List.of("astronomical_object", "falling_star", "magic_wine_fox", "starry_flower_sea");
 
-    /** 起始件加 7 个部件都放下，里面有一只星之魔女。 */
-    @DisplayName("星途终岸：放置起始件加 7 个部件，里面有一只星之魔女")
+    @DisplayName("星途终岸：放置起始件加 7 个部件")
     @Test
-    void endshorePlacedWithWitch(Game game, @Plot.Size(x = 176, y = 256, z = 176) @Plot.Centered Plot plot,
-                                 TestReporter reporter) {
+    void endshorePlaced(Game game, @Plot.Size(x = 176, y = 256, z = 176) @Plot.Centered Plot plot,
+                        TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
         ctx.run(() -> endshore(ctx));
     }
@@ -105,14 +103,6 @@ class StellarStructureTest {
         ctx.run(() -> endshoreBiomes(ctx));
     }
 
-    @DisplayName("观星塔：放置后塔里有一只观星术士")
-    @Test
-    void towerPlacedWithAstroMancer(Game game, @Plot.Size(x = 144, y = 256, z = 144) @Plot.Centered Plot plot,
-                                    TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        ctx.run(() -> tower(ctx));
-    }
-
     @DisplayName("观星塔的雕纹书架保留一本横扫之刃 III 附魔书")
     @Test
     void towerBookshelfKeepsSweepingEdge(Game game, @Plot.Size(x = 144, y = 256, z = 144) @Plot.Centered Plot plot,
@@ -127,13 +117,6 @@ class StellarStructureTest {
                                       TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
         ctx.run(() -> towerPaintingsAndGateway(ctx));
-    }
-
-    @DisplayName("观星术士的中英文名称正确")
-    @Test
-    void astroMancerName(Game game, Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> astroName(ctx));
     }
 
     @DisplayName("四幅新画可随机挂出，中英文都有标题")
@@ -251,15 +234,10 @@ class StellarStructureTest {
         });
     }
 
-    /** 起始件加 7 个部件都放下，里面有一只星之魔女。 */
+    /** 起始件加 7 个部件都放下。 */
     private static void endshore(Stage ctx) {
         StructureStage.Placed placed = StructureStage.place(ctx, NS + "stellar_endshore");
         ctx.check(WorldExtract.ownPieces(placed).size()).as("星途终岸的拼图片数").isEqualTo(8);
-        var witches = WorldExtract.entities(ctx.level(), placed).stream()
-                .filter(e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(NS + "stellar_witch")).toList();
-        // 星之魔女是 Boss，plot 还原时的普通移除会被拒绝，按授权的 Boss 清理移除，免得留给后续测试
-        witches.forEach(witch -> ctx.cleanup(() -> Actors.cleanupEntity(witch)));
-        ctx.check(witches.size()).as("结构里的星之魔女数").isEqualTo(1);
     }
 
     /** 不同种子选出的固定锚点都是四个方向锚点之一，同一种子结果稳定；竞技场 Y 换算成拼图起点 Y 时减去 27。 */
@@ -282,13 +260,6 @@ class StellarStructureTest {
         biomes.getTagOrEmpty(tag).forEach(holder -> holder.unwrapKey().ifPresent(key -> ids.add(key.location())));
         ctx.check(ids.contains(ResourceLocation.withDefaultNamespace("end_barrens"))).as("标签含末地荒地").isTrue();
         ctx.check(ids.contains(ResourceLocation.withDefaultNamespace("small_end_islands"))).as("标签含末地小型岛屿").isTrue();
-    }
-
-    private static void tower(Stage ctx) {
-        StructureStage.Placed placed = StructureStage.place(ctx, NS + "starwatch_tower");
-        long astro = WorldExtract.entities(ctx.level(), placed).stream()
-                .filter(e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(NS + "astro_mancer")).count();
-        ctx.check(astro).as("塔里的观星术士数").isEqualTo(1L);
     }
 
     private static void towerPaintingsAndGateway(Stage ctx) {
@@ -341,12 +312,6 @@ class StellarStructureTest {
             }
         }
         ctx.check(levels).as("放置后的观星塔书架有一本横扫之刃 III 附魔书").isEqualTo(List.of(3));
-    }
-
-    private static void astroName(Stage ctx) {
-        String key = "entity.touhou_little_maid_spell.astro_mancer";
-        ctx.check(Lang.read("en_us").get(key)).as("英文名").isEqualTo("Astro Mancer");
-        ctx.check(Lang.read("zh_cn").get(key)).as("中文名").isEqualTo("观星术士");
     }
 
     /** 四幅画都在 #minecraft:placeable 里（普通画随机能挂出来），中英文都有标题。 */

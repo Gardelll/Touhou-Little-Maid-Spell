@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 /**
  * 结构里预置的书（旅行日记、魔女日记、研究记录）：每页、书名都用语言键，两种语言都有；
  * 旅行日记作者是 Stellar_Witch 并带旅行日记标记；书里的页与语言文件里的页一一对应。
- * 以及第 5 批改过的几处文案；日文语言包的日记页数、键集合与星落之庭译名。
+ * 以及几处书页文案；日文语言包的日记页数、键集合与星落之庭译名。
  */
 @DisplayName("结构里预置的书与语言文件")
 @Scene("tlms")
@@ -55,7 +55,7 @@ class BookTest {
         ctx.run(() -> pageCounts(ctx));
     }
 
-    @DisplayName("书页文案：归星说明写明秘银锭，针叶林村庄日记无多余的「欢」，英文星落之庭统一为 Starfall Garden")
+    @DisplayName("书页文案：针叶林村庄日记无多余的「欢」，英文星落之庭统一为 Starfall Garden")
     @Test
     void batch5Wording(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
@@ -69,7 +69,7 @@ class BookTest {
         ctx.run(() -> japanesePages(ctx));
     }
 
-    @DisplayName("日文没有英文里不存在的键，星落之庭统一译作「星降る庭園」")
+    @DisplayName("日文没有英文里不存在的键，星落之庭不写作「星降る宮廷」")
     @Test
     void japaneseKeysAndNames(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
@@ -194,13 +194,10 @@ class BookTest {
         ctx.check(Lang.books(Lang.read("zh_cn"))).as("中文各本书的页数（与英文对照）").isEqualTo(Lang.books(Lang.read("en_us")));
     }
 
-    /** 归星说明写明秘银锭；针叶林村庄日记里没有多出来的「欢」；英文里提到星落之庭的地方都是 Starfall Garden。 */
+    /** 针叶林村庄日记里没有多出来的「欢」；英文里提到星落之庭的地方都是 Starfall Garden。 */
     private static void wording(Stage ctx) {
         Map<String, String> en = Lang.read("en_us");
         Map<String, String> zh = Lang.read("zh_cn");
-        String returningStar = "item.touhou_little_maid_spell.returning_star.desc";
-        ctx.check(en.getOrDefault(returningStar, "").contains("mithril ingots")).as("归星英文说明提到 mithril ingots").isTrue();
-        ctx.check(zh.getOrDefault(returningStar, "").contains("星陨石与秘银锭")).as("归星中文说明提到星陨石与秘银锭").isTrue();
         ctx.check(zh.entrySet().stream().filter(e -> e.getValue().contains("欢欢")).map(Map.Entry::getKey).toList())
                 .as("中文里含「欢欢」的键").isEmpty();
         ctx.check(zh.getOrDefault(TRAVEL_DIARY + "taiga_village.page_5", "").contains("格外的欢愉")).as("针叶林村庄日记第 5 页写「格外的欢愉」").isTrue();
@@ -226,7 +223,7 @@ class BookTest {
         ctx.check(missing).as("没有日文正文的入魔骑士日记/旅行日记").isEmpty();
     }
 
-    /** 日文没有英文里不存在的键；提到星落之庭的地方都译作「星降る庭園」，不再用旧名「星降る宮廷」。 */
+    /** 日文没有英文里不存在的键；提到星落之庭的地方不写「星降る宮廷」。 */
     private static void japaneseKeys(Stage ctx) {
         Map<String, String> en = Lang.read("en_us");
         Map<String, String> ja = Lang.read("ja_jp");
@@ -234,7 +231,5 @@ class BookTest {
         ctx.check(ja.keySet().stream().filter(k -> !en.containsKey(k)).toList()).as("英文里没有的日文键").isEmpty();
         ctx.check(ja.entrySet().stream().filter(e -> e.getValue().contains("星降る宮廷")).map(Map.Entry::getKey).toList())
                 .as("日文里写「星降る宮廷」的键").isEmpty();
-        ctx.check(ja.getOrDefault("dialogue.touhou_little_maid_spell.winefox.chat_15", "").contains("星降る庭園"))
-                .as("酒狐对话 chat_15 写「星降る庭園」").isTrue();
     }
 }

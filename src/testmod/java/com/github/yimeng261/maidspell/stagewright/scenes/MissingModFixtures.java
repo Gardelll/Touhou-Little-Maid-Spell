@@ -1,45 +1,17 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.yimeng261.maidspell.stagewright.support.LootReach;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
-import com.github.yimeng261.maidspell.stagewright.support.Kills;
 import com.github.yimeng261.maidspell.stagewright.support.Logs;
-import com.github.yimeng261.maidspell.stagewright.support.Players;
-import com.github.yimeng261.maidspell.stagewright.support.Owners;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.LootPoolEntries;
-import net.minecraft.world.level.storage.loot.entries.LootPoolEntry;
-import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.IModInfo;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
@@ -49,9 +21,6 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
  * <p>这个类在缺模组的拓扑里加载，只能引用原版、NeoForge、车万女仆与本模组的通用类。
  */
 final class MissingModFixtures {
-    private static final String RAPIER = "irons_spellbooks:amethyst_rapier";
-    private static final String RAPIER_NAME = "item.touhou_little_maid_spell.loot.shadow_assassin_rapier";
-
     /** 按联动模组开关生成的结构的箱子：条目里的联动物品用 optional_mod_item，模组缺席时整张表仍然可用。 */
     private static final List<String> OPTIONAL_ITEM_TABLES = List.of("chests/cherry_cabin_food_1",
             "chests/cherry_cabin_food_2", "chests/cherry_cabin_food_3", "chests/cherry_cabin_asset_without_iss",
@@ -109,29 +78,4 @@ final class MissingModFixtures {
         }
         return items;
     }
-
-    /** 击杀一只影刺客，掉落的细剑恰好带这些附魔。 */
-    static void rapierEnchantments(Stage ctx, Map<String, Integer> expected) {
-        Kills.Result result = Kills.drops(ctx, NS + "shadow_assassin", 1);
-        if (result == null) {
-            return;
-        }
-        List<ItemStack> rapiers = result.drops().stream()
-                .filter(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(RAPIER))
-                .filter(stack -> stack.get(DataComponents.CUSTOM_NAME) != null
-                        && stack.get(DataComponents.CUSTOM_NAME).getContents() instanceof TranslatableContents name
-                        && name.getKey().equals(RAPIER_NAME))
-                .toList();
-        ctx.check(rapiers.size()).as("掉落表给的细剑（" + RAPIER_NAME + "）数").isEqualTo(1);
-        if (rapiers.size() != 1) {
-            return;
-        }
-        Map<String, Integer> actual = new TreeMap<>();
-        ItemEnchantments enchantments = rapiers.getFirst().getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-        for (Holder<Enchantment> enchantment : enchantments.keySet()) {
-            actual.put(enchantment.getRegisteredName(), enchantments.getLevel(enchantment));
-        }
-        ctx.check(actual).as("细剑的附魔").isEqualTo(new TreeMap<>(expected));
-    }
-
 }

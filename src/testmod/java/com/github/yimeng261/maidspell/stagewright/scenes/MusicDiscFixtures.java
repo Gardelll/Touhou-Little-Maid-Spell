@@ -37,7 +37,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
  * 星海与 Vivaldi 两张音乐唱片的检查内容，完整模组组合与只装车万女仆的组合共用。
- * <p>唱片不挂铁魔法条件，这个类只引用原版与本模组的通用类。
+ * <p>唱片不依赖任何可选模组，这个类只引用原版与本模组的通用类。
  */
 final class MusicDiscFixtures {
     private record Disc(String item, String song, float seconds, int ticks, String soundEvent, String ogg) {

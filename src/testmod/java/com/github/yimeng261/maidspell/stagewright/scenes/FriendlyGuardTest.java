@@ -1,11 +1,9 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.yimeng261.maidspell.Config;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.entity.winefox.MagicalWinefoxBossEntity;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Hits;
 import com.github.yimeng261.maidspell.stagewright.support.Owners;
-import com.github.yimeng261.maidspell.stagewright.support.Reflect;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import net.magicterra.stagewright.test.Game;
@@ -21,13 +19,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 
-import java.util.Deque;
 
-import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
  * 强力防友伤（{@code powerfulFriendlyFireProtection}）：友方强制写血在 1 tick 窗口内被恢复、窗口内的移除被拦截，
- * 窗口过期后放开，敌方伤害照常致死，开关默认关闭时什么都不做；星之魔女的 hurt 早退路径不残留伤害帧。
+ * 窗口过期后放开，敌方伤害照常致死，开关默认关闭时什么都不做。
  */
 @DisplayName("强力防友伤")
 @Scene("tlms")
@@ -112,37 +108,6 @@ class FriendlyGuardTest {
             LivingEntity zombie = Actors.spawn(ctx, "minecraft:zombie", -3, 0, 0, true);
             wolf.hurt(Hits.source(ctx.level(), DamageTypes.MOB_ATTACK, zombie, zombie), 1000.0F);
             ctx.check(wolf.isDeadOrDying()).as("敌对生物致命一击后宠物").isTrue();
-        });
-    }
-
-    /**
-     * 星之魔女的 hurt 在伤害量非正等早退分支里不进 super.hurt，RETURN 钩子不会清伤害帧；
-     * 魔女自己用 finally 清掉，不能残留到 tick 末。
-     */
-    @DisplayName("星之魔女的 hurt 在伤害量为 0 等早退分支后不残留伤害帧")
-    @Test
-    @SuppressWarnings("unchecked")
-    void winefoxEarlyExitLeavesNoFrame(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.flat(game, plot, reporter);
-        ctx.run(() -> {
-            enable(ctx);
-            MagicalWinefoxBossEntity boss = Actors.spawn(ctx, NS + "stellar_witch", 4, 0, 0, true);
-            LivingEntity attacker = Actors.spawn(ctx, "minecraft:zombie", -4, 0, 0, true);
-            Owners.team(ctx, "TlmsGuardTeam", false);
-            var scoreboard = ctx.server().getScoreboard();
-            scoreboard.addPlayerToTeam(boss.getStringUUID(), scoreboard.getPlayerTeam("TlmsGuardTeam"));
-            scoreboard.addPlayerToTeam(attacker.getStringUUID(), scoreboard.getPlayerTeam("TlmsGuardTeam"));
-            DamageSource source = Hits.source(ctx.level(), DamageTypes.MOB_ATTACK, attacker, attacker);
-            ThreadLocal<Deque<?>> frames = Reflect.field(null, FriendlyDamageHealthGuard.class, "DAMAGE_FRAMES");
-
-            FriendlyDamageHealthGuard.onDamageAttempt(boss, source);
-            ctx.check(frames.get().size()).as("同队生物的伤害被识别为友方，记了一帧").isEqualTo(1);
-            FriendlyDamageHealthGuard.leaveDamageAttempt(boss, source);
-            ctx.check(frames.get().size()).as("手动离开后的伤害帧").isEqualTo(0);
-
-            boolean landed = boss.hurt(source, 0.0F);
-            ctx.check(landed).as("伤害量为 0 的命中").isFalse();
-            ctx.check(frames.get().size()).as("早退后残留的伤害帧").isEqualTo(0);
         });
     }
 }

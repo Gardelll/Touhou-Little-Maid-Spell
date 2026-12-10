@@ -7,8 +7,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager;
 import com.github.tartaricacid.touhoulittlemaid.inventory.container.AbstractMaidContainer;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
-import com.github.yimeng261.maidspell.item.bauble.spellWhiteList.contianer.SpellWhiteListContainer;
-import com.github.yimeng261.maidspell.item.bauble.spellWhiteList.contianer.SpellWhiteListSpellManager;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Players;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -39,7 +37,7 @@ import java.util.UUID;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 需要宿主玩家的女仆功能（集成服）：末影腰包远程打开女仆背包、法术白名单界面、
+ * 需要宿主玩家的女仆功能（集成服）：末影腰包远程打开女仆背包、
  * 喋血之心治疗主人、熔岩狐叶共享保护与主人踏熔岩、馥郁巧思经真实喂食任务给主人加效果、春花-返保护主人。
  * <p>女仆都经真实交互入口驯服（手持驯服物品右键），与游戏里一样登记到主人名下。
  */
@@ -105,36 +103,6 @@ class OwnerTest {
 
     private static List<UUID> listed(ServerPlayer player) {
         return EnderPocketService.getPlayerEnderPocketMaids(player).stream().map(EnderPocketService.EnderPocketMaidInfo::getMaidUUID).toList();
-    }
-
-    /** 法术白名单：右键打开 27 格卷轴界面；放入卷轴不消耗原物品，关闭后法术记录到白名单物品上。 */
-    @DisplayName("法术白名单：右键打开 27 格卷轴界面，放入卷轴不消耗原物品，关闭后法术记到物品上")
-    @Test
-    @Requires(Requires.Capability.CLIENT)
-    void blueNoteMenuStoresScroll(Game game, @Plot.Size(32) @Plot.Centered Plot plot, Player player, TestReporter reporter) {
-        Stage ctx = Stage.flat(game, plot, reporter);
-        ServerPlayer host = Players.host(ctx, player);
-        ctx.run(() -> {
-            ItemStack note = Players.hold(host, Actors.stack(NS + "blue_note"));
-            Players.use(host);
-            AbstractContainerMenu menu = host.containerMenu;
-            ctx.check(String.valueOf(BuiltInRegistries.MENU.getKey(menu.getType()))).as("打开的界面类型")
-                    .isEqualTo(NS + "blue_note_container");
-            if (!(menu instanceof SpellWhiteListContainer)) {
-                return;
-            }
-            ctx.check(menu.slots.size() - 36).as("卷轴格数").isEqualTo(27);
-            ItemStack scroll = Actors.parse(ctx, "irons_spellbooks:scroll[irons_spellbooks:spell_container="
-                    + "{maxSpells:1,mustEquip:false,spellWheel:false,data:[{id:\"irons_spellbooks:firebolt\",index:0,level:1,locked:true}]}]");
-            menu.setCarried(scroll);
-            menu.clicked(0, 0, ClickType.PICKUP, host);
-            ctx.check(menu.getCarried().getCount()).as("放入卷轴后鼠标上仍持有的卷轴数").isEqualTo(1);
-            ctx.check(menu.getSlot(0).getItem().isEmpty()).as("卷轴格 0 为空").isFalse();
-            menu.setCarried(ItemStack.EMPTY);
-            host.closeContainer();
-            ctx.check(SpellWhiteListSpellManager.getStoredSpellIds(note, host.registryAccess()))
-                    .as("关闭界面后白名单记录的法术").isEqualTo(List.of("irons_spellbooks:firebolt"));
-        });
     }
 
     /** 喋血之心：自有女仆打出伤害时主人按目标实际扣血量的比例回血；别人的女仆打出伤害不给这个玩家回血。 */

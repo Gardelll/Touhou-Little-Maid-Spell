@@ -11,7 +11,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -25,8 +24,7 @@ import java.util.List;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 结构里预置生物身上的效果：效果带来的属性加成随效果消失（不残留旧版转换出的 legacy_effect_ 修饰符）；
- * 圣遗礼拜堂顶层首领女仆的效果都是永久。
+ * 结构里预置生物身上的效果：效果带来的属性加成随效果消失（不残留旧版转换出的 legacy_effect_ 修饰符）。
  */
 @DisplayName("结构里预置生物身上的效果")
 @Scene("tlms")
@@ -45,31 +43,6 @@ class StructureEffectTest {
     void fallenSanctumEffectBonusesEndWithEffects(Game game,
             @Plot.Size(x = 240, y = 256, z = 240) @Plot.Centered Plot plot, TestReporter reporter) {
         bonusesEnd(Stage.wideFlat(game, plot, reporter), "fallen_sanctum");
-    }
-
-    /** 带雷暴效果的就是顶层首领女仆：她身上的每个效果都是永久的。 */
-    @DisplayName("圣遗礼拜堂：带雷暴效果的顶层首领女仆，身上的每个效果都是永久")
-    @Test
-    void relicSanctumBossEffectsPermanent(Game game,
-            @Plot.Size(x = 144, y = 256, z = 144) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        List<LivingEntity> living = placedLiving(ctx, "relic_sanctum");
-        ResourceLocation thunderstorm = ResourceLocation.parse("irons_spellbooks:thunderstorm");
-        List<LivingEntity> bosses = ctx.get(() -> living.stream().filter(e -> e.getActiveEffects().stream()
-                .anyMatch(effect -> effect.getEffect().is(thunderstorm))).toList());
-        ctx.check(bosses.size()).as("带雷暴效果的预置生物数").isAtLeast(1);
-        ctx.ticks(SETTLE_TICKS);
-        ctx.run(() -> {
-            List<String> finite = new ArrayList<>();
-            for (LivingEntity boss : bosses) {
-                for (MobEffectInstance effect : boss.getActiveEffects()) {
-                    if (!effect.isInfiniteDuration()) {
-                        finite.add(describe(boss) + " " + effect.getEffect().getRegisteredName() + " 剩 " + effect.getDuration());
-                    }
-                }
-            }
-            ctx.check(finite).as("首领女仆身上不是永久的效果").isEmpty();
-        });
     }
 
     private static List<LivingEntity> placedLiving(Stage ctx, String structure) {

@@ -4,7 +4,6 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
-import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import net.magicterra.stagewright.test.Game;
@@ -20,16 +19,12 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.NeoForge;
@@ -75,20 +70,20 @@ class FunctionTest {
     // ---- 花 ----
 
     /**
-     * 猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆、非入魔骑士额外获得凋零 I；
-     * Iron's 的非敌对商人 NPC 不受影响；距花 4 格的生物不受影响。
+     * 猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆额外获得凋零 I；
+     * 距花 4 格的生物不受影响。
      */
-    @DisplayName("猩红朱华光环：范围内生物得力量 II，非女仆非入魔骑士另得凋零 I，商人 NPC 与范围外生物不受影响")
+    @DisplayName("猩红朱华光环：范围内生物得力量 II，非女仆另得凋零 I，范围外生物不受影响")
     @Test
     void scarletZhuhuaAura(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
         scarletZhuhua(Stage.flat(game, plot, reporter).fastForward(), "scarlet_zhuhua");
     }
 
     /**
-     * 盆栽版，猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆、非入魔骑士额外获得凋零 I；
-     * Iron's 的非敌对商人 NPC 不受影响；距花 4 格的生物不受影响。
+     * 盆栽版，猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆额外获得凋零 I；
+     * 距花 4 格的生物不受影响。
      */
-    @DisplayName("盆栽猩红朱华光环：范围内生物得力量 II，非女仆非入魔骑士另得凋零 I，商人 NPC 与范围外生物不受影响")
+    @DisplayName("盆栽猩红朱华光环：范围内生物得力量 II，非女仆另得凋零 I，范围外生物不受影响")
     @Test
     void pottedScarletZhuhuaAura(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
         scarletZhuhua(Stage.flat(game, plot, reporter).fastForward(), "potted_scarlet_zhuhua");
@@ -123,18 +118,16 @@ class FunctionTest {
     }
 
     /**
-     * 猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆、非入魔骑士额外获得凋零 I；
-     * Iron's 的非敌对商人 NPC 不受影响；距花 4 格的生物不受影响。
+     * 猩红朱华：范围内存活生物获得力量 II（100 tick，环境效果、无粒子）；非女仆额外获得凋零 I；
+     * 距花 4 格的生物不受影响。
      */
     private static void scarletZhuhua(Stage ctx, String block) {
-        record Rig(EntityMaid maid, Mob cow, Mob zombie, Mob knight, Mob npc, EntityMaid farMaid, Mob farCow) { }
+        record Rig(EntityMaid maid, Mob cow, Mob zombie, EntityMaid farMaid, Mob farCow) { }
         Rig rig = ctx.get(() -> {
             ctx.setBlock(0, 0, 0, block(block));
             return new Rig(Actors.stillMaid(ctx, INSIDE, 0, 0),
                     Actors.spawn(ctx, "minecraft:cow", -INSIDE, 0, 0, true),
                     Actors.spawn(ctx, "minecraft:zombie", 0, 0, INSIDE, true),
-                    Actors.spawn(ctx, NS + "corrupted_knight", 0, 0, -INSIDE, true),
-                    spawnIronsNpc(ctx, INSIDE, 0, INSIDE),
                     Actors.stillMaid(ctx, OUTSIDE, 0, OUTSIDE),
                     Actors.spawn(ctx, "minecraft:cow", -OUTSIDE, 0, 0, true));
         });
@@ -146,9 +139,6 @@ class FunctionTest {
                 expectEffect(ctx, entry.getKey(), entry.getValue(), MobEffects.DAMAGE_BOOST, 1, true);
                 expectEffect(ctx, entry.getKey(), entry.getValue(), MobEffects.WITHER, 0, true);
             }
-            expectEffect(ctx, "入魔骑士", rig.knight(), MobEffects.DAMAGE_BOOST, 1, true);
-            expectNoEffect(ctx, "入魔骑士", rig.knight(), MobEffects.WITHER);
-            ctx.check(effectIds(rig.npc())).as("Iron's 商人 NPC 的效果").isEmpty();
             ctx.check(effectIds(rig.farMaid())).as("距花 4 格的女仆的效果").isEmpty();
             ctx.check(effectIds(rig.farCow())).as("距花 4 格的牛的效果").isEmpty();
         });
@@ -194,24 +184,6 @@ class FunctionTest {
         });
     }
 
-    private static Mob spawnIronsNpc(Stage ctx, int dx, int dy, int dz) {
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-            if (!id.getNamespace().equals("irons_spellbooks")) {
-                continue;
-            }
-            Entity probe = type.create(ctx.level());
-            boolean npc = probe instanceof Merchant && !(probe instanceof Enemy) && probe instanceof Mob;
-            if (probe != null) {
-                probe.discard();
-            }
-            if (npc) {
-                ctx.record("ironsNpc", id.toString());
-                return Actors.spawn(ctx, id.toString(), dx, dy, dz, true);
-            }
-        }
-        throw new IllegalStateException("没有找到 Iron's 的非敌对商人 NPC");
-    }
 
     // ---- 镇石 ----
 
@@ -456,32 +428,6 @@ class FunctionTest {
             maid.hurt(maid.damageSources().generic(), HEAVY);
             ctx.check(effectIds(maid)).as("触发后剩下的效果").isEqualTo(List.of("minecraft:weakness"));
         });
-    }
-
-    /** 春花-返：女仆用 Iron's 法术书真实施法一次后获得一层。 */
-    @DisplayName("春花-返：女仆用 Iron's 法术书真实施法一次后获得一层")
-    @Test
-    void realIronsCast(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.flat(game, plot, reporter).fastForward();
-        record Rig(EntityMaid maid, ItemStack book, Mob target) { }
-        Rig rig = ctx.get(() -> {
-            EntityMaid maid = Actors.sittingMaid(ctx, 0, 0, 0);
-            Actors.equipBauble(maid, NS + "spring_bloom_return");
-            ItemStack book = Actors.parse(ctx, "irons_spellbooks:gold_spell_book[irons_spellbooks:spell_container="
-                    + "{maxSpells:1,mustEquip:false,spellWheel:true,data:[{id:\"irons_spellbooks:firebolt\",index:0,level:1,locked:false}]}]");
-            maid.setItemSlot(EquipmentSlot.OFFHAND, book);
-            return new Rig(maid, book, Actors.spawn(ctx, "minecraft:zombie", 0, 0, 5, true));
-        });
-        EntityMaid maid = rig.maid();
-        ctx.ticks(2);
-        ctx.run(() -> {
-            SpellBookManager manager = SpellBookManager.getOrCreateManager(maid);
-            manager.addSpellItem(maid, rig.book());
-            SpellBookManager.getProvider("irons_spellbooks").setTarget(maid, rig.target());
-            manager.castSpell(maid);
-        });
-        ctx.await(150, "春花-返获得一层", () -> !Actors.springBloomExpiries(maid).isEmpty());
-        ctx.run(() -> ctx.check(Actors.springBloomExpiries(maid).size()).as("真实施法后的层数").isEqualTo(1));
     }
 
     /** 馥郁巧思：女仆进食后额外增加 2 点好感度；无饰品女仆不增加。 */

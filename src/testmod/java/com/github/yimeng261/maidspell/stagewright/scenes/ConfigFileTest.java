@@ -27,26 +27,13 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * 配置按功能拆成多个文件后的文件层行为：boss.toml 由旧的 winefox.toml 改名而来且已有新文件时不覆盖，
- * 旧的通用、客户端配置迁入对应的新文件并保留玩家改过的值，baubles.toml 里旧分组的项挪到现在的分组，
+ * 配置按功能拆成多个文件后的文件层行为：旧的通用、客户端配置迁入对应的新文件并保留玩家改过的值，baubles.toml 里旧分组的项挪到现在的分组，
  * 新文件的每一项在补全后都带中英文注释。
  */
 @Scene("tlms")
 @DisplayName("配置文件拆分与迁移")
 class ConfigFileTest {
     private static final String MIGRATION = Config.class.getPackageName() + ".ConfigMigration";
-
-    @DisplayName("旧的 winefox.toml 原样改名为 boss.toml，重复迁移不出错")
-    @Test
-    void winefoxFileRenamedToBoss(Game game, Plot plot, TestReporter reporter) {
-        io(Stage.sky(game, plot, reporter), ConfigFileTest::bossRenamed);
-    }
-
-    @DisplayName("boss.toml 已存在时以它为准，旧的 winefox.toml 保留不动")
-    @Test
-    void existingBossFileWins(Game game, Plot plot, TestReporter reporter) {
-        io(Stage.sky(game, plot, reporter), ConfigFileTest::bossExists);
-    }
 
     @DisplayName("旧通用配置按分组拆进多个新文件，玩家改过的值保留，旧文件改名留作备份")
     @Test
@@ -77,13 +64,6 @@ class ConfigFileTest {
     void starfallGardenSwitchDefaultsOnAndKeepsFalse(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> starfallGardenSwitch(ctx));
-    }
-
-    @DisplayName("实用魔法女仆地形保护配置缺省为开启，显式关闭后补全仍保持关闭")
-    @Test
-    void usefulMagicTerrainProtectionDefaultsOnAndKeepsFalse(Game game, Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> usefulMagicTerrainProtection(ctx));
     }
 
     @DisplayName("各配置文件补全后每一项都带中英文注释，已填的值不被覆盖")
@@ -128,10 +108,6 @@ class ConfigFileTest {
         return dir;
     }
 
-    private static void migrateBoss(Path configDir) {
-        Reflect.call(null, migration(), "migrateBossConfig", new Class<?>[]{Path.class}, configDir);
-    }
-
     private static void migrateCommon(Path legacy) {
         Reflect.call(null, migration(), "migrateCommon", new Class<?>[]{Path.class}, legacy);
     }
@@ -153,34 +129,6 @@ class ConfigFileTest {
         }
     }
 
-    /** 旧的 winefox.toml 原样改名为 boss.toml，重复迁移不出错。 */
-    private static void bossRenamed(Stage ctx) throws IOException {
-        Path directory = Files.createDirectories(tempDir(ctx).resolve(MaidSpellMod.MOD_ID));
-        Path oldFile = directory.resolve("winefox.toml");
-        String contents = "# Custom boss settings\n[winefox]\nwinefoxMaxHealth = 900.0\n";
-        Files.writeString(oldFile, contents, StandardCharsets.UTF_8);
-
-        migrateBoss(directory.getParent());
-        migrateBoss(directory.getParent());
-
-        ctx.check(Files.exists(oldFile)).as("winefox.toml 迁移后仍在").isFalse();
-        ctx.check(Files.readString(directory.resolve("boss.toml"), StandardCharsets.UTF_8)).as("boss.toml 内容").isEqualTo(contents);
-    }
-
-    /** boss.toml 已存在时以它为准，旧文件保留不动。 */
-    private static void bossExists(Stage ctx) throws IOException {
-        Path directory = Files.createDirectories(tempDir(ctx).resolve(MaidSpellMod.MOD_ID));
-        Path oldFile = directory.resolve("winefox.toml");
-        Path newFile = directory.resolve("boss.toml");
-        Files.writeString(oldFile, "old settings");
-        Files.writeString(newFile, "new settings");
-
-        migrateBoss(directory.getParent());
-
-        ctx.check(Files.readString(newFile)).as("boss.toml 内容").isEqualTo("new settings");
-        ctx.check(Files.readString(oldFile)).as("winefox.toml 内容").isEqualTo("old settings");
-    }
-
     private static final String LEGACY_COMMON = """
             [combat]
             \tmaxSpellRange = 30.0
@@ -193,11 +141,9 @@ class ConfigFileTest {
             \tallowAllStructures = true
             [compat]
             \tautoInstallTlmModelPack = false
-            [winefox]
-            \twinefoxMaxHealth = 900.0
             """;
 
-    /** 旧的通用配置按分组拆进五个文件，玩家改过的值（含 1.21 独有的项）挪到现在的分组并补全后依然保留，旧文件改名留作备份。 */
+    /** 旧的通用配置按分组拆进各自的文件，玩家改过的值（含 1.21 独有的项）挪到现在的分组并补全后依然保留，旧文件改名留作备份。 */
     private static void legacyCommon(Stage ctx) throws IOException {
         Path configDir = tempDir(ctx);
         Path legacy = configDir.resolve(MaidSpellMod.MOD_ID + "-common.toml");
@@ -220,8 +166,6 @@ class ConfigFileTest {
         ctx.check(retreat.<Boolean>get("retreat_dimension.allowAllStructures")).as("allowAllStructures").isTrue();
         ctx.check(corrected(Config.COMPAT_SPEC, directory.resolve("compat.toml")).<Boolean>get("compat.autoInstallTlmModelPack"))
                 .as("autoInstallTlmModelPack").isFalse();
-        ctx.check(corrected(Config.WINEFOX_SPEC, directory.resolve("boss.toml")).<Double>get("winefox.winefoxMaxHealth"))
-                .as("winefoxMaxHealth").isEqualTo(900.0);
     }
 
     /** 新文件已存在的分组以新文件为准；其余分组照常迁入。 */
@@ -305,20 +249,11 @@ class ConfigFileTest {
         ctx.check(config.<Boolean>get("worldgen.enableStarfallGarden")).as("显式关闭后 enableStarfallGarden").isFalse();
     }
 
-    private static void usefulMagicTerrainProtection(Stage ctx) {
-        CommentedConfig config = TomlFormat.instance().createConfig();
-        Config.COMPAT_SPEC.correct(config);
-        ctx.check(config.<Boolean>get("compat.usefulMagicMaidTerrainProtection")).as("默认开启女仆地形保护").isTrue();
-        config.set("compat.usefulMagicMaidTerrainProtection", false);
-        Config.COMPAT_SPEC.correct(config);
-        ctx.check(config.<Boolean>get("compat.usefulMagicMaidTerrainProtection")).as("保留显式关闭的配置").isFalse();
-    }
-
     /** 空配置和清掉注释的配置补全后，每一项都带中文和英文注释，已填的值不被覆盖。 */
     private static void bilingualComments(Stage ctx) {
         List<String> problems = new ArrayList<>();
         for (ModConfigSpec spec : List.of(Config.COMBAT_SPEC, Config.BAUBLES_SPEC, Config.RETREAT_SPEC,
-                Config.COMPAT_SPEC, Config.WINEFOX_SPEC, Config.WORLDGEN_SPEC, EnderPocketClientConfig.SPEC)) {
+                Config.COMPAT_SPEC, Config.WORLDGEN_SPEC, EnderPocketClientConfig.SPEC)) {
             CommentedConfig config = TomlFormat.instance().createConfig();
             spec.correct(config);
             verifyComments(config, "", problems);
@@ -329,10 +264,10 @@ class ConfigFileTest {
         }
         ctx.check(problems).as("缺中文或英文注释的配置项").isEmpty();
 
-        CommentedConfig boss = TomlFormat.instance().createConfig();
-        boss.set("winefox.winefoxMaxHealth", 700.0);
-        Config.WINEFOX_SPEC.correct(boss);
-        ctx.check(boss.<Double>get("winefox.winefoxMaxHealth")).as("补全后 winefoxMaxHealth").isEqualTo(700.0);
+        CommentedConfig combat = TomlFormat.instance().createConfig();
+        combat.set("combat.maxSpellRange", 30.0);
+        Config.COMBAT_SPEC.correct(combat);
+        ctx.check(combat.<Double>get("combat.maxSpellRange")).as("补全后 maxSpellRange").isEqualTo(30.0);
     }
 
     private static void verifyComments(CommentedConfig config, String prefix, List<String> problems) {

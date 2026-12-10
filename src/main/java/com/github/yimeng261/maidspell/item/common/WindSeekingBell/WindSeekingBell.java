@@ -192,7 +192,7 @@ public class WindSeekingBell extends Item {
         player.displayClientMessage(
                 Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.first_entry_shared")
                         .withStyle(ChatFormatting.LIGHT_PURPLE), true);
-        com.github.yimeng261.maidspell.compat.irons_spellbooks.DelayedServerTasks.scheduleForCaster(
+        com.github.yimeng261.maidspell.utils.DelayedServerTasks.scheduleForCaster(
                 sharedRetreat, player, 60, () -> {
                     if (data.getDimensionInfo(player.getUUID()) == entryInfo) {
                         RetreatTransition.announceEntered(player);

@@ -1,4 +1,4 @@
-package com.github.yimeng261.maidspell.compat.irons_spellbooks;
+package com.github.yimeng261.maidspell.utils;
 
 import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.mojang.logging.LogUtils;

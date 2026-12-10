@@ -140,14 +140,16 @@ neoForge {
     }
 }
 
-// 尚未移植到 26.1 的源码先不参与编译；移植完一部分就从对应文件里删掉那几行
+// 尚未移植到 26.1 的源码与资源先不参与构建；移植完一部分就从对应清单文件里删掉那几行
+def unportedPatterns = { String listName ->
+    def list = file("gradle/unported-${listName}.txt")
+    list.exists() ? list.readLines().findAll { it && !it.startsWith('#') } : []
+}
 ['main', 'test', 'testmod'].each { name ->
-    def unported = file("gradle/unported-${name}.txt")
-    if (unported.exists()) {
-        // testmod 源集由 StageWright 插件稍后才建，不能按名字直接取
-        sourceSets.matching { it.name == name }.configureEach {
-            java.exclude(unported.readLines().findAll { it && !it.startsWith('#') })
-        }
+    // testmod 源集由 StageWright 插件稍后才建，不能按名字直接取
+    sourceSets.matching { it.name == name }.configureEach {
+        java.exclude(unportedPatterns(name))
+        resources.exclude(unportedPatterns("${name}-resources"))
     }
 }
 

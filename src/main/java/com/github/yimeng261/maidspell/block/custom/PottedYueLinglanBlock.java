@@ -36,6 +36,6 @@ public class PottedYueLinglanBlock extends FlowerPotBlock implements EntityBlock
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : YueLinglanBlockEntity.createTicker(type);
+        return level.isClientSide() ? null : YueLinglanBlockEntity.createTicker(type);
     }
 }

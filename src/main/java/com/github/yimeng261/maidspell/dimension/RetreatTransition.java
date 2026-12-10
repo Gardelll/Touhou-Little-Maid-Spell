@@ -1,12 +1,10 @@
 package com.github.yimeng261.maidspell.dimension;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.network.message.RetreatTransitionAckMessage;
-import com.github.yimeng261.maidspell.network.message.RetreatTransitionMessage;
-import com.github.yimeng261.maidspell.network.message.RetreatTransitionMessage.Stage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -20,8 +18,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +32,24 @@ public final class RetreatTransition {
     private static final int COVER_TIMEOUT_TICKS = 100;
     private static final int ARRIVAL_TIMEOUT_TICKS = 700;
     private static final Map<UUID, PendingEntry> PENDING = new HashMap<>();
+    @Nullable
+    private static ClientScreen clientScreen;
 
     private RetreatTransition() {
+    }
+
+    /** 把转场各阶段通知给客户端的出口，由网络层接上；{@code token} 标识一次转场，客户端回报时原样带回。 */
+    public interface ClientScreen {
+        void begin(ServerPlayer player, UUID token, Identifier targetDimension);
+
+        void reveal(ServerPlayer player, UUID token);
+
+        void cancel(ServerPlayer player, UUID token);
+    }
+
+    /** 没有接上时客户端不会遮屏也不会回报，进入归隐之地不经转场、直接传送。 */
+    public static void connectClientScreen(ClientScreen screen) {
+        clientScreen = screen;
     }
 
     /** 等待客户端遮屏、传送进行中（传送结果返回前不重复触发）、已到达等待地形就绪三个阶段。 */
@@ -65,34 +79,45 @@ public final class RetreatTransition {
             return;
         }
         BlockPos position = player.blockPosition();
-        if (!Level.OVERWORLD.equals(player.level().dimension())) {
+        if (clientScreen == null || !Level.OVERWORLD.equals(player.level().dimension())) {
             TheRetreatDimension.teleportToRetreat(player, target, position).thenAccept(entered ->
                     announceResult(player, entered, announceArrival));
             return;
         }
 
         PendingEntry entry = new PendingEntry(UUID.randomUUID(), player, target, position,
-                player.server.getTickCount() + COVER_TIMEOUT_TICKS, Phase.COVERING, announceArrival);
+                player.level().getServer().getTickCount() + COVER_TIMEOUT_TICKS, Phase.COVERING, announceArrival);
         PENDING.put(player.getUUID(), entry);
-        send(player, new RetreatTransitionMessage(entry.token(), Stage.BEGIN, target.dimension().location()));
+        clientScreen.begin(player, entry.token(), target.dimension().identifier());
     }
 
-    public static void onAcknowledged(ServerPlayer player, RetreatTransitionAckMessage message) {
-        PendingEntry entry = PENDING.get(player.getUUID());
-        if (entry == null || entry.player() != player || !entry.token().equals(message.token())) {
-            return;
-        }
-        if (entry.phase() == Phase.COVERING && message.stage() == RetreatTransitionAckMessage.Stage.COVERED) {
+    /** 客户端回报转场画面已遮满屏幕。 */
+    public static void onCovered(ServerPlayer player, UUID token) {
+        PendingEntry entry = pendingEntry(player, token);
+        if (entry != null && entry.phase() == Phase.COVERING) {
             transfer(entry);
-        } else if (entry.phase() == Phase.ARRIVED && message.stage() == RetreatTransitionAckMessage.Stage.TERRAIN_READY
-                && player.isAlive() && player.level() == entry.target()) {
+        }
+    }
+
+    /** 客户端回报目标维度的地形已经可以显示。 */
+    public static void onTerrainReady(ServerPlayer player, UUID token) {
+        PendingEntry entry = pendingEntry(player, token);
+        if (entry != null && entry.phase() == Phase.ARRIVED && player.isAlive() && player.level() == entry.target()) {
             PENDING.remove(player.getUUID());
             // 纠正目标地形加载期间客户端自行预测的移动
             player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
-            send(player, new RetreatTransitionMessage(entry.token(), Stage.REVEAL, null));
+            if (clientScreen != null) {
+                clientScreen.reveal(player, entry.token());
+            }
             // 到达时遮屏仍不透明，提示要等揭幕才看得清
             entry.announceArrival().accept(player);
         }
+    }
+
+    @Nullable
+    private static PendingEntry pendingEntry(ServerPlayer player, UUID token) {
+        PendingEntry entry = PENDING.get(player.getUUID());
+        return entry != null && entry.player() == player && entry.token().equals(token) ? entry : null;
     }
 
     @SubscribeEvent
@@ -174,7 +199,7 @@ public final class RetreatTransition {
     private static boolean canTravel(PendingEntry entry) {
         ServerPlayer player = entry.player();
         return player.isAlive() && Level.OVERWORLD.equals(player.level().dimension())
-                && player.server.getLevel(entry.target().dimension()) == entry.target();
+                && player.level().getServer().getLevel(entry.target().dimension()) == entry.target();
     }
 
     private static void transfer(PendingEntry entry) {
@@ -184,7 +209,7 @@ public final class RetreatTransition {
             return;
         }
         // 传送结果的 future 完成前不再重复触发
-        int deadline = player.server.getTickCount() + ARRIVAL_TIMEOUT_TICKS;
+        int deadline = player.level().getServer().getTickCount() + ARRIVAL_TIMEOUT_TICKS;
         PendingEntry transferring = entry.advance(Phase.TRANSFERRING, deadline);
         PENDING.replace(player.getUUID(), entry, transferring);
         TheRetreatDimension.teleportToRetreat(player, entry.target(), entry.position()).thenAccept(entered -> {
@@ -201,7 +226,9 @@ public final class RetreatTransition {
 
     private static boolean cancel(PendingEntry entry) {
         if (PENDING.remove(entry.player().getUUID(), entry)) {
-            send(entry.player(), new RetreatTransitionMessage(entry.token(), Stage.CANCEL, null));
+            if (clientScreen != null) {
+                clientScreen.cancel(entry.player(), entry.token());
+            }
             return true;
         }
         return false;
@@ -211,17 +238,13 @@ public final class RetreatTransition {
         if (entered) {
             announceArrival.accept(player);
         } else {
-            player.displayClientMessage(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.teleport_failed")
-                    .withStyle(ChatFormatting.RED), true);
+            player.sendOverlayMessage(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.teleport_failed")
+                    .withStyle(ChatFormatting.RED));
         }
     }
 
     public static void announceEntered(ServerPlayer player) {
-        player.displayClientMessage(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.entered_retreat")
-                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
-    }
-
-    private static void send(ServerPlayer player, RetreatTransitionMessage message) {
-        PacketDistributor.sendToPlayer(player, message);
+        player.sendOverlayMessage(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.entered_retreat")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 }

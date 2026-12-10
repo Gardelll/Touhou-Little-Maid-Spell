@@ -19,6 +19,7 @@ import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.neoforged.fml.ModList;
@@ -117,7 +118,7 @@ public class LandJigsawStructure extends Structure {
         Optional<GenerationStub> stub = JigsawPlacement.addPieces(
                 context, startPool(), Optional.empty(), this.maxDepth,
                 blockPos, this.useExpansionHack, this.projectStartToHeightmap,
-                this.maxDistanceFromCenter, PoolAliasLookup.EMPTY,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter), PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO, this.liquidSettings
         );
         if (foundationDepth == 0) {

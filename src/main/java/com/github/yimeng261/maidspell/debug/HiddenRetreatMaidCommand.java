@@ -16,7 +16,7 @@ public final class HiddenRetreatMaidCommand {
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        var command = Commands.literal("maidspell_retreat_maid").requires(source -> source.hasPermission(2));
+        var command = Commands.literal("maidspell_retreat_maid").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
         for (String action : new String[]{"status", "reset"}) {
             command.then(Commands.literal(action).then(Commands.argument("player_uuid", UuidArgument.uuid())
                     .executes(context -> {

@@ -6,7 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.Blocks;
@@ -116,8 +116,8 @@ public class OptionalModTemplateStructure extends Structure {
 
         BlockPos origin = horizontalOrigin.atY(floor.getAsInt() + surfaceOffset);
         BoundingBox box = element.getBoundingBox(context.structureTemplateManager(), origin, rotation);
-        if (box.minY() < context.heightAccessor().getMinBuildHeight()
-                || box.maxY() >= context.heightAccessor().getMaxBuildHeight()
+        if (box.minY() < context.heightAccessor().getMinY()
+                || box.maxY() >= context.heightAccessor().getMaxY() + 1
                 || (nether && box.maxY() > MAX_NETHER_TEMPLATE_Y)) {
             return Optional.empty();
         }
@@ -163,12 +163,12 @@ public class OptionalModTemplateStructure extends Structure {
 
     /** 与 WORLD_SURFACE_WG 的 getFirstOccupiedHeight 相同：自上而下第一个非空气方块，整列都是空气时为最低高度下一格。 */
     private static int topOccupied(NoiseColumn column, LevelHeightAccessor heightAccessor) {
-        for (int y = heightAccessor.getMaxBuildHeight() - 1; y >= heightAccessor.getMinBuildHeight(); y--) {
+        for (int y = heightAccessor.getMaxY(); y >= heightAccessor.getMinY(); y--) {
             if (!column.getBlock(y).isAir()) {
                 return y;
             }
         }
-        return heightAccessor.getMinBuildHeight() - 1;
+        return heightAccessor.getMinY() - 1;
     }
 
     /**
@@ -195,8 +195,8 @@ public class OptionalModTemplateStructure extends Structure {
         NoiseColumn[] columns = positions.stream().map(pos -> context.chunkGenerator().getBaseColumn(pos.getX(), pos.getZ(),
                 context.heightAccessor(), context.randomState())).toArray(NoiseColumn[]::new);
         int minFloor = Math.max(context.chunkGenerator().getSeaLevel(),
-                context.heightAccessor().getMinBuildHeight() + 8);
-        int maxTop = Math.min(MAX_NETHER_TEMPLATE_Y, context.heightAccessor().getMaxBuildHeight() - 2);
+                context.heightAccessor().getMinY() + 8);
+        int maxTop = Math.min(MAX_NETHER_TEMPLATE_Y, context.heightAccessor().getMaxY() + 1 - 2);
         return findNetherFloor(columns, minFloor, maxTop, height, surfaceOffset, maxTerrainStep);
     }
 
@@ -270,10 +270,10 @@ public class OptionalModTemplateStructure extends Structure {
         return MaidSpellStructures.OPTIONAL_MOD_TEMPLATE.get();
     }
 
-    public record TemplateFallback(String mod, ResourceLocation template) {
+    public record TemplateFallback(String mod, Identifier template) {
         private static final Codec<TemplateFallback> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("mod").forGetter(TemplateFallback::mod),
-                ResourceLocation.CODEC.fieldOf("template").forGetter(TemplateFallback::template)
+                Identifier.CODEC.fieldOf("template").forGetter(TemplateFallback::template)
         ).apply(instance, TemplateFallback::new));
     }
 }

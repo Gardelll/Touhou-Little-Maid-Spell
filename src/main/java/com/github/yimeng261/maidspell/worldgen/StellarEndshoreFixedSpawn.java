@@ -1,14 +1,14 @@
 package com.github.yimeng261.maidspell.worldgen;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import com.github.yimeng261.maidspell.worldgen.structure.StellarEndshoreStructure;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -19,10 +19,10 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.Random;
 
@@ -44,23 +44,22 @@ public final class StellarEndshoreFixedSpawn {
     }
 
     private static void placeIfNeeded(MinecraftServer server) {
-        if (!server.getWorldData().worldGenOptions().generateStructures()) return;
+        if (!server.getWorldGenSettings().options().generateStructures()) return;
         ServerLevel end = server.getLevel(Level.END);
         if (end == null) return;
-        FixedSpawnData data = end.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(FixedSpawnData::new, FixedSpawnData::load), DATA_NAME);
+        FixedSpawnData data = LegacyNbtSavedData.computeIfAbsent(end, FixedSpawnData.TYPE, DATA_NAME);
         if (data.attempted) return;
 
         ResourceKey<Structure> structureKey = ResourceKey.create(
-                Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "stellar_endshore"));
-        var registry = server.registryAccess().registryOrThrow(Registries.STRUCTURE);
-        Structure registered = registry.get(structureKey);
+                Registries.STRUCTURE, Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "stellar_endshore"));
+        var registry = server.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Structure registered = registry.getValue(structureKey);
         if (!(registered instanceof StellarEndshoreStructure structure)) {
             return;
         }
 
         BlockPos anchor = selectAnchor(end.getSeed());
-        ChunkPos candidate = new ChunkPos(anchor);
+        ChunkPos candidate = ChunkPos.containing(anchor);
         try {
             // 锚点处若已有自然生成的星途终岸，就不再重复补一座。
             if (end.structureManager().getStructureWithPieceAt(anchor, structure).isValid()) {
@@ -74,7 +73,7 @@ public final class StellarEndshoreFixedSpawn {
             StellarEndshoreStructure.setFixedAnchor(anchor);
             StructureStart start;
             try {
-                start = structure.generate(server.registryAccess(), generator,
+                start = structure.generate(registry.wrapAsHolder(structure), end.dimension(), server.registryAccess(), generator,
                         generator.getBiomeSource(), end.getChunkSource().randomState(),
                         end.getStructureManager(), end.getSeed(), candidate, 0, end,
                         holder -> true);
@@ -93,18 +92,18 @@ public final class StellarEndshoreFixedSpawn {
             ChunkPos max = new ChunkPos(SectionPos.blockToSectionCoord(box.maxX()),
                     SectionPos.blockToSectionCoord(box.maxZ()));
             for (ChunkPos pos : ChunkPos.rangeClosed(min, max).toList()) {
-                end.getChunk(pos.x, pos.z);
+                end.getChunk(pos.x(), pos.z());
                 start.placeInChunk(end, end.structureManager(), generator, end.getRandom(),
-                        new BoundingBox(pos.getMinBlockX(), end.getMinBuildHeight(), pos.getMinBlockZ(),
-                                pos.getMaxBlockX(), end.getMaxBuildHeight(), pos.getMaxBlockZ()), pos);
+                        new BoundingBox(pos.getMinBlockX(), end.getMinY(), pos.getMinBlockZ(),
+                                pos.getMaxBlockX(), end.getMaxY() + 1, pos.getMaxBlockZ()), pos);
             }
 
-            ChunkAccess anchorChunk = end.getChunk(candidate.x, candidate.z, ChunkStatus.STRUCTURE_STARTS, true);
+            ChunkAccess anchorChunk = end.getChunk(candidate.x(), candidate.z(), ChunkStatus.STRUCTURE_STARTS, true);
             end.structureManager().setStartForStructure(SectionPos.bottomOf(anchorChunk), structure, start, anchorChunk);
             for (ChunkPos pos : ChunkPos.rangeClosed(min, max).toList()) {
-                ChunkAccess chunk = end.getChunk(pos.x, pos.z);
+                ChunkAccess chunk = end.getChunk(pos.x(), pos.z());
                 end.structureManager().addReferenceForStructure(SectionPos.bottomOf(chunk), structure,
-                        start.getChunkPos().toLong(), chunk);
+                        start.getChunkPos().pack(), chunk);
             }
             data.attempted = true;
             data.position = anchor.asLong();
@@ -120,18 +119,21 @@ public final class StellarEndshoreFixedSpawn {
     }
 
     private static final class FixedSpawnData extends SavedData {
+        static final SavedDataType<FixedSpawnData> TYPE = LegacyNbtSavedData.type(
+                "stellar_endshore_fixed_spawn", FixedSpawnData::new, FixedSpawnData::load, FixedSpawnData::save);
+
         private boolean attempted;
         private long position;
 
-        static FixedSpawnData load(CompoundTag tag, HolderLookup.Provider registries) {
+        static FixedSpawnData load(CompoundTag tag) {
             FixedSpawnData data = new FixedSpawnData();
-            data.attempted = tag.getBoolean("Attempted");
-            data.position = tag.getLong("Position");
+            data.attempted = tag.getBooleanOr("Attempted", false);
+            data.position = tag.getLongOr("Position", 0L);
             return data;
         }
 
-        @Override
-        public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        private CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
             tag.putBoolean("Attempted", attempted);
             tag.putLong("Position", position);
             return tag;

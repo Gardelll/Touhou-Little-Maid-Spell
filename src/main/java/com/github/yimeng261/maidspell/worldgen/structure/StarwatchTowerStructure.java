@@ -13,6 +13,7 @@ import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import org.jetbrains.annotations.NotNull;
 
@@ -125,7 +126,7 @@ public class StarwatchTowerStructure extends Structure {
                 startPos,
                 false,
                 Optional.empty(),
-                this.maxDistanceFromCenter,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter),
                 PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO,
                 LiquidSettings.APPLY_WATERLOGGING

@@ -3,11 +3,8 @@ package com.github.yimeng261.maidspell.dimension;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.dimension.accessor.MinecraftServerAccessor;
-import com.github.yimeng261.maidspell.item.bauble.anchorCore.AnchorCoreBauble;
-import com.github.yimeng261.maidspell.player.ChunkLoadingData;
-import com.github.yimeng261.maidspell.player.OfflinePlayerDataScan;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -42,7 +39,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @EventBusSubscriber(modid = MaidSpellMod.MOD_ID)
 public class PlayerRetreatManager {
 
-    private static final ResourceLocation RETREAT_TEMPLATE = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
+    private static final Identifier RETREAT_TEMPLATE = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
     private static final ResourceKey<Level> SHARED_RETREAT_KEY = TheRetreatDimension.getSharedRetreatDimension();
     private static final int IDLE_UNLOAD_CHECK_INTERVAL_TICKS = 20 * 30;
     private static final long PRIVATE_DIMENSION_IDLE_UNLOAD_TICKS = 20L * 60L * 5L;
@@ -92,9 +89,9 @@ public class PlayerRetreatManager {
     public static CompletableFuture<ServerLevel> getOrCreateRetreatByKeyAsync(MinecraftServer server,
                                                                               ResourceKey<Level> dimensionKey,
                                                                               @Nullable UUID playerUUID) {
-        if (!TheRetreatDimension.isRetreatDimension(dimensionKey.location())) {
+        if (!TheRetreatDimension.isRetreatDimension(dimensionKey.identifier())) {
             return CompletableFuture.failedFuture(
-                    new IllegalArgumentException("Dimension is not a retreat dimension: " + dimensionKey.location()));
+                    new IllegalArgumentException("Dimension is not a retreat dimension: " + dimensionKey.identifier()));
         }
         UUID ownerUUID = resolvePlayerDimensionOwner(dimensionKey, playerUUID);
         return ensureDimensionReady(server, dimensionKey, ownerUUID);
@@ -154,7 +151,7 @@ public class PlayerRetreatManager {
         }
         if (pending != null && PENDING_CREATIONS.remove(dimensionKey, pending)) {
             pending.future().completeExceptionally(new IllegalStateException(
-                    "Discarded a stale retreat dimension creation request: " + dimensionKey.location()));
+                    "Discarded a stale retreat dimension creation request: " + dimensionKey.identifier()));
         }
 
         CompletableFuture<ServerLevel> creationFuture = new CompletableFuture<>();
@@ -238,7 +235,7 @@ public class PlayerRetreatManager {
             boolean success = ((MinecraftServerAccessor) server).maidspell$createWorld(dimensionKey, RETREAT_TEMPLATE);
             if (!success) {
                 IllegalStateException exception =
-                        new IllegalStateException("Failed to create retreat dimension: " + dimensionKey.location());
+                        new IllegalStateException("Failed to create retreat dimension: " + dimensionKey.identifier());
                 logCreationFailure(playerUUID, dimensionKey, exception);
                 creationFuture.completeExceptionally(exception);
                 return;
@@ -247,14 +244,14 @@ public class PlayerRetreatManager {
             if (!isActiveSession(server, creation.epoch())
                     || PENDING_CREATIONS.get(dimensionKey) != creation) {
                 creationFuture.completeExceptionally(new IllegalStateException(
-                        "Server session ended while creating retreat dimension: " + dimensionKey.location()));
+                        "Server session ended while creating retreat dimension: " + dimensionKey.identifier()));
                 return;
             }
 
             ServerLevel newLevel = server.getLevel(dimensionKey);
             if (newLevel == null) {
                 IllegalStateException exception =
-                        new IllegalStateException("Created retreat dimension but level was unavailable: " + dimensionKey.location());
+                        new IllegalStateException("Created retreat dimension but level was unavailable: " + dimensionKey.identifier());
                 logCreationFailure(playerUUID, dimensionKey, exception);
                 creationFuture.completeExceptionally(exception);
                 return;
@@ -311,11 +308,8 @@ public class PlayerRetreatManager {
             }
         });
         server.getPlayerList().getPlayers().forEach(player -> protectedPlayers.add(player.getUUID()));
+        // 离线玩家停在哪个维度这里查不到，过期记录先不清理，免得删掉仍停在归隐之地的玩家的记录
         int cleanedMetadata = 0;
-        if (Config.retreatRecordRetentionDays > 0) {
-            long retentionMillis = TimeUnit.DAYS.toMillis(Config.retreatRecordRetentionDays);
-            cleanedMetadata = data.cleanupOldDimensions(retentionMillis, protectedPlayers);
-        }
 
         if (!isActiveSession(server, epoch)) {
             return;
@@ -391,7 +385,7 @@ public class PlayerRetreatManager {
         if (playerUUID != null) {
             MaidSpellMod.LOGGER.error("Failed to create retreat dimension for player: {}", playerUUID, throwable);
         } else {
-            MaidSpellMod.LOGGER.error("Failed to create shared retreat dimension: {}", dimensionKey.location(), throwable);
+            MaidSpellMod.LOGGER.error("Failed to create shared retreat dimension: {}", dimensionKey.identifier(), throwable);
         }
     }
 
@@ -404,7 +398,7 @@ public class PlayerRetreatManager {
         START_PHASE_TASKS.clear();
         PRIVATE_IDLE_SINCE_TICK.clear();
         PENDING_CREATIONS.forEach((dimensionKey, creation) -> creation.future().completeExceptionally(
-                new IllegalStateException(reason + ": " + dimensionKey.location())));
+                new IllegalStateException(reason + ": " + dimensionKey.identifier())));
         PENDING_CREATIONS.clear();
         startupRestoreComplete = false;
     }
@@ -427,7 +421,7 @@ public class PlayerRetreatManager {
         boolean success = ((MinecraftServerAccessor) server).maidspell$createWorld(dimensionKey, RETREAT_TEMPLATE);
         if (!success) {
             logCreationFailure(playerUUID, dimensionKey,
-                    new IllegalStateException("Failed to create retreat dimension during startup: " + dimensionKey.location()));
+                    new IllegalStateException("Failed to create retreat dimension during startup: " + dimensionKey.identifier()));
             return null;
         }
 
@@ -438,7 +432,7 @@ public class PlayerRetreatManager {
         ServerLevel createdLevel = server.getLevel(dimensionKey);
         if (createdLevel == null) {
             logCreationFailure(playerUUID, dimensionKey,
-                    new IllegalStateException("Created retreat dimension during startup but level was unavailable: " + dimensionKey.location()));
+                    new IllegalStateException("Created retreat dimension during startup but level was unavailable: " + dimensionKey.identifier()));
             return null;
         }
 
@@ -458,28 +452,6 @@ public class PlayerRetreatManager {
     private static PlayerDataRetreatReferences scanRetreatDimensionsFromPlayerData(MinecraftServer server) {
         Map<ResourceKey<Level>, UUID> retreatDimensions = new LinkedHashMap<>();
         Set<UUID> referencedPlayers = new HashSet<>();
-        OfflinePlayerDataScan.playerDimensions(server).forEach((playerUUID, dimensionKey) -> {
-            if (TheRetreatDimension.isRetreatDimension(dimensionKey.location())) {
-                collectRetreatReference(dimensionKey, playerUUID, retreatDimensions, referencedPlayers);
-            }
-        });
-
-        // 单人或局域网房主的数据以 level.dat 的 Data.Player 为准，需一并扫描
-        OfflinePlayerDataScan.HostPlayerDimension host = OfflinePlayerDataScan.hostPlayerDimension(server);
-        if (host != null && TheRetreatDimension.isRetreatDimension(host.dimension().location())) {
-            collectRetreatReference(host.dimension(), host.player(), retreatDimensions, referencedPlayers);
-        }
-
-        // 锚定核心女仆所在的归隐之地也要预载，否则其中的强加载区块开服后不会恢复
-        ChunkLoadingData.collectAllByOwner(server).forEach((owner, anchors) -> {
-            for (ChunkLoadingData.LevelAndChunkPos anchor : anchors.values()) {
-                ResourceKey<Level> anchorKey = anchor.levelKey();
-                if (TheRetreatDimension.isRetreatDimension(anchorKey.location())) {
-                    retreatDimensions.putIfAbsent(anchorKey, resolvePlayerDimensionOwner(anchorKey, owner));
-                }
-            }
-        });
-
         return new PlayerDataRetreatReferences(retreatDimensions, referencedPlayers);
     }
 
@@ -511,7 +483,7 @@ public class PlayerRetreatManager {
             return null;
         }
 
-        UUID parsed = TheRetreatDimension.privateRetreatOwner(dimensionKey.location());
+        UUID parsed = TheRetreatDimension.privateRetreatOwner(dimensionKey.identifier());
         if (parsed != null) {
             return parsed;
         }
@@ -545,7 +517,7 @@ public class PlayerRetreatManager {
             }
         }
 
-        // 在 START 阶段定期回收长时间空闲（无玩家、无锚定女仆、无进行中搜索）的私人归隐维度
+        // 在 START 阶段定期回收长时间空闲（无玩家、无进行中搜索）的私人归隐维度
         if (server.getTickCount() > 0 && server.getTickCount() % IDLE_UNLOAD_CHECK_INTERVAL_TICKS == 0) {
             reclaimIdlePrivateDimensions(server);
         }
@@ -554,7 +526,7 @@ public class PlayerRetreatManager {
     private static void reclaimIdlePrivateDimensions(MinecraftServer server) {
         long currentTick = server.getTickCount();
         for (ResourceKey<Level> dimensionKey : new ArrayList<>(server.levelKeys())) {
-            if (!TheRetreatDimension.isPrivateRetreatDimension(dimensionKey.location())) {
+            if (!TheRetreatDimension.isPrivateRetreatDimension(dimensionKey.identifier())) {
                 continue;
             }
             if (PENDING_CREATIONS.containsKey(dimensionKey)) {
@@ -568,7 +540,6 @@ public class PlayerRetreatManager {
             }
 
             boolean busy = !level.players().isEmpty()
-                    || AnchorCoreBauble.hasTicketInDimension(dimensionKey)
                     || RetreatManager.hasActiveWorkInDimension(dimensionKey);
             if (busy) {
                 PRIVATE_IDLE_SINCE_TICK.remove(dimensionKey);
@@ -580,7 +551,7 @@ public class PlayerRetreatManager {
                 PRIVATE_IDLE_SINCE_TICK.remove(dimensionKey);
                 MaidSpellMod.LOGGER.info(
                         "Reclaiming idle private retreat dimension {} after {} idle ticks",
-                        dimensionKey.location(), currentTick - idleSince);
+                        dimensionKey.identifier(), currentTick - idleSince);
                 ((MinecraftServerAccessor) server).maidspell$removeWorld(dimensionKey);
             }
         }
@@ -597,18 +568,15 @@ public class PlayerRetreatManager {
         acceptingRequests = true;
     }
 
-    /** 归隐之地读档时、恢复强加载之前，剔除旧版寻风之铃残留的强加载。 */
-    @SubscribeEvent
-    public static void onLevelLoad(LevelEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level
-                && TheRetreatDimension.isRetreatDimension(level.dimension().location())) {
-            RetreatManager.releaseLegacyStructureForceloads(level);
-        }
-    }
-
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
+        // 随服务器一起加载的归隐之地此时已恢复强加载；之后动态创建的在创建时各自清理
+        for (ServerLevel level : server.getAllLevels()) {
+            if (TheRetreatDimension.isRetreatDimension(level.dimension().identifier())) {
+                RetreatManager.releaseLegacyStructureForceloads(level);
+            }
+        }
         if (isActiveSession(server, SESSION_EPOCH.get())) {
             preloadPersistedRetreatState(server);
         }

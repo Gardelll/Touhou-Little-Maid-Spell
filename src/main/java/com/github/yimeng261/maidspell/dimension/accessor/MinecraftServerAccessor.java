@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.dimension.accessor;
 
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 /**
@@ -15,7 +15,7 @@ public interface MinecraftServerAccessor {
      * @param dimensionTypeKey 维度类型的ResourceLocation
      * @return 是否创建成功
      */
-    boolean maidspell$createWorld(ResourceKey<Level> key, ResourceLocation dimensionTypeKey);
+    boolean maidspell$createWorld(ResourceKey<Level> key, Identifier dimensionTypeKey);
     
     /**
      * 移除世界/维度

@@ -21,6 +21,18 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import com.github.yimeng261.maidspell.network.NetworkHandler;
 import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
+import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
+import com.github.yimeng261.maidspell.block.entity.MaidSpellBlockEntities;
+import com.github.yimeng261.maidspell.crafting.MaidSpellIngredientTypes;
+import com.github.yimeng261.maidspell.dimension.RetreatImprintComponents;
+import com.github.yimeng261.maidspell.dimension.RetreatTickets;
+import com.github.yimeng261.maidspell.entity.MaidSpellEntities;
+import com.github.yimeng261.maidspell.loot.OptionalModLootItem;
+import com.github.yimeng261.maidspell.sound.MaidSpellSounds;
+import com.github.yimeng261.maidspell.worldgen.MaidSpellStructurePieceTypes;
+import com.github.yimeng261.maidspell.worldgen.MaidSpellStructurePlacements;
+import com.github.yimeng261.maidspell.worldgen.MaidSpellStructures;
+import com.github.yimeng261.maidspell.worldgen.structure.MaidSpellPoolElementTypes;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -56,7 +68,13 @@ public class MaidSpellMod {
         NeoForge.EVENT_BUS.register(FoxLeafOwnerWaterWalking.class);
         NeoForge.EVENT_BUS.register(StaranchorPearlEvents.class);
         NeoForge.EVENT_BUS.register(StaranchorStunEffect.class);
+        MaidSpellBlocks.register(modEventBus);
+        MaidSpellBlockEntities.register(modEventBus);
         MaidSpellItems.register(modEventBus);
+        MaidSpellSounds.SOUNDS.register(modEventBus);
+        MaidSpellEntities.register(modEventBus);
+        RetreatImprintComponents.DATA_COMPONENTS.register(modEventBus);
+        RetreatTickets.TICKET_TYPES.register(modEventBus);
         MaidSpellCreativeTab.register(modEventBus);
         MaidSpellEffects.register(modEventBus);
         modEventBus.addListener(FragrantIngenuityBauble::onRegisterEffects);
@@ -65,6 +83,13 @@ public class MaidSpellMod {
         MaidSpellParticles.PARTICLES.register(modEventBus);
         CuriosCompat.init();
         MaidCastProcessSync.register(modEventBus);
+        // 注册自定义结构
+        MaidSpellStructures.STRUCTURE_TYPES.register(modEventBus);
+        MaidSpellStructurePlacements.STRUCTURE_PLACEMENTS.register(modEventBus);
+        MaidSpellStructurePieceTypes.STRUCTURE_PIECE_TYPES.register(modEventBus);
+        MaidSpellPoolElementTypes.POOL_ELEMENT_TYPES.register(modEventBus);
+        MaidSpellIngredientTypes.INGREDIENT_TYPES.register(modEventBus);
+        OptionalModLootItem.TYPES.register(modEventBus);
 
         // 配置文件按功能放进 config/<modid>/ 目录；旧的根目录配置先迁移，再注册新配置
         ConfigMigration.migrate();
@@ -83,6 +108,7 @@ public class MaidSpellMod {
     private void setup(final FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             SpellBookManager.finishRegistration();
+            MaidSpellBlocks.registerPottedPlants();
 
             // 内置女仆模型包自解压：TLM 只从 gameDir/tlm_custom_pack 读模型包。
             // 装完后强制刷一次服务端包列表，因为 TLM 自己的 initPacks 也挂在 setup 上，顺序无保证。

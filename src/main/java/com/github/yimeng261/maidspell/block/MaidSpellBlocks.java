@@ -27,61 +27,62 @@ public final class MaidSpellBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MaidSpellMod.MOD_ID);
 
     public static final DeferredBlock<ScarletZhuhuaBlock> SCARLET_ZHUHUA =
-            BLOCKS.registerBlock("scarlet_zhuhua", ScarletZhuhuaBlock::new, ScarletZhuhuaBlock.createProperties());
+            BLOCKS.registerBlock("scarlet_zhuhua", ScarletZhuhuaBlock::new, () -> ScarletZhuhuaBlock.createProperties());
 
     public static final DeferredBlock<PottedScarletZhuhuaBlock> POTTED_SCARLET_ZHUHUA =
-            BLOCKS.registerBlock("potted_scarlet_zhuhua", PottedScarletZhuhuaBlock::new, ScarletZhuhuaBlock.createPottedProperties());
+            BLOCKS.registerBlock("potted_scarlet_zhuhua", PottedScarletZhuhuaBlock::new, () -> ScarletZhuhuaBlock.createPottedProperties());
 
     public static final DeferredBlock<StarGlowFlowerClusterBlock> STAR_GLOW_FLOWER_CLUSTER =
-            BLOCKS.register("star_glow_flower_cluster", StarGlowFlowerClusterBlock::new);
+            BLOCKS.registerBlock("star_glow_flower_cluster", StarGlowFlowerClusterBlock::new,
+                    StarGlowFlowerClusterBlock::createProperties);
 
     public static final DeferredBlock<YueLinglanBlock> YUE_LINGLAN =
-            BLOCKS.registerBlock("yue_linglan", YueLinglanBlock::new, YueLinglanBlock.createProperties());
+            BLOCKS.registerBlock("yue_linglan", YueLinglanBlock::new, () -> YueLinglanBlock.createProperties());
 
     public static final DeferredBlock<PottedYueLinglanBlock> POTTED_YUE_LINGLAN =
-            BLOCKS.registerBlock("potted_yue_linglan", PottedYueLinglanBlock::new, YueLinglanBlock.createPottedProperties());
+            BLOCKS.registerBlock("potted_yue_linglan", PottedYueLinglanBlock::new, () -> YueLinglanBlock.createPottedProperties());
 
     public static final DeferredBlock<JingxuYoulanBlock> JINGXU_YOULAN =
-            BLOCKS.registerBlock("jingxu_youlan", JingxuYoulanBlock::new, JingxuYoulanBlock.createProperties());
+            BLOCKS.registerBlock("jingxu_youlan", JingxuYoulanBlock::new, () -> JingxuYoulanBlock.createProperties());
 
     public static final DeferredBlock<PottedJingxuYoulanBlock> POTTED_JINGXU_YOULAN =
-            BLOCKS.registerBlock("potted_jingxu_youlan", PottedJingxuYoulanBlock::new, JingxuYoulanBlock.createPottedProperties());
+            BLOCKS.registerBlock("potted_jingxu_youlan", PottedJingxuYoulanBlock::new, () -> JingxuYoulanBlock.createPottedProperties());
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> FLOATING_FOX_LEAF_TRAIL =
             BLOCKS.registerBlock("floating_fox_leaf_trail",
                     props -> new TransientFoxLeafTrailBlock(10, 18, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> FLOATING_FOX_LEAF_TRAIL_BIG =
             BLOCKS.registerBlock("floating_fox_leaf_trail_big",
                     props -> new TransientFoxLeafTrailBlock(12, 20, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> FLOATING_FOX_LEAF_TRAIL_SMALL =
             BLOCKS.registerBlock("floating_fox_leaf_trail_small",
                     props -> new TransientFoxLeafTrailBlock(8, 16, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> MOLTEN_FOX_LEAF_TRAIL =
             BLOCKS.registerBlock("molten_fox_leaf_trail",
                     props -> new TransientFoxLeafTrailBlock(10, 18, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> MOLTEN_FOX_LEAF_TRAIL_BIG =
             BLOCKS.registerBlock("molten_fox_leaf_trail_big",
                     props -> new TransientFoxLeafTrailBlock(12, 20, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<TransientFoxLeafTrailBlock> MOLTEN_FOX_LEAF_TRAIL_SMALL =
             BLOCKS.registerBlock("molten_fox_leaf_trail_small",
                     props -> new TransientFoxLeafTrailBlock(8, 16, props),
-                    TransientFoxLeafTrailBlock.createProperties());
+                    TransientFoxLeafTrailBlock::createProperties);
 
     public static final DeferredBlock<SuppressionStoneBlock> SUPPRESSION_STONE =
-            BLOCKS.registerBlock("suppression_stone", SuppressionStoneBlock::new, SuppressionStoneBlock.createProperties());
+            BLOCKS.registerBlock("suppression_stone", SuppressionStoneBlock::new, () -> SuppressionStoneBlock.createProperties());
 
     public static final DeferredBlock<TransparentBlock> BLACK_FRAMED_GLASS =
-            BLOCKS.registerBlock("black_framed_glass", TransparentBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS));
+            BLOCKS.registerBlock("black_framed_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS));
 
     private static final List<DeferredBlock<TransientFoxLeafTrailBlock>> FLOATING_FOX_LEAF_TRAILS = List.of(
             FLOATING_FOX_LEAF_TRAIL,

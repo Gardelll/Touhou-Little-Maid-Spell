@@ -1,15 +1,14 @@
 package com.github.yimeng261.maidspell.worldgen;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,7 +20,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * 主世界加载时恢复闸门，早于出生点区块生成。
  */
 public class StarfallGardenData extends SavedData {
-    private static final String DATA_NAME = MaidSpellMod.MOD_ID + "_starfall_garden";
+    private static final String LEGACY_DATA_NAME = MaidSpellMod.MOD_ID + "_starfall_garden";
+    private static final SavedDataType<StarfallGardenData> TYPE = LegacyNbtSavedData.type(
+            "starfall_garden", StarfallGardenData::new, StarfallGardenData::load, StarfallGardenData::save);
 
     /** 内存闸门的三种状态：名额空着、被补生成预约但方块未写完、已被占用且不会再退还。 */
     private enum Gate {
@@ -57,14 +58,14 @@ public class StarfallGardenData extends SavedData {
     public StarfallGardenData() {
     }
 
-    public static StarfallGardenData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static StarfallGardenData load(CompoundTag tag) {
         StarfallGardenData data = new StarfallGardenData();
-        data.generated = tag.getBoolean("Generated");
+        data.generated = tag.getBooleanOr("Generated", false);
         if (tag.contains("Position")) {
-            data.position = BlockPos.of(tag.getLong("Position"));
+            data.position = BlockPos.of(tag.getLongOr("Position", 0L));
         }
-        data.retrofitAttempted = tag.getBoolean("RetrofitAttempted");
-        data.placementAttempts = tag.getInt("RetrofitPlacementAttempts");
+        data.retrofitAttempted = tag.getBooleanOr("RetrofitAttempted", false);
+        data.placementAttempts = tag.getIntOr("RetrofitPlacementAttempts", 0);
         return data;
     }
 
@@ -77,10 +78,7 @@ public class StarfallGardenData extends SavedData {
         if (overworld == null) {
             return null;
         }
-        return overworld.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(StarfallGardenData::new, StarfallGardenData::load),
-                DATA_NAME
-        );
+        return LegacyNbtSavedData.computeIfAbsent(overworld, TYPE, LEGACY_DATA_NAME);
     }
 
     public boolean isGenerated() {
@@ -102,8 +100,8 @@ public class StarfallGardenData extends SavedData {
         this.setDirty();
     }
 
-    @Override
-    public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+    private CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         tag.putBoolean("Generated", this.generated);
         if (this.position != null) {
             tag.putLong("Position", this.position.asLong());
@@ -198,9 +196,9 @@ public class StarfallGardenData extends SavedData {
     }
 
     /**
-     * 主线程调用：开始分帧放置前计一次并立即提交写盘（NeoForge 交给 IO 线程，几毫秒内落到文件）。
+     * 主线程调用：开始分帧放置前计一次并立即提交写盘（交给 IO 线程，几毫秒内落到文件）。
      * 放置途中看门狗崩服或进程被杀时，自动保存来不及跑，不立即写盘这次尝试就不算数。
-     * 只写这一份记录，不连带主世界其他存档数据。
+     * 连带写出主世界其余已变动的存档数据，不含区块。
      *
      * @return 是否记上了；记不上时调用方不应开始放置，否则次数上限对它不起作用
      */
@@ -213,9 +211,7 @@ public class StarfallGardenData extends SavedData {
             data.placementAttempts++;
             data.position = pos;
             data.setDirty();
-            // 主世界的 data 目录就在存档根目录下，与 DimensionDataStorage 的路径一致
-            data.save(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(DATA_NAME + ".dat").toFile(),
-                    server.registryAccess());
+            server.overworld().getDataStorage().scheduleSave();
             return true;
         } catch (RuntimeException e) {
             MaidSpellMod.LOGGER.error("写入星落之庭补生成放置次数失败，本次不放置", e);

@@ -14,7 +14,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
-import net.neoforged.neoforge.common.WorldWorkerManager;
 
 import javax.annotation.Nullable;
 import java.util.Set;
@@ -23,16 +22,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 基于 WorldWorkerManager 的分帧结构搜索器。
+ * 基于 FramedWorkQueue 的分帧结构搜索器。
  * <p>
  * 复现 ChunkGenerator.findNearestMapStructure 的环形搜索逻辑，
  * 每次 {@link #doWork()} 只检查一个边界候选区块，在主线程分帧执行。
  * <p>
  * 关键设计：每次 doWork 最多执行一次昂贵的区块生成操作（{@code getChunk(STRUCTURE_STARTS)}），
- * 执行后主动让出控制权（返回 false），确保 WorldWorkerManager 有机会检查时间预算，
+ * 执行后主动让出控制权（返回 false），确保 FramedWorkQueue 有机会检查时间预算，
  * 避免单次 tick 被阻塞过久。
  */
-public class StructureSearchWorker implements WorldWorkerManager.IWorker {
+public class StructureSearchWorker implements FramedWorkQueue.Worker {
 
     private final ServerLevel level;
     private final UUID playerUUID;
@@ -116,7 +115,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
     }
 
     /**
-     * 注册到 WorldWorkerManager 开始搜索
+     * 注册到 FramedWorkQueue 开始搜索
      */
     public void start() {
         if (finished || started) {
@@ -128,7 +127,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
         // 清理可能残留的上一次搜索的位置缓存（例如上次搜索取消后 generate() 才存入的）
         RetreatManager.pollGeneratedStructurePos(level.dimension());
         RetreatManager.incrementSearching();
-        WorldWorkerManager.addWorker(this);
+        FramedWorkQueue.add(this);
     }
 
     @Override
@@ -143,7 +142,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
      * <ul>
      *   <li>{@code true} — 本次操作是廉价的（缓存命中），可以继续执行下一个候选</li>
      *   <li>{@code false} — 本次操作是昂贵的（触发了区块生成）或搜索已结束，
-     *       应让出控制权让 WorldWorkerManager 重新检查时间预算</li>
+     *       应让出控制权让 FramedWorkQueue 重新检查时间预算</li>
      * </ul>
      */
     @Override
@@ -219,7 +218,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
         // 检查候选
         CheckCost cost = checkCandidateAt(j, k);
 
-        // 昂贵操作后返回 false，让 WorldWorkerManager 重新检查时间预算
+        // 昂贵操作后返回 false，让 FramedWorkQueue 重新检查时间预算
         return cost != CheckCost.EXPENSIVE;
     }
 
@@ -330,7 +329,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
             }
 
             // CHUNK_LOAD_NEEDED — 先尝试非生成式访问，跳过已探索但无结构的区块
-            ChunkAccess chunkAccess = level.getChunk(chunkPos.x, chunkPos.z, ChunkStatus.STRUCTURE_STARTS, false);
+            ChunkAccess chunkAccess = level.getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.STRUCTURE_STARTS, false);
             if (chunkAccess != null) {
                 // 区块已生成，直接检查（廉价）
                 StructureStart start = structureManager.getStartForStructure(
@@ -352,7 +351,7 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
             }
 
             // 区块未生成 — getChunk 触发生成（昂贵）
-            chunkAccess = level.getChunk(chunkPos.x, chunkPos.z, ChunkStatus.STRUCTURE_STARTS);
+            chunkAccess = level.getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.STRUCTURE_STARTS);
 
             // getChunk 内可能已触发 generate() 成功，标记信号量已扣减
             // 注意：不在此处消费位置（poll），留给 doWork() 统一处理和验证
@@ -389,8 +388,8 @@ public class StructureSearchWorker implements WorldWorkerManager.IWorker {
      */
     @Nullable
     private StructureStart findValidStructureAt(BlockPos pos) {
-        ChunkPos chunkPos = new ChunkPos(pos);
-        ChunkAccess chunk = level.getChunk(chunkPos.x, chunkPos.z, ChunkStatus.STRUCTURE_STARTS, false);
+        ChunkPos chunkPos = ChunkPos.containing(pos);
+        ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.STRUCTURE_STARTS, false);
         if (chunk == null) {
             return null;
         }

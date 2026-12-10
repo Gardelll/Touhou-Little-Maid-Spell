@@ -1,13 +1,14 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -18,7 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** 存档级的隐世女仆认领记录，不依赖会被丢弃重建的归隐之地维度数据。 */
 public final class HiddenRetreatMaidData extends SavedData {
-    public static final String DATA_NAME = "touhou_little_maid_spell_retreat_maid_claims";
+    public static final String LEGACY_DATA_NAME = "touhou_little_maid_spell_retreat_maid_claims";
+    public static final SavedDataType<HiddenRetreatMaidData> TYPE = LegacyNbtSavedData.type(
+            "retreat_maid_claims", HiddenRetreatMaidData::new, HiddenRetreatMaidData::load, HiddenRetreatMaidData::save);
     private final Set<UUID> claimedPlayers = ConcurrentHashMap.newKeySet();
     // 不可变快照：结构装饰线程只读，写入只在服务端主线程。
     private volatile List<StructureOwner> structureOwners = List.of();
@@ -46,9 +49,9 @@ public final class HiddenRetreatMaidData extends SavedData {
     }
 
 
-    public record StructureOwner(ResourceLocation dimension, int minX, int minY, int minZ,
+    public record StructureOwner(Identifier dimension, int minX, int minY, int minZ,
                                  int maxX, int maxY, int maxZ, UUID player) {
-        boolean contains(ResourceLocation dimension, BlockPos pos) {
+        boolean contains(Identifier dimension, BlockPos pos) {
             return this.dimension.equals(dimension) && pos.getX() >= minX && pos.getX() <= maxX
                     && pos.getY() >= minY && pos.getY() <= maxY
                     && pos.getZ() >= minZ && pos.getZ() <= maxZ;
@@ -72,7 +75,7 @@ public final class HiddenRetreatMaidData extends SavedData {
     }
 
     @Nullable
-    public UUID ownerAt(ResourceLocation dimension, BlockPos pos) {
+    public UUID ownerAt(Identifier dimension, BlockPos pos) {
         for (StructureOwner owner : structureOwners) {
             if (owner.contains(dimension, pos)) {
                 return owner.player;
@@ -81,35 +84,35 @@ public final class HiddenRetreatMaidData extends SavedData {
         return null;
     }
 
-    public static HiddenRetreatMaidData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static HiddenRetreatMaidData load(CompoundTag tag) {
         HiddenRetreatMaidData data = new HiddenRetreatMaidData();
-        for (Tag element : tag.getList("Claims", Tag.TAG_COMPOUND)) {
+        for (Tag element : tag.getListOrEmpty("Claims")) {
             CompoundTag claim = (CompoundTag) element;
-            if (claim.hasUUID("Player")) {
-                data.claimedPlayers.add(claim.getUUID("Player"));
+            if (claim.read("Player", UUIDUtil.CODEC).isPresent()) {
+                data.claimedPlayers.add(claim.read("Player", UUIDUtil.CODEC).orElseThrow());
             }
         }
         List<StructureOwner> owners = new ArrayList<>();
-        for (Tag element : tag.getList("Structures", Tag.TAG_COMPOUND)) {
+        for (Tag element : tag.getListOrEmpty("Structures")) {
             CompoundTag structure = (CompoundTag) element;
-            ResourceLocation dimension = ResourceLocation.tryParse(structure.getString("Dimension"));
-            int[] box = structure.getIntArray("Bounds");
-            if (dimension != null && structure.hasUUID("Player") && box.length == 6
+            Identifier dimension = Identifier.tryParse(structure.getStringOr("Dimension", ""));
+            int[] box = structure.getIntArray("Bounds").orElseGet(() -> new int[0]);
+            if (dimension != null && structure.read("Player", UUIDUtil.CODEC).isPresent() && box.length == 6
                     && box[0] <= box[3] && box[1] <= box[4] && box[2] <= box[5]) {
                 owners.add(new StructureOwner(dimension, box[0], box[1], box[2], box[3], box[4], box[5],
-                        structure.getUUID("Player")));
+                        structure.read("Player", UUIDUtil.CODEC).orElseThrow()));
             }
         }
         data.structureOwners = List.copyOf(owners);
         return data;
     }
 
-    @Override
-    public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+    private CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         ListTag claims = new ListTag();
         for (UUID player : claimedPlayers) {
             CompoundTag claim = new CompoundTag();
-            claim.putUUID("Player", player);
+            claim.store("Player", UUIDUtil.CODEC, player);
             claims.add(claim);
         }
         tag.put("Claims", claims);
@@ -117,7 +120,7 @@ public final class HiddenRetreatMaidData extends SavedData {
         for (StructureOwner owner : structureOwners) {
             CompoundTag structure = new CompoundTag();
             structure.putString("Dimension", owner.dimension.toString());
-            structure.putUUID("Player", owner.player);
+            structure.store("Player", UUIDUtil.CODEC, owner.player);
             structure.putIntArray("Bounds", new int[]{owner.minX, owner.minY, owner.minZ,
                     owner.maxX, owner.maxY, owner.maxZ});
             structures.add(structure);

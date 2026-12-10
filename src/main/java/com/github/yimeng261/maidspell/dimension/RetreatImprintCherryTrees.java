@@ -42,7 +42,7 @@ final class RetreatImprintCherryTrees {
 
     RetreatImprintCherryTrees(ServerLevel source, BoundingBox core, int foundation) {
         this.source = source;
-        minY = Math.max(source.getMinBuildHeight(), core.minY() - foundation);
+        minY = Math.max(source.getMinY(), core.minY() - foundation);
         maxY = core.maxY();
         copied = new BoundingBox(core.minX(), minY, core.minZ(), core.maxX(), maxY, core.maxZ());
     }
@@ -64,7 +64,7 @@ final class RetreatImprintCherryTrees {
     }
 
     private void scanColumn(int x, int z) {
-        if (scanChunk == null || scanChunk.getPos().x != (x >> 4) || scanChunk.getPos().z != (z >> 4)) {
+        if (scanChunk == null || scanChunk.getPos().x() != (x >> 4) || scanChunk.getPos().z() != (z >> 4)) {
             scanChunk = source.getChunk(x >> 4, z >> 4);
             LevelChunkSection[] sections = scanChunk.getSections();
             if (cherrySections == null) {
@@ -157,7 +157,7 @@ final class RetreatImprintCherryTrees {
             int y = BlockPos.getY(position);
             minY = Math.min(minY, y);
             maxY = Math.max(maxY, y);
-            columns.computeIfAbsent(ChunkPos.asLong(BlockPos.getX(position), BlockPos.getZ(position)),
+            columns.computeIfAbsent(ChunkPos.pack(BlockPos.getX(position), BlockPos.getZ(position)),
                     ignored -> new Int2ObjectOpenHashMap<>()).put(y, blocks.get(position));
         }
         blocks.clear();
@@ -170,7 +170,7 @@ final class RetreatImprintCherryTrees {
     }
 
     Int2ObjectOpenHashMap<BlockState> column(int x, int z) {
-        return columns.get(ChunkPos.asLong(x, z));
+        return columns.get(ChunkPos.pack(x, z));
     }
 
     int minY() {

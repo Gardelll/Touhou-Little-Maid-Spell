@@ -3,13 +3,14 @@ package com.github.yimeng261.maidspell.entity;
 import com.github.yimeng261.maidspell.sound.MaidSpellSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +20,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -136,8 +139,11 @@ public class WindSeekingBellEntity extends Entity {
     }
 
     @Override
-    public void lerpMotion(double x, double y, double z) {
-        this.setDeltaMovement(x, y, z);
+    public void lerpMotion(@NotNull Vec3 movement) {
+        this.setDeltaMovement(movement);
+        double x = movement.x;
+        double y = movement.y;
+        double z = movement.z;
         if (this.xRotO == 0.0F && this.yRotO == 0.0F) {
             double d0 = Math.sqrt(x * x + z * z);
             this.setYRot((float) (Mth.atan2(x, z) * 180.0F / (float) Math.PI));
@@ -184,7 +190,7 @@ public class WindSeekingBellEntity extends Entity {
         }
 
         // 樱花粒子（客户端，与 EyeOfEnder 粒子位置逻辑一致）
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             for (int i = 0; i < 4; i++) {
                 this.level().addParticle(
                         ParticleTypes.CHERRY_LEAVES,
@@ -196,7 +202,7 @@ public class WindSeekingBellEntity extends Entity {
             }
         }
 
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setPos(d0, d1, d2);
             HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
             this.life++;
@@ -243,7 +249,7 @@ public class WindSeekingBellEntity extends Entity {
 
         Player currentPlayer = this.getPlayer();
         if (currentPlayer != null) {
-            currentPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 1));
+            currentPlayer.addEffect(new MobEffectInstance(MobEffects.SPEED, 1200, 1));
             if (currentPlayer.isCreative()) {
                 currentPlayer.teleportTo(this.aX, this.aY, this.aZ);
             }
@@ -268,42 +274,39 @@ public class WindSeekingBellEntity extends Entity {
     }
 
     @Override
-    public void addAdditionalSaveData(@NotNull CompoundTag compound) {
+    protected void addAdditionalSaveData(@NotNull ValueOutput output) {
         ItemStack item = this.getItemRaw();
         if (!item.isEmpty()) {
-            compound.put("Item", item.save(this.registryAccess()));
+            output.store("Item", ItemStack.CODEC, item);
         }
-        compound.putDouble("TargetX", this.targetX);
-        compound.putDouble("TargetY", this.targetY);
-        compound.putDouble("TargetZ", this.targetZ);
-        compound.putDouble("AX", this.aX);
-        compound.putDouble("AY", this.aY);
-        compound.putDouble("AZ", this.aZ);
-        compound.putInt("Life", this.life);
-
-        // 保存玩家UUID
-        if (this.playerUUID != null) {
-            compound.putUUID("PlayerUUID", this.playerUUID);
-        }
+        output.putDouble("TargetX", this.targetX);
+        output.putDouble("TargetY", this.targetY);
+        output.putDouble("TargetZ", this.targetZ);
+        output.putDouble("AX", this.aX);
+        output.putDouble("AY", this.aY);
+        output.putDouble("AZ", this.aZ);
+        output.putInt("Life", this.life);
+        output.storeNullable("PlayerUUID", UUIDUtil.CODEC, this.playerUUID);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        ItemStack item = ItemStack.parseOptional(this.registryAccess(), compound.getCompound("Item"));
-        this.setItem(item);
-        this.targetX = compound.getDouble("TargetX");
-        this.targetY = compound.getDouble("TargetY");
-        this.targetZ = compound.getDouble("TargetZ");
-        this.aX = compound.getDouble("AX");
-        this.aY = compound.getDouble("AY");
-        this.aZ = compound.getDouble("AZ");
-        this.life = compound.getInt("Life");
+    protected void readAdditionalSaveData(@NotNull ValueInput input) {
+        this.setItem(input.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY));
+        this.targetX = input.getDoubleOr("TargetX", 0.0D);
+        this.targetY = input.getDoubleOr("TargetY", 0.0D);
+        this.targetZ = input.getDoubleOr("TargetZ", 0.0D);
+        this.aX = input.getDoubleOr("AX", 0.0D);
+        this.aY = input.getDoubleOr("AY", 0.0D);
+        this.aZ = input.getDoubleOr("AZ", 0.0D);
+        this.life = input.getIntOr("Life", 0);
         syncTargetData();
+        input.read("PlayerUUID", UUIDUtil.CODEC).ifPresent(uuid -> this.playerUUID = uuid);
+    }
 
-        // 加载玩家UUID
-        if (compound.hasUUID("PlayerUUID")) {
-            this.playerUUID = compound.getUUID("PlayerUUID");
-        }
+    /** 飞行中的铃不受任何伤害 */
+    @Override
+    public boolean hurtServer(@NotNull ServerLevel level, @NotNull DamageSource source, float damage) {
+        return false;
     }
 
     @Override

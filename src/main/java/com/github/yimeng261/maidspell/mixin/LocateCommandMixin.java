@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.commands.LocateCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -32,8 +32,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LocateCommand.class)
 public class LocateCommandMixin {
     @Unique
-    private static final ResourceLocation HIDDEN_RETREAT_ID =
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat");
+    private static final Identifier HIDDEN_RETREAT_ID =
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat");
 
     @Unique
     private static final DynamicCommandExceptionType ERROR_STRUCTURE_INVALID =
@@ -46,9 +46,9 @@ public class LocateCommandMixin {
             CallbackInfoReturnable<Integer> cir) throws CommandSyntaxException {
         var key = structure.unwrap().left();
         if (key.isPresent()) {
-            ResourceLocation structureId = key.get().location();
+            Identifier structureId = key.get().identifier();
             if (HIDDEN_RETREAT_ID.equals(structureId)) {
-                ResourceLocation dimId = source.getLevel().dimension().location();
+                Identifier dimId = source.getLevel().dimension().identifier();
                 if (!TheRetreatDimension.isRetreatDimension(dimId)) {
                     if (RetreatImprintSites.nearest(source.getLevel(), BlockPos.containing(source.getPosition())) == null) {
                         throw ERROR_STRUCTURE_INVALID.create(structureId.toString());

@@ -36,6 +36,6 @@ public class PottedScarletZhuhuaBlock extends FlowerPotBlock implements EntityBl
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : ScarletZhuhuaBlockEntity.createTicker(type);
+        return level.isClientSide() ? null : ScarletZhuhuaBlockEntity.createTicker(type);
     }
 }

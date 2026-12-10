@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -46,15 +46,15 @@ import java.util.concurrent.CompletableFuture;
 @EventBusSubscriber(modid = MaidSpellMod.MOD_ID)
 public class TheRetreatDimension {
     private static final String PRIVATE_RETREAT_PREFIX = "the_retreat_";
-    private static final ResourceLocation SHARED_RETREAT_LOCATION =
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
+    private static final Identifier SHARED_RETREAT_LOCATION =
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
 
     // 估算点比估算地表高 5 格，再留出噪声误差的余量
     private static final int MAX_GROUND_SEARCH_DEPTH = 16;
 
-    // 玩家换维度时不会套用 DimensionTransition 的速度，要自己清掉，免得带着原维度的下落速度和距离落地
-    private static final DimensionTransition.PostDimensionTransition RESET_MOTION_AFTER_TELEPORT =
-            DimensionTransition.PLACE_PORTAL_TICKET.then(entity -> {
+    // 玩家换维度时不会套用 TeleportTransition 的速度，要自己清掉，免得带着原维度的下落速度和距离落地
+    private static final TeleportTransition.PostTeleportTransition RESET_MOTION_AFTER_TELEPORT =
+            TeleportTransition.PLACE_PORTAL_TICKET.then(entity -> {
                 entity.setDeltaMovement(Vec3.ZERO);
                 entity.resetFallDistance();
             });
@@ -66,7 +66,7 @@ public class TheRetreatDimension {
     public static ResourceKey<Level> getPlayerRetreatDimension(UUID playerUUID) {
         return ResourceKey.create(
                 Registries.DIMENSION,
-                ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, PRIVATE_RETREAT_PREFIX + playerUUID.toString().replace("-", "_"))
+                Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, PRIVATE_RETREAT_PREFIX + playerUUID.toString().replace("-", "_"))
         );
     }
 
@@ -75,24 +75,24 @@ public class TheRetreatDimension {
         return ResourceKey.create(Registries.DIMENSION, SHARED_RETREAT_LOCATION);
     }
 
-    public static boolean isRetreatDimension(ResourceLocation dimensionLocation) {
+    public static boolean isRetreatDimension(Identifier dimensionLocation) {
         return isSharedRetreatDimension(dimensionLocation)
                 || isPrivateRetreatDimension(dimensionLocation);
     }
 
     /** 是否为共享归隐之地。 */
-    public static boolean isSharedRetreatDimension(ResourceLocation dimensionLocation) {
+    public static boolean isSharedRetreatDimension(Identifier dimensionLocation) {
         return SHARED_RETREAT_LOCATION.equals(dimensionLocation);
     }
 
     /** 是否为以玩家 UUID 命名的独立归隐之地，路径形如 {@code the_retreat_<下划线分隔的 uuid>}。 */
-    public static boolean isPrivateRetreatDimension(ResourceLocation dimensionLocation) {
+    public static boolean isPrivateRetreatDimension(Identifier dimensionLocation) {
         return privateRetreatOwner(dimensionLocation) != null;
     }
 
     /** 独立归隐之地名字里的玩家 UUID；不是独立归隐之地时返回 null。 */
     @Nullable
-    public static UUID privateRetreatOwner(ResourceLocation dimensionLocation) {
+    public static UUID privateRetreatOwner(Identifier dimensionLocation) {
         if (!MaidSpellMod.MOD_ID.equals(dimensionLocation.getNamespace())
                 || !dimensionLocation.getPath().startsWith(PRIVATE_RETREAT_PREFIX)) {
             return null;
@@ -112,7 +112,7 @@ public class TheRetreatDimension {
     }
 
     /** 任务里写死的是共享归隐之地时，匹配所有归隐之地；其余维度仍要求完全一致。 */
-    public static boolean matchesTaskDimension(ResourceLocation required, ResourceLocation actual) {
+    public static boolean matchesTaskDimension(Identifier required, Identifier actual) {
         return required.equals(actual)
                 || isSharedRetreatDimension(required) && isPrivateRetreatDimension(actual);
     }
@@ -122,7 +122,7 @@ public class TheRetreatDimension {
      * @param player 要传送的玩家
      */
     public static void teleportToRetreat(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) return;
 
         ServerLevel retreatLevel = PlayerRetreatManager.getLoadedPlayerRetreat(server, player.getUUID());
@@ -142,7 +142,7 @@ public class TheRetreatDimension {
      */
     public static CompletableFuture<Boolean> teleportToRetreat(ServerPlayer player, ServerLevel retreatLevel, BlockPos targetPos) {
         CompletableFuture<Boolean> entered = new CompletableFuture<>();
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             entered.complete(false);
             return entered;
@@ -160,13 +160,13 @@ public class TheRetreatDimension {
                         // 查找安全位置
                         BlockPos safePos = findSafePositionLoaded(retreatLevel, targetPos);
 
-                        // 使用 DimensionTransition 传送玩家（NeoForge 1.21 API）
-                        DimensionTransition transition = new DimensionTransition(
+                        // 使用 TeleportTransition 传送玩家
+                        TeleportTransition transition = new TeleportTransition(
                                 retreatLevel, safePos.getCenter(), Vec3.ZERO,
                                 player.getYRot(), player.getXRot(),
                                 RESET_MOTION_AFTER_TELEPORT
                         );
-                        player.changeDimension(transition);
+                        player.teleport(transition);
 
                         MaidSpellMod.LOGGER.info("Teleported player {} to retreat dimension at {}",
                                 player.getName().getString(), safePos);
@@ -187,7 +187,7 @@ public class TheRetreatDimension {
      * @param player 要传送的玩家
      */
     public static void teleportFromRetreat(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) return;
 
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
@@ -203,13 +203,13 @@ public class TheRetreatDimension {
                     // 查找安全位置
                     BlockPos safePos = findSafePositionLoaded(overworld, targetPos);
 
-                    // 使用 DimensionTransition 传送玩家（NeoForge 1.21 API）
-                    DimensionTransition transition = new DimensionTransition(
+                    // 使用 TeleportTransition 传送玩家
+                    TeleportTransition transition = new TeleportTransition(
                             overworld, safePos.getCenter(), Vec3.ZERO,
                             player.getYRot(), player.getXRot(),
                             RESET_MOTION_AFTER_TELEPORT
                     );
-                    player.changeDimension(transition);
+                    player.teleport(transition);
 
                     MaidSpellMod.LOGGER.info("Teleported player {} from retreat dimension to overworld at {}",
                             player.getName().getString(), safePos);
@@ -228,7 +228,7 @@ public class TheRetreatDimension {
      * 检查玩家是否在归隐之地维度
      */
     public static boolean isInRetreat(Entity entity) {
-        return isRetreatDimension(entity.level().dimension().location());
+        return isRetreatDimension(entity.level().dimension().identifier());
     }
 
     /**
@@ -246,12 +246,12 @@ public class TheRetreatDimension {
      * @return CompletableFuture，完成时返回区块是否成功加载
      */
     private static CompletableFuture<Boolean> loadChunkAsync(ServerLevel level, BlockPos pos) {
-        ChunkPos chunkPos = new ChunkPos(pos);
+        ChunkPos chunkPos = ChunkPos.containing(pos);
 
         // 使用Minecraft的异步区块加载API
         return level.getChunkSource().getChunkFuture(
-                chunkPos.x,
-                chunkPos.z,
+                chunkPos.x(),
+                chunkPos.z(),
                 ChunkStatus.FULL,
                 true
         ).thenApply(result -> {
@@ -297,11 +297,11 @@ public class TheRetreatDimension {
             // 估算点落在方块里（地形被改过、有建筑）或下方没有可站的地面时按高度图取地表
             int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, targetPos.getX(), targetPos.getZ());
             BlockPos surface = new BlockPos(targetPos.getX(), surfaceY, targetPos.getZ());
-            if (surfaceY > level.getMinBuildHeight() && isSafeStandingPosition(level, surface)) {
+            if (surfaceY > level.getMinY() && isSafeStandingPosition(level, surface)) {
                 return surface;
             }
             // 地表高过默认平台高度时把平台抬到地表，免得平台埋进山体
-            if (surfaceY > level.getMinBuildHeight() && !level.isOutsideBuildHeight(surfaceY + 1)) {
+            if (surfaceY > level.getMinY() && !level.isOutsideBuildHeight(surfaceY + 1)) {
                 platformY = Math.max(platformY, surfaceY);
             }
         } catch (Exception e) {
@@ -317,8 +317,8 @@ public class TheRetreatDimension {
      * 在单列上二分 depth 噪声估算地表高度，开销 O(logH)，不扫描方块也不查高度图。
      */
     private static int estimateSurfaceHeight(DensityFunction depthFn, int x, int z, ServerLevel level) {
-        int lo = level.getMinBuildHeight();
-        int hi = level.getMaxBuildHeight();
+        int lo = level.getMinY();
+        int hi = level.getMaxY() + 1;
 
         while (hi - lo > 2) {
             int mid = lo + ((hi - lo) >> 1);
@@ -351,7 +351,7 @@ public class TheRetreatDimension {
     }
 
     private static boolean isSafeStandingPosition(ServerLevel level, BlockPos pos) {
-        if (pos.getY() <= level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight() - 1) {
+        if (pos.getY() <= level.getMinY() || pos.getY() >= level.getMaxY()) {
             return false;
         }
 
@@ -384,7 +384,7 @@ public class TheRetreatDimension {
      */
     private static BlockPos createSafePlatform(ServerLevel level, BlockPos pos) {
         BlockPos safePos = pos;
-        int maxY = level.getMaxBuildHeight();
+        int maxY = level.getMaxY() + 1;
         while (safePos.getY() < maxY
                 && (!canSafelyClearHeadroom(level, safePos) || !canSafelyClearHeadroom(level, safePos.above()))) {
             safePos = safePos.above();
@@ -435,7 +435,7 @@ public class TheRetreatDimension {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel serverLevel) {
-            ResourceLocation dimensionLocation = serverLevel.dimension().location();
+            Identifier dimensionLocation = serverLevel.dimension().identifier();
             if (isRetreatDimension(dimensionLocation)) {
                 RetreatManager.unregisterDimension(serverLevel.dimension());
                 MaidSpellMod.LOGGER.info("Unloading retreat dimension: {}", dimensionLocation);

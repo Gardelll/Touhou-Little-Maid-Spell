@@ -2,7 +2,7 @@ package com.github.yimeng261.maidspell.block.entity;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -28,9 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SuppressionStoneBlockEntity extends BlockEntity {
 
     /** 按维度存储已加载镇石坐标（防止重复加载/卸载时计数失衡）。 */
-    private static final Map<ResourceLocation, Set<BlockPos>> ACTIVE_STONES = new ConcurrentHashMap<>();
+    private static final Map<Identifier, Set<BlockPos>> ACTIVE_STONES = new ConcurrentHashMap<>();
     /** 按维度存储被镇石覆盖的区块引用计数，供刷怪热路径 O(1) 查询。 */
-    private static final Map<ResourceLocation, Map<Long, Integer>> SUPPRESSED_CHUNKS = new ConcurrentHashMap<>();
+    private static final Map<Identifier, Map<Long, Integer>> SUPPRESSED_CHUNKS = new ConcurrentHashMap<>();
 
     /** 检测范围：以镇石所在区块为中心，向四周各延伸 CHUNK_RANGE 个区块。 */
     private static final int CHUNK_RANGE = 3;
@@ -43,7 +43,7 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level != null && !level.isClientSide()) {
-            registerStone(level.dimension().location(), worldPosition.immutable());
+            registerStone(level.dimension().identifier(), worldPosition.immutable());
         }
     }
 
@@ -54,11 +54,11 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
         BlockPos currentPos = worldPosition;
         super.setRemoved();
         if (currentLevel != null && !currentLevel.isClientSide()) {
-            unregisterStone(currentLevel.dimension().location(), currentPos);
+            unregisterStone(currentLevel.dimension().identifier(), currentPos);
         }
     }
 
-    private static synchronized void registerStone(ResourceLocation dimKey, BlockPos pos) {
+    private static synchronized void registerStone(Identifier dimKey, BlockPos pos) {
         Set<BlockPos> stones = ACTIVE_STONES.computeIfAbsent(dimKey, k -> ConcurrentHashMap.newKeySet());
         if (!stones.add(pos)) {
             return;
@@ -68,13 +68,13 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
         int centerZ = pos.getZ() >> 4;
         for (int dx = -CHUNK_RANGE; dx <= CHUNK_RANGE; dx++) {
             for (int dz = -CHUNK_RANGE; dz <= CHUNK_RANGE; dz++) {
-                long chunkKey = ChunkPos.asLong(centerX + dx, centerZ + dz);
+                long chunkKey = ChunkPos.pack(centerX + dx, centerZ + dz);
                 chunks.merge(chunkKey, 1, Integer::sum);
             }
         }
     }
 
-    private static synchronized void unregisterStone(ResourceLocation dimKey, BlockPos pos) {
+    private static synchronized void unregisterStone(Identifier dimKey, BlockPos pos) {
         Set<BlockPos> stones = ACTIVE_STONES.get(dimKey);
         if (stones == null || !stones.remove(pos)) {
             return;
@@ -90,7 +90,7 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
         int centerZ = pos.getZ() >> 4;
         for (int dx = -CHUNK_RANGE; dx <= CHUNK_RANGE; dx++) {
             for (int dz = -CHUNK_RANGE; dz <= CHUNK_RANGE; dz++) {
-                long chunkKey = ChunkPos.asLong(centerX + dx, centerZ + dz);
+                long chunkKey = ChunkPos.pack(centerX + dx, centerZ + dz);
                 chunks.computeIfPresent(chunkKey, (ignored, count) -> count <= 1 ? null : count - 1);
             }
         }
@@ -111,11 +111,11 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
         } else {
             return false;
         }
-        Map<Long, Integer> chunks = SUPPRESSED_CHUNKS.get(level.dimension().location());
+        Map<Long, Integer> chunks = SUPPRESSED_CHUNKS.get(level.dimension().identifier());
         if (chunks == null || chunks.isEmpty()) {
             return false;
         }
-        long chunkKey = ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
+        long chunkKey = ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4);
         Integer count = chunks.get(chunkKey);
         return count != null && count > 0;
     }
@@ -123,7 +123,7 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
     /**
      * 获取当前已加载的镇石数量（调试用）
      */
-    public static int getActiveStoneCount(ResourceLocation dimKey) {
+    public static int getActiveStoneCount(Identifier dimKey) {
         Set<BlockPos> positions = ACTIVE_STONES.get(dimKey);
         return positions == null ? 0 : positions.size();
     }
@@ -133,7 +133,7 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
         SUPPRESSED_CHUNKS.clear();
     }
 
-    public static synchronized void clearDimension(ResourceLocation dimKey) {
+    public static synchronized void clearDimension(Identifier dimKey) {
         ACTIVE_STONES.remove(dimKey);
         SUPPRESSED_CHUNKS.remove(dimKey);
     }
@@ -141,7 +141,7 @@ public class SuppressionStoneBlockEntity extends BlockEntity {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel serverLevel) {
-            clearDimension(serverLevel.dimension().location());
+            clearDimension(serverLevel.dimension().identifier());
         }
     }
 

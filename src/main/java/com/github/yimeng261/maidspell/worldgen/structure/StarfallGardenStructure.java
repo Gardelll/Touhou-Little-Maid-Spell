@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -136,7 +137,7 @@ public class StarfallGardenStructure extends Structure {
         if (server == null || server.overworld() == null) {
             return BlockPos.ZERO;
         }
-        return server.overworld().getSharedSpawnPos();
+        return server.overworld().getRespawnData().pos();
     }
 
     @Override
@@ -192,8 +193,8 @@ public class StarfallGardenStructure extends Structure {
 
         // floorY 是起始件「最底层该占的那一格」。空岛就是在它上面再加 heightOffset 格空气：
         // 拼图把底层放在 startPos.getY() - 1，所以这里给的是底层本身，不是底层之上。
-        int minBuildY = context.heightAccessor().getMinBuildHeight();
-        int maxBuildY = Math.max(minBuildY, context.heightAccessor().getMaxBuildHeight() - MAX_STRUCTURE_HEIGHT);
+        int minBuildY = context.heightAccessor().getMinY();
+        int maxBuildY = Math.max(minBuildY, context.heightAccessor().getMaxY() + 1 - MAX_STRUCTURE_HEIGHT);
         int floorY = Mth.clamp(surface + this.heightOffset, minBuildY, maxBuildY);
 
         // GROUND_LEVEL_DELTA 的账没变：传进去的 Y 加回这 1，最底层才正好落在 floorY（见字段注释）。
@@ -206,7 +207,7 @@ public class StarfallGardenStructure extends Structure {
                 startPos,
                 false,
                 Optional.empty(),
-                this.maxDistanceFromCenter,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter),
                 PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO,
                 LiquidSettings.APPLY_WATERLOGGING
@@ -227,13 +228,14 @@ public class StarfallGardenStructure extends Structure {
      * 不能在那里占用；手动 /place structure 同样计入一座。抢占规则见 {@link StarfallGardenData#tryMarkPlaced}。
      */
     @Override
-    public @NotNull StructureStart generate(RegistryAccess registryAccess, ChunkGenerator chunkGenerator,
+    public @NotNull StructureStart generate(Holder<Structure> selected, ResourceKey<Level> dimension,
+                                           RegistryAccess registryAccess, ChunkGenerator chunkGenerator,
                                            BiomeSource biomeSource, RandomState randomState,
                                            StructureTemplateManager templateManager, long seed, ChunkPos chunkPos,
                                            int references, LevelHeightAccessor heightAccessor,
                                            Predicate<Holder<Biome>> validBiome) {
         // 星落之庭不限制具体生物群系；结构的生物群系标签只用来让结构集进入主世界生成状态。
-        StructureStart start = computeStart(registryAccess, chunkGenerator, biomeSource, randomState,
+        StructureStart start = computeStart(selected, dimension, registryAccess, chunkGenerator, biomeSource, randomState,
                 templateManager, seed, chunkPos, references, heightAccessor, holder -> true);
         if (start.isValid() && !StarfallGardenData.tryMarkPlaced(start.getBoundingBox().getCenter())) {
             return StructureStart.INVALID_START;
@@ -245,12 +247,13 @@ public class StarfallGardenStructure extends Structure {
      * 按世界生成的同一套落点算出结构起点，不占名额。补生成用它选点，
      * 两条路落点一致；通过区块预算检查后再由补生成自己占名额。
      */
-    public @NotNull StructureStart computeStart(RegistryAccess registryAccess, ChunkGenerator chunkGenerator,
+    public @NotNull StructureStart computeStart(Holder<Structure> selected, ResourceKey<Level> dimension,
+                                                RegistryAccess registryAccess, ChunkGenerator chunkGenerator,
                                                 BiomeSource biomeSource, RandomState randomState,
                                                 StructureTemplateManager templateManager, long seed, ChunkPos chunkPos,
                                                 int references, LevelHeightAccessor heightAccessor,
                                                 Predicate<Holder<Biome>> validBiome) {
-        return super.generate(registryAccess, chunkGenerator, biomeSource, randomState,
+        return super.generate(selected, dimension, registryAccess, chunkGenerator, biomeSource, randomState,
                 templateManager, seed, chunkPos, references, heightAccessor, validBiome);
     }
 

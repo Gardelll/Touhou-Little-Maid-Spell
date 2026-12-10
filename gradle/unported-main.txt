@@ -4,43 +4,6 @@
 com/github/yimeng261/maidspell/client/model/BlackFramedGlassModel.java
 com/github/yimeng261/maidspell/client/renderer/entity/WindSeekingBellRenderer.java
 
-# 世界
-com/github/yimeng261/maidspell/block/**
-com/github/yimeng261/maidspell/compat/touhou_little_maid/HiddenRetreatMaidRegistry.java
-com/github/yimeng261/maidspell/compat/touhou_little_maid/StellarWitchStarterMaid.java
-com/github/yimeng261/maidspell/crafting/**
-com/github/yimeng261/maidspell/debug/HiddenRetreatMaidCommand.java
-com/github/yimeng261/maidspell/dimension/**
-com/github/yimeng261/maidspell/entity/**
-com/github/yimeng261/maidspell/event/MaidSuppressionEvents.java
-com/github/yimeng261/maidspell/item/block/**
-com/github/yimeng261/maidspell/item/common/NebulaCoreItem.java
-com/github/yimeng261/maidspell/item/common/RetreatImprintItem.java
-com/github/yimeng261/maidspell/item/common/StarglintMaterialItem.java
-com/github/yimeng261/maidspell/item/common/StarwatchCompassItem.java
-com/github/yimeng261/maidspell/item/common/WindSeekingBell/**
-com/github/yimeng261/maidspell/loot/**
-com/github/yimeng261/maidspell/mixin/BasaltColumnsFeatureMixin.java
-com/github/yimeng261/maidspell/mixin/BasaltPillarFeatureMixin.java
-com/github/yimeng261/maidspell/mixin/ChunkGeneratorMixin.java
-com/github/yimeng261/maidspell/mixin/DeltaFeatureMixin.java
-com/github/yimeng261/maidspell/mixin/JigsawPlacerMixin.java
-com/github/yimeng261/maidspell/mixin/LocateCommandMixin.java
-com/github/yimeng261/maidspell/mixin/MinecraftServerMixin.java
-com/github/yimeng261/maidspell/mixin/NoiseBasedChunkGeneratorCarverMixin.java
-com/github/yimeng261/maidspell/mixin/RandomStateMixin.java
-com/github/yimeng261/maidspell/mixin/SpringFeatureMixin.java
-com/github/yimeng261/maidspell/mixin/StructureTemplateManagerMixin.java
-com/github/yimeng261/maidspell/mixin/StructureTemplateMixin.java
-com/github/yimeng261/maidspell/mixin/WorldCarverMixin.java
-com/github/yimeng261/maidspell/mixin/accessor/StructureManagerAccessor.java
-com/github/yimeng261/maidspell/mixin/explorerscompass/**
-com/github/yimeng261/maidspell/mixin/ftbquests/**
-com/github/yimeng261/maidspell/mixin/tlm/EntityMaidStructureSpawnMixin.java
-com/github/yimeng261/maidspell/sound/**
-com/github/yimeng261/maidspell/worldgen/**
-
 # 饰品
-com/github/yimeng261/maidspell/utils/DelayedServerTasks.java
 com/github/yimeng261/maidspell/mixin/ServerLevelMixin.java
 com/github/yimeng261/maidspell/mixin/tlm/AltarRecipeSerializerMixin.java

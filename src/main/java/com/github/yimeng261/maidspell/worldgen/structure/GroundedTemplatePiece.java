@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -54,7 +55,7 @@ public class GroundedTemplatePiece extends PoolElementStructurePiece {
     public GroundedTemplatePiece(StructurePieceSerializationContext context, CompoundTag tag) {
         super(context, tag);
         this.templateManager = context.structureTemplateManager();
-        this.foundationDepth = tag.getInt(FOUNDATION_DEPTH);
+        this.foundationDepth = tag.getIntOr(FOUNDATION_DEPTH, 0);
     }
 
     @Override
@@ -73,7 +74,7 @@ public class GroundedTemplatePiece extends PoolElementStructurePiece {
                             @NotNull ChunkGenerator generator, @NotNull RandomSource random, @NotNull BoundingBox chunkBox,
                             @NotNull ChunkPos chunkPos, @NotNull BlockPos pivot) {
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
-        boolean nether = level.dimensionType().ultraWarm();
+        boolean nether = level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pivot);
         Map<BlockState, Integer> fills = new HashMap<>();
         Map<BlockState, Integer> surfaces = new HashMap<>();
         List<StructureTemplate.StructureBlockInfo> carved = new ArrayList<>();

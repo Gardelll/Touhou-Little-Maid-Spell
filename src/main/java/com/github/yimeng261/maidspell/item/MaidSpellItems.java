@@ -25,10 +25,25 @@ import com.github.yimeng261.maidspell.item.bauble.staranchorPearl.StaranchorPear
 import com.github.yimeng261.maidspell.item.bauble.transmogNecklace.TransmogNecklace;
 import com.github.yimeng261.maidspell.item.bauble.woundRimeBlade.WoundRimeBlade;
 import com.github.yimeng261.maidspell.item.common.OwnerClearTool;
+import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
+import com.github.yimeng261.maidspell.item.block.JingxuYoulanItem;
+import com.github.yimeng261.maidspell.item.block.ScarletZhuhuaItem;
+import com.github.yimeng261.maidspell.item.block.StarGlowFlowerClusterItem;
+import com.github.yimeng261.maidspell.item.block.SuppressionStoneItem;
+import com.github.yimeng261.maidspell.item.block.YueLinglanItem;
+import com.github.yimeng261.maidspell.item.common.NebulaCoreItem;
+import com.github.yimeng261.maidspell.item.common.RetreatImprintItem;
+import com.github.yimeng261.maidspell.item.common.StarwatchCompassItem;
+import com.github.yimeng261.maidspell.item.common.WindSeekingBell.WindSeekingBell;
 import com.github.yimeng261.maidspell.item.taskIcon.FarTaskIcon;
 import com.github.yimeng261.maidspell.item.taskIcon.MeleeTaskIcon;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -66,6 +81,37 @@ public class MaidSpellItems {
     // 管理员工具
     public static final DeferredItem<Item> OWNER_CLEAR_TOOL = ITEMS.register("owner_clear_tool", OwnerClearTool::new);
 
+    // 星云核心：隐世樱花树战利品箱里的稀有材料
+    public static final DeferredItem<Item> NEBULA_CORE = ITEMS.register("nebula_core", NebulaCoreItem::new);
+
+    // 寻风之铃
+    public static final DeferredItem<Item> WIND_SEEKING_BELL = ITEMS.register("wind_seeking_bell", WindSeekingBell::new);
+    public static final DeferredItem<Item> RETREAT_IMPRINT = ITEMS.register("retreat_imprint", RetreatImprintItem::new);
+
+    // 观星罗盘：在末地指向星途终岸
+    public static final DeferredItem<Item> STARWATCH_COMPASS = ITEMS.register("starwatch_compass", StarwatchCompassItem::new);
+
+    // 星途终岸与星之魔女战斗曲的音乐唱片，曲目由 jukebox_song 数据定义。
+    public static final DeferredItem<Item> MUSIC_DISC_STELLAR_ENDSHORE =
+        ITEMS.register("music_disc_stellar_endshore", id -> new Item(musicDiscProperties(id, "stellar_endshore")));
+    public static final DeferredItem<Item> MUSIC_DISC_CONCERTO_NO_10_B_MINOR =
+        ITEMS.register("music_disc_concerto_no_10_b_minor", id -> new Item(musicDiscProperties(id, "concerto_no_10_b_minor")));
+
+    public static final DeferredItem<Item> SCARLET_ZHUHUA = ITEMS.register("scarlet_zhuhua",
+        id -> new ScarletZhuhuaItem(MaidSpellBlocks.SCARLET_ZHUHUA.get(), id));
+    public static final DeferredItem<Item> YUE_LINGLAN = ITEMS.register("yue_linglan",
+        id -> new YueLinglanItem(MaidSpellBlocks.YUE_LINGLAN.get(), id));
+    public static final DeferredItem<Item> JINGXU_YOULAN = ITEMS.register("jingxu_youlan",
+        id -> new JingxuYoulanItem(MaidSpellBlocks.JINGXU_YOULAN.get(), id));
+    public static final DeferredItem<Item> STAR_GLOW_FLOWER_CLUSTER = ITEMS.register("star_glow_flower_cluster",
+        id -> new StarGlowFlowerClusterItem(MaidSpellBlocks.STAR_GLOW_FLOWER_CLUSTER.get(), id));
+    public static final DeferredItem<Item> SUPPRESSION_STONE = ITEMS.register("suppression_stone",
+        id -> new SuppressionStoneItem(MaidSpellBlocks.SUPPRESSION_STONE.get(), id));
+    public static final DeferredItem<Item> BLACK_FRAMED_GLASS = ITEMS.register("black_framed_glass",
+        id -> new BlockItem(MaidSpellBlocks.BLACK_FRAMED_GLASS.get(), new Item.Properties()
+            .setId(ResourceKey.create(Registries.ITEM, id))
+            .useBlockDescriptionPrefix()));
+
     // 任务图标物品
     public static final DeferredItem<Item> MELEE_TASK_ICON = ITEMS.register("melee_task_icon", MeleeTaskIcon::new);
     public static final DeferredItem<Item> FAR_TASK_ICON = ITEMS.register("far_task_icon", FarTaskIcon::new);
@@ -75,6 +121,14 @@ public class MaidSpellItems {
      */
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
+    }
+
+    private static Item.Properties musicDiscProperties(Identifier id, String song) {
+        return new Item.Properties()
+            .setId(ResourceKey.create(Registries.ITEM, id))
+            .stacksTo(1).rarity(Rarity.RARE)
+            .jukeboxPlayable(ResourceKey.create(Registries.JUKEBOX_SONG,
+                Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, song)));
     }
 
     public static String itemDesc(DeferredItem<Item> item) {

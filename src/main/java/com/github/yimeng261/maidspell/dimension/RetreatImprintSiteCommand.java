@@ -22,7 +22,7 @@ public final class RetreatImprintSiteCommand {
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("maidspell_retreat_imprint").requires(source -> source.hasPermission(2))
+        event.getDispatcher().register(Commands.literal("maidspell_retreat_imprint").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("register_legacy")
                         .then(Commands.argument("from", BlockPosArgument.blockPos())
                                 .then(Commands.argument("to", BlockPosArgument.blockPos()).executes(context -> {

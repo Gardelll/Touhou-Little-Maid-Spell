@@ -6,11 +6,15 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.crafting.ICustomIngredient;
 import net.neoforged.neoforge.common.crafting.IngredientType;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.stream.Stream;
 
@@ -30,10 +34,12 @@ public class OptionalModIngredient implements ICustomIngredient {
 
     private final String modId;
     private final Dynamic<?> rawIngredient;
+    /** 模组缺席或内层材料解析不出时为空 */
+    @Nullable
     private final Ingredient ingredient;
     private final boolean modLoaded;
 
-    private OptionalModIngredient(String modId, Dynamic<?> rawIngredient, Ingredient ingredient, boolean modLoaded) {
+    private OptionalModIngredient(String modId, Dynamic<?> rawIngredient, @Nullable Ingredient ingredient, boolean modLoaded) {
         this.modId = modId;
         this.rawIngredient = rawIngredient;
         this.ingredient = ingredient;
@@ -44,33 +50,27 @@ public class OptionalModIngredient implements ICustomIngredient {
         String modId = fields.getFirst();
         Dynamic<?> raw = fields.getSecond();
         if (!ModList.get().isLoaded(modId)) {
-            return DataResult.success(new OptionalModIngredient(modId, raw, Ingredient.EMPTY, false));
+            return DataResult.success(new OptionalModIngredient(modId, raw, null, false));
         }
         // 模组装了但这一版没有该物品（如官方 1.21 版妖怪们的归家没有灵梦的大蝴蝶结）时同样当作缺席
         return DataResult.success(Ingredient.CODEC.parse(raw).result()
                 .map(parsed -> new OptionalModIngredient(modId, raw, parsed, true))
-                .orElseGet(() -> new OptionalModIngredient(modId, raw, Ingredient.EMPTY, false)));
+                .orElseGet(() -> new OptionalModIngredient(modId, raw, null, false)));
     }
 
     @Override
     public boolean test(ItemStack stack) {
-        if (!modLoaded) {
-            return false;
-        }
-        return ingredient.test(stack);
+        return ingredient != null && ingredient.test(stack);
     }
 
     @Override
-    public Stream<ItemStack> getItems() {
-        if (!modLoaded) {
-            return Stream.empty();
-        }
-        return Stream.of(ingredient.getItems());
+    public Stream<Holder<Item>> items() {
+        return ingredient == null ? Stream.empty() : ingredient.items();
     }
 
     @Override
     public boolean isSimple() {
-        return !modLoaded || ingredient.isSimple();
+        return ingredient == null || ingredient.isSimple();
     }
 
     @Override

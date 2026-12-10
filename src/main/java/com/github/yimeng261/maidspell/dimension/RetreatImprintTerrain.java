@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import net.minecraft.core.UUIDUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
@@ -8,14 +9,14 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
@@ -36,7 +38,7 @@ final class RetreatImprintTerrain {
     static final int FOUNDATION = 6;
     private static final int SURFACE_SEARCH_DEPTH = 48;
     private static final TagKey<Block> NATURAL_GROUND = TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "retreat_imprint_ground"));
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "retreat_imprint_ground"));
 
     private final ServerLevel source;
     private final ServerLevel target;
@@ -58,7 +60,7 @@ final class RetreatImprintTerrain {
         this.target = target;
         this.sourceBox = box;
         this.cherryTrees = cherryTrees;
-        this.sourceBottom = Math.max(source.getMinBuildHeight(), box.minY() - FOUNDATION);
+        this.sourceBottom = Math.max(source.getMinY(), box.minY() - FOUNDATION);
         this.dx = destination.getX() - box.getCenter().getX();
         this.dz = destination.getZ() - box.getCenter().getZ();
         leftEdge = new int[box.getZSpan()];
@@ -83,8 +85,8 @@ final class RetreatImprintTerrain {
             offsets[i * 4 + 3] = targetGround(x + dx, box.maxZ() + 2 + dz) - southEdge[x - box.minX()];
         }
         Arrays.sort(offsets);
-        int minShift = target.getMinBuildHeight() - cherryTrees.minY();
-        int maxShift = target.getMaxBuildHeight() - 1 - cherryTrees.maxY();
+        int minShift = target.getMinY() - cherryTrees.minY();
+        int maxShift = target.getMaxY() - cherryTrees.maxY();
         if (minShift > maxShift) {
             throw new RetreatImprint.Refused("height");
         }
@@ -118,7 +120,7 @@ final class RetreatImprintTerrain {
             double weight = blendWeight(distance);
             int edge = sourceEdge(x - dx, z - dz) + dy;
             surface = Mth.clamp((int) Math.round(Mth.lerp(weight, original, edge)),
-                    target.getMinBuildHeight(), target.getMaxBuildHeight() - 1);
+                    target.getMinY(), target.getMaxY());
             surface = groundUnderTree(x - dx, z - dz, surface, tree);
             if (surface != original) {
                 sculptColumn(x, z, original, top, surface, tree, plan);
@@ -133,8 +135,8 @@ final class RetreatImprintTerrain {
             int quartX = QuartPos.fromBlock(x);
             int quartZ = QuartPos.fromBlock(z);
             for (int qy = QuartPos.fromBlock(surface - 8); qy <= QuartPos.fromBlock(surface + 32)
-                    && QuartPos.toBlock(qy) < target.getMaxBuildHeight(); qy++) {
-                if (QuartPos.toBlock(qy) >= target.getMinBuildHeight()) {
+                    && QuartPos.toBlock(qy) < target.getMaxY() + 1; qy++) {
+                if (QuartPos.toBlock(qy) >= target.getMinY()) {
                     Holder<Biome> old = target.getNoiseBiome(quartX, qy, quartZ);
                     if (!old.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE)) {
                         plan.recordBiome(new BlockPos(quartX, qy, quartZ).asLong(), old);
@@ -236,9 +238,9 @@ final class RetreatImprintTerrain {
                 base = Math.min(base, entry.getIntKey());
             }
         }
-        if (base > source.getMinBuildHeight() && base < Integer.MAX_VALUE
+        if (base > source.getMinY() && base < Integer.MAX_VALUE
                 && source.getBlockState(cursor.set(x, base - 1, z)).is(NATURAL_GROUND)) {
-            return Math.max(target.getMinBuildHeight(), base + dy - 1);
+            return Math.max(target.getMinY(), base + dy - 1);
         }
         return surface;
     }
@@ -262,38 +264,37 @@ final class RetreatImprintTerrain {
                 sourceBox.maxX() + 1, sourceBox.maxY() + 1, sourceBox.maxZ() + 1);
         for (EntityMaid maid : source.getEntitiesOfClass(EntityMaid.class, bounds,
                 maid -> maid.isAlive() && sourceBox.isInside(maid.blockPosition())
-                        && (maid.getOwnerUUID() == null || maid.getOwnerUUID().equals(owner)))) {
-            CompoundTag data = new CompoundTag();
-            if (!maid.saveAsPassenger(data)) {
+                        && (maid.getOwnerReference() == null || maid.getOwnerReference().getUUID().equals(owner)))) {
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, source.registryAccess());
+            if (!maid.saveAsPassenger(output)) {
                 throw new RetreatImprint.Refused("maid_failed");
             }
-            data.putUUID("UUID", UUID.randomUUID());
+            CompoundTag data = output.buildResult();
+            data.store("UUID", UUIDUtil.CODEC, UUID.randomUUID());
             data.remove("Passengers");
-            data.remove("Leash");
+            data.remove("leash");
             data.remove("Brain");
-            data.remove("SleepingX");
-            data.remove("SleepingY");
-            data.remove("SleepingZ");
+            data.remove("sleeping_pos");
             ListTag position = new ListTag();
             position.add(DoubleTag.valueOf(maid.getX() + dx));
             position.add(DoubleTag.valueOf(maid.getY() + dy));
             position.add(DoubleTag.valueOf(maid.getZ() + dz));
             data.put("Pos", position);
-            CompoundTag schedule = data.getCompound("MaidSchedulePos");
-            if (schedule.getString("Dimension").equals(source.dimension().location().toString())) {
+            CompoundTag schedule = data.getCompoundOrEmpty("MaidSchedulePos");
+            if (schedule.getStringOr("Dimension", "").equals(source.dimension().identifier().toString())) {
                 for (String key : new String[]{"Work", "Idle", "Sleep"}) {
-                    NbtUtils.readBlockPos(schedule, key).ifPresent(pos -> schedule.put(key, NbtUtils.writeBlockPos(
-                            sourceBox.isInside(pos) ? pos.offset(dx, dy, dz) : maid.blockPosition().offset(dx, dy, dz))));
+                    schedule.read(key, BlockPos.CODEC).ifPresent(pos -> schedule.store(key, BlockPos.CODEC,
+                            sourceBox.isInside(pos) ? pos.offset(dx, dy, dz) : maid.blockPosition().offset(dx, dy, dz)));
                 }
-                schedule.putString("Dimension", target.dimension().location().toString());
+                schedule.putString("Dimension", target.dimension().identifier().toString());
             }
             plan.recordMaid(data);
         }
     }
 
     private int targetGround(int x, int z) {
-        int top = Math.max(target.getMinBuildHeight(), target.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1);
-        int bottom = Math.max(target.getMinBuildHeight(), top - SURFACE_SEARCH_DEPTH);
+        int top = Math.max(target.getMinY(), target.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1);
+        int bottom = Math.max(target.getMinY(), top - SURFACE_SEARCH_DEPTH);
         for (int y = top; y >= bottom; y--) {
             BlockState state = target.getBlockState(cursor.set(x, y, z));
             if (state.is(NATURAL_GROUND) || state.is(Blocks.WATER)) {

@@ -4,7 +4,7 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
@@ -26,7 +26,7 @@ import java.util.Map;
  */
 public final class TerrainFeatureGuard {
     public static final TagKey<Structure> TAG = TagKey.create(Registries.STRUCTURE,
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "no_terrain_features"));
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "no_terrain_features"));
     private static final int MARGIN = 2;
     /**
      * 一次地物放置离起点最远的水平距离：玄武岩石柱林散布 8 格加单根柱子的半径 3 格，三角洲半径 7 格加内圈偏移 2 格，
@@ -79,7 +79,7 @@ public final class TerrainFeatureGuard {
         if (!(level instanceof WorldGenRegion region)) {
             return List.of();
         }
-        Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         ChunkPos center = region.getCenter();
         int minX = ((origin.getX() - range) >> 4) - START_CHUNK_SLACK;
         int maxX = ((origin.getX() + range) >> 4) + START_CHUNK_SLACK;

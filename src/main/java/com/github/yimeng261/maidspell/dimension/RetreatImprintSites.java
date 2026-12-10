@@ -143,7 +143,7 @@ public final class RetreatImprintSites {
     }
 
     static BoundingBox readBounds(Path file) throws IOException {
-        int[] box = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getIntArray("Bounds");
+        int[] box = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getIntArray("Bounds").orElseGet(() -> new int[0]);
         if (box.length != 6 || box[0] > box[3] || box[1] > box[4] || box[2] > box[5]) {
             throw new IOException("Invalid retreat imprint bounds");
         }
@@ -152,7 +152,7 @@ public final class RetreatImprintSites {
 
     static void registerLegacy(ServerLevel level, BoundingBox bounds) throws IOException {
         if (overworld != level || !Level.OVERWORLD.equals(level.dimension())
-                || bounds.minY() < level.getMinBuildHeight() || bounds.maxY() >= level.getMaxBuildHeight()
+                || bounds.minY() < level.getMinY() || bounds.maxY() >= level.getMaxY() + 1
                 || !level.getWorldBorder().isWithinBounds(bounds.minX(), bounds.minZ())
                 || !level.getWorldBorder().isWithinBounds(bounds.maxX(), bounds.maxZ())
                 || !RetreatImprint.supported(bounds)) {

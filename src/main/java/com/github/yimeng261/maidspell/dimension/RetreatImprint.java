@@ -1,8 +1,8 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import net.minecraft.core.UUIDUtil;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
-import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -12,11 +12,10 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -31,6 +30,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -47,7 +47,7 @@ import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber(modid = MaidSpellMod.MOD_ID)
 public final class RetreatImprint {
-    private static final ResourceLocation STRUCTURE_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat");
+    private static final Identifier STRUCTURE_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat");
     private static final int MAX_SIDE = 320;
     private static final int MAX_VOLUME = 4_000_000;
     private static final int BLOCKS_PER_TICK = 2_048;
@@ -56,7 +56,6 @@ public final class RetreatImprint {
     private static final int CHUNK_BATCH = 4;
     private static final int CONFIRM_DISTANCE = 300;
     private static final int LOAD_TIMEOUT = 20 * 180;
-    private static final TicketType<UUID> TICKET = TicketType.create("maidspell_retreat_imprint", Comparator.<UUID>naturalOrder());
     private static Job active;
     private static boolean unableToRecover;
     // 只在服务器主线程读写；只放行 postProbe 自己发出的那个事件，其他模组在处理器里同步发出的连锁破坏、放置照常上锁。
@@ -70,7 +69,7 @@ public final class RetreatImprint {
     }
 
     public static void tell(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(text(key, args), false);
+        player.sendSystemMessage(text(key, args));
     }
 
     private static MutableComponent winefoxLine(String line) {
@@ -79,13 +78,13 @@ public final class RetreatImprint {
     }
 
     public static void bind(ServerPlayer player, ItemStack stack, BlockPos from) {
-        ServerLevel level = player.serverLevel();
-        if (!TheRetreatDimension.isRetreatDimension(level.dimension().location())) {
+        ServerLevel level = player.level();
+        if (!TheRetreatDimension.isRetreatDimension(level.dimension().identifier())) {
             tell(player, "source_dimension");
             return;
         }
-        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(STRUCTURE_ID);
-        StructureStart start = level.structureManager().startsForStructure(new ChunkPos(from), s -> s == structure)
+        Structure structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(STRUCTURE_ID);
+        StructureStart start = level.structureManager().startsForStructure(ChunkPos.containing(from), s -> s == structure)
                 .stream().filter(StructureStart::isValid).filter(s -> containsXZ(pieceBounds(s), from)).findFirst().orElse(null);
         if (start == null) {
             tell(player, "source_missing");
@@ -100,27 +99,27 @@ public final class RetreatImprint {
             tell(player, "too_large");
             return;
         }
-        if (Files.exists(RetreatImprintSites.completion(player.server, source.id()))) {
+        if (Files.exists(RetreatImprintSites.completion(player.level().getServer(), source.id()))) {
             tell(player, "already");
             return;
         }
-        stack.set(MaidSpellDataComponents.RETREAT_IMPRINT_SOURCE, source.write());
-        stack.remove(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET);
+        stack.set(RetreatImprintComponents.RETREAT_IMPRINT_SOURCE, source.write());
+        stack.remove(RetreatImprintComponents.RETREAT_IMPRINT_TARGET);
         tell(player, "bound");
     }
 
     public static void preview(ServerPlayer player, ItemStack stack, BlockPos chosen) {
         try {
             Source source = checkedSource(player, stack);
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = player.level();
             BoundingBox area = RetreatImprintTerrain.footprint(source.bounds, chosen);
             checkWorldBorder(level, area);
             CompoundTag selection = new CompoundTag();
             selection.putLong("Position", chosen.asLong());
-            selection.putUUID("Player", player.getUUID());
-            stack.set(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET, selection);
+            selection.store("Player", UUIDUtil.CODEC, player.getUUID());
+            stack.set(RetreatImprintComponents.RETREAT_IMPRINT_TARGET, selection);
             outline(player, level, area);
-            player.displayClientMessage(winefoxLine("selected"), false);
+            player.sendSystemMessage(winefoxLine("selected"));
             tell(player, "preview", area.minX(), area.minZ(), area.maxX(), area.maxZ());
         } catch (Refused refusal) {
             tell(player, refusal.getMessage(), refusal.args);
@@ -140,25 +139,25 @@ public final class RetreatImprint {
     }
 
     private static void particle(ServerPlayer player, ServerLevel level, int x, double y, int z) {
-        level.sendParticles(player, ParticleTypes.END_ROD, true, x + 0.5, y, z + 0.5, 1, 0, 0, 0, 0);
+        level.sendParticles(player, ParticleTypes.END_ROD, true, false, x + 0.5, y, z + 0.5, 1, 0, 0, 0, 0);
     }
 
     public static void confirm(ServerPlayer player, ItemStack stack) {
         try {
-            if (!player.serverLevel().dimension().equals(Level.OVERWORLD)) {
+            if (!player.level().dimension().equals(Level.OVERWORLD)) {
                 throw new Refused("target_dimension");
             }
             if (active != null || unableToRecover) {
                 throw new Refused("busy");
             }
             Source source = checkedSource(player, stack);
-            CompoundTag selected = stack.getOrDefault(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET, new CompoundTag());
-            if (!selected.contains("Position", Tag.TAG_LONG) || !selected.hasUUID("Player")
-                    || !selected.getUUID("Player").equals(player.getUUID())) {
+            CompoundTag selected = stack.getOrDefault(RetreatImprintComponents.RETREAT_IMPRINT_TARGET, new CompoundTag());
+            if (!selected.contains("Position") || !selected.read("Player", UUIDUtil.CODEC).isPresent()
+                    || !selected.read("Player", UUIDUtil.CODEC).orElseThrow().equals(player.getUUID())) {
                 throw new Refused("select");
             }
-            BlockPos chosen = BlockPos.of(selected.getLong("Position"));
-            ServerLevel target = player.serverLevel();
+            BlockPos chosen = BlockPos.of(selected.getLongOr("Position", 0L));
+            ServerLevel target = player.level();
             BoundingBox area = RetreatImprintTerrain.footprint(source.bounds, chosen);
             checkWorldBorder(target, area);
             if (Math.abs(chosen.getX() - player.getBlockX()) > CONFIRM_DISTANCE
@@ -169,16 +168,16 @@ public final class RetreatImprint {
                 throw new Refused("clear_area");
             }
             CompletableFuture<ServerLevel> loading = PlayerRetreatManager.getOrCreateRetreatByKeyAsync(
-                    player.server, source.dimension, player.getUUID());
+                    player.level().getServer(), source.dimension, player.getUUID());
             active = new Job(target, player.getUUID(), source, chosen, area, loading);
-            player.displayClientMessage(winefoxLine("start"), false);
+            player.sendSystemMessage(winefoxLine("start"));
         } catch (Refused refusal) {
             tell(player, refusal.getMessage(), refusal.args);
         }
     }
 
     private static Source checkedSource(ServerPlayer player, ItemStack stack) {
-        CompoundTag tag = stack.get(MaidSpellDataComponents.RETREAT_IMPRINT_SOURCE);
+        CompoundTag tag = stack.get(RetreatImprintComponents.RETREAT_IMPRINT_SOURCE);
         Source source = tag == null ? null : Source.read(tag);
         if (source == null) {
             throw new Refused("unbound");
@@ -186,7 +185,7 @@ public final class RetreatImprint {
         if (!owns(player, source)) {
             throw new Refused("source_owner");
         }
-        if (Files.exists(RetreatImprintSites.completion(player.server, source.id()))) {
+        if (Files.exists(RetreatImprintSites.completion(player.level().getServer(), source.id()))) {
             throw new Refused("already");
         }
         return source;
@@ -199,7 +198,7 @@ public final class RetreatImprint {
         if (!TheRetreatDimension.getSharedRetreatDimension().equals(source.dimension)) {
             return false;
         }
-        UUID owner = HiddenRetreatMaidRegistry.get(player.server).ownerAt(source.dimension.location(), source.bounds.getCenter());
+        UUID owner = HiddenRetreatMaidRegistry.get(player.level().getServer()).ownerAt(source.dimension.identifier(), source.bounds.getCenter());
         return player.getUUID().equals(owner);
     }
 
@@ -296,7 +295,7 @@ public final class RetreatImprint {
     }
 
     @SubscribeEvent
-    public static void onBreak(BlockEvent.BreakEvent event) {
+    public static void onBreak(BreakBlockEvent event) {
         if (event != probeEvent && event.getLevel() instanceof Level level && isLocked(level, event.getPos())) {
             event.setCanceled(true);
         }
@@ -327,22 +326,22 @@ public final class RetreatImprint {
 
     private record Source(ResourceKey<Level> dimension, ChunkPos anchor, BoundingBox bounds) {
         UUID id() {
-            return UUID.nameUUIDFromBytes((dimension.location() + "@" + anchor.x + ',' + anchor.z)
+            return UUID.nameUUIDFromBytes((dimension.identifier() + "@" + anchor.x() + ',' + anchor.z())
                     .getBytes(StandardCharsets.UTF_8));
         }
 
         CompoundTag write() {
             CompoundTag tag = new CompoundTag();
-            tag.putString("Dimension", dimension.location().toString());
-            tag.putLong("Anchor", anchor.toLong());
+            tag.putString("Dimension", dimension.identifier().toString());
+            tag.putLong("Anchor", anchor.pack());
             tag.putIntArray("Bounds", new int[]{bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ()});
             return tag;
         }
 
         static Source read(CompoundTag tag) {
-            ResourceLocation id = ResourceLocation.tryParse(tag.getString("Dimension"));
-            int[] box = tag.getIntArray("Bounds");
-            if (id == null || !TheRetreatDimension.isRetreatDimension(id) || !tag.contains("Anchor", Tag.TAG_LONG)
+            Identifier id = Identifier.tryParse(tag.getStringOr("Dimension", ""));
+            int[] box = tag.getIntArray("Bounds").orElseGet(() -> new int[0]);
+            if (id == null || !TheRetreatDimension.isRetreatDimension(id) || !tag.contains("Anchor")
                     || box.length != 6 || box[0] > box[3] || box[1] > box[4] || box[2] > box[5]
                     || box[0] < -30_000_000 || box[3] > 30_000_000 || box[2] < -30_000_000 || box[5] > 30_000_000
                     || box[1] < -2048 || box[4] > 2047) {
@@ -352,7 +351,7 @@ public final class RetreatImprint {
             if (!supported(bounds)) {
                 return null;
             }
-            ChunkPos anchor = new ChunkPos(tag.getLong("Anchor"));
+            ChunkPos anchor = ChunkPos.unpack(tag.getLongOr("Anchor", 0L));
             if (!bounds.intersects(anchor.getMinBlockX() - 16, anchor.getMinBlockZ() - 16,
                     anchor.getMaxBlockX() + 16, anchor.getMaxBlockZ() + 16)) {
                 return null;
@@ -455,8 +454,8 @@ public final class RetreatImprint {
             }
             for (; batchStart < chunkCursor; batchStart++) {
                 ChunkRequest request = requests.get(batchStart);
-                if (request.level.getChunkSource().getChunkNow(request.pos.x, request.pos.z) == null
-                        || !request.level.areEntitiesLoaded(request.pos.toLong())) {
+                if (request.level.getChunkSource().getChunkNow(request.pos.x(), request.pos.z()) == null
+                        || !request.level.areEntitiesLoaded(request.pos.pack())) {
                     return;
                 }
             }
@@ -464,7 +463,7 @@ public final class RetreatImprint {
                 int end = Math.min(requests.size(), chunkCursor + CHUNK_BATCH);
                 for (; chunkCursor < end; chunkCursor++) {
                     ChunkRequest request = requests.get(chunkCursor);
-                    request.level.getChunkSource().addRegionTicket(TICKET, request.pos, 2, ticketId);
+                    request.level.getChunkSource().addTicketWithRadius(RetreatTickets.IMPRINT.get(), request.pos, 2);
                 }
                 return;
             }
@@ -472,8 +471,8 @@ public final class RetreatImprint {
                 stage = Stage.ROLLBACK;
                 return;
             }
-            Structure structure = origin.registryAccess().registryOrThrow(Registries.STRUCTURE).get(STRUCTURE_ID);
-            StructureStart start = origin.getChunk(source.anchor.x, source.anchor.z).getStartForStructure(structure);
+            Structure structure = origin.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(STRUCTURE_ID);
+            StructureStart start = origin.getChunk(source.anchor.x(), source.anchor.z()).getStartForStructure(structure);
             if (start == null || !start.isValid() || (!sameBounds(pieceBounds(start), source.bounds)
                     && !sameBounds(start.getBoundingBox(), source.bounds))) {
                 throw new Refused("source_missing");
@@ -493,7 +492,7 @@ public final class RetreatImprint {
 
         private void plan() throws IOException {
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player == null || player.serverLevel() != target || !playersOutside(target, area)) {
+            if (player == null || player.level() != target || !playersOutside(target, area)) {
                 throw new Refused("clear_area");
             }
             long deadline = System.nanoTime() + TICK_BUDGET;
@@ -513,7 +512,7 @@ public final class RetreatImprint {
 
         private void validate() throws IOException {
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player == null || player.serverLevel() != target || !playersOutside(target, area)) {
+            if (player == null || player.level() != target || !playersOutside(target, area)) {
                 throw new Refused("clear_area");
             }
             long deadline = System.nanoTime() + TICK_BUDGET;
@@ -621,7 +620,7 @@ public final class RetreatImprint {
             while (count++ < CHUNK_BATCH && (undo ? biomeCursor > 0 : biomeCursor < targetChunks.size())) {
                 ChunkPos pos = targetChunks.get(undo ? biomeCursor - 1 : biomeCursor);
                 if (journal.updateBiomes(target, pos, undo)) {
-                    synced.add(target.getChunk(pos.x, pos.z));
+                    synced.add(target.getChunk(pos.x(), pos.z()));
                 }
                 biomeCursor += undo ? -1 : 1;
             }
@@ -690,7 +689,7 @@ public final class RetreatImprint {
         private void speak(String line) {
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
             if (player != null) {
-                player.displayClientMessage(winefoxLine(line), false);
+                player.sendSystemMessage(winefoxLine(line));
             }
         }
 
@@ -702,7 +701,7 @@ public final class RetreatImprint {
         void releaseTickets() {
             for (int i = 0; i < chunkCursor; i++) {
                 ChunkRequest request = requests.get(i);
-                request.level.getChunkSource().removeRegionTicket(TICKET, request.pos, 2, ticketId);
+                request.level.getChunkSource().removeTicketWithRadius(RetreatTickets.IMPRINT.get(), request.pos, 2);
             }
         }
 

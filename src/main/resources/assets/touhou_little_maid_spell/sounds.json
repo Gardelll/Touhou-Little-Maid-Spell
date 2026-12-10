@@ -10,15 +10,6 @@
       }
     ]
   },
-  "silent_merchant_feedback": {
-    "category": "neutral",
-    "sounds": [
-      {
-        "name": "minecraft:intentionally_empty",
-        "type": "event"
-      }
-    ]
-  },
   "music.stellar_witch": {
     "category": "music",
     "sounds": [

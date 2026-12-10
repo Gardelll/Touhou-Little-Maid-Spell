@@ -24,9 +24,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
+import net.minecraft.util.ARGB;
 
-public class YueLinglanBlock extends BushBlock implements EntityBlock {
+public class YueLinglanBlock extends VegetationBlock implements EntityBlock {
     public static final MapCodec<YueLinglanBlock> CODEC = simpleCodec(YueLinglanBlock::new);
     private static final VoxelShape SHAPE = Block.box(2.0, 0.0, 2.0, 13.0, 13.0, 13.0);
     private static final int LIGHT_LEVEL = 10;
@@ -44,14 +44,14 @@ public class YueLinglanBlock extends BushBlock implements EntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        Vec3 offset = state.getOffset(level, pos);
+        Vec3 offset = state.getOffset(pos);
         return SHAPE.move(offset.x, offset.y, offset.z);
     }
 
     public static BlockBehaviour.Properties createProperties() {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.COLOR_LIGHT_BLUE)
-                .noCollission()
+                .noCollision()
                 .instabreak()
                 .sound(SoundType.GRASS)
                 .lightLevel(state -> LIGHT_LEVEL)
@@ -73,14 +73,14 @@ public class YueLinglanBlock extends BushBlock implements EntityBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : YueLinglanBlockEntity.createTicker(type);
+        return level.isClientSide() ? null : YueLinglanBlockEntity.createTicker(type);
     }
 
     public static void applyAura(ServerLevel level, BlockPos pos) {
         AABB area = new AABB(pos).inflate(AURA_RANGE);
         for (EntityMaid maid : level.getEntitiesOfClass(EntityMaid.class, area, EntityMaid::isAlive)) {
             maid.addEffect(new MobEffectInstance(MobEffects.REGENERATION, EFFECT_DURATION_TICKS, 0, false, false, true));
-            maid.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, EFFECT_DURATION_TICKS, 0, false, false, true));
+            maid.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, EFFECT_DURATION_TICKS, 0, false, false, true));
         }
     }
 
@@ -92,7 +92,7 @@ public class YueLinglanBlock extends BushBlock implements EntityBlock {
         double x = pos.getX() + 0.25 + random.nextDouble() * 0.5;
         double y = pos.getY() + 0.5 + random.nextDouble() * 0.4;
         double z = pos.getZ() + 0.25 + random.nextDouble() * 0.5;
-        level.addParticle(new DustParticleOptions(new Vector3f(0.72f, 1.0f, 0.94f), 0.9f),
+        level.addParticle(new DustParticleOptions(ARGB.colorFromFloat(1.0f, 0.72f, 1.0f, 0.94f), 0.9f),
             x, y, z,
             0.0, 0.008 + random.nextDouble() * 0.01, 0.0);
     }

@@ -1,18 +1,19 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import net.minecraft.core.UUIDUtil;
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -26,7 +27,9 @@ import java.util.UUID;
  * 保存每个玩家的归隐之地维度信息
  */
 public class RetreatDimensionData extends SavedData {
-    private static final String DATA_NAME = MaidSpellMod.MOD_ID + "_retreat_dimensions";
+    private static final String LEGACY_DATA_NAME = MaidSpellMod.MOD_ID + "_retreat_dimensions";
+    private static final SavedDataType<RetreatDimensionData> TYPE = LegacyNbtSavedData.type(
+            "retreat_dimensions", RetreatDimensionData::new, RetreatDimensionData::load, RetreatDimensionData::save);
     private static final long ACCESS_TIME_UPDATE_INTERVAL_MS = 30_000L;
 
     // 玩家UUID到维度信息的映射
@@ -86,7 +89,7 @@ public class RetreatDimensionData extends SavedData {
 
         public CompoundTag save() {
             CompoundTag tag = new CompoundTag();
-            tag.putUUID("PlayerUUID", playerUUID);
+            tag.store("PlayerUUID", UUIDUtil.CODEC, playerUUID);
             tag.putLong("CreatedTime", createdTime);
             tag.putLong("LastAccessTime", lastAccessTime);
             tag.putInt("StructureQuota", structureQuota);
@@ -108,35 +111,35 @@ public class RetreatDimensionData extends SavedData {
 
         @Nullable
         public static DimensionInfo load(CompoundTag tag) {
-            if (!tag.hasUUID("PlayerUUID")) {
+            if (!tag.read("PlayerUUID", UUIDUtil.CODEC).isPresent()) {
                 MaidSpellMod.LOGGER.warn("Skipping corrupted retreat dimension entry without valid PlayerUUID");
                 return null;
             }
-            UUID playerUUID = tag.getUUID("PlayerUUID");
-            long createdTime = tag.getLong("CreatedTime");
-            long lastAccessTime = tag.getLong("LastAccessTime");
-            int structureQuota = tag.getInt("StructureQuota");
+            UUID playerUUID = tag.read("PlayerUUID", UUIDUtil.CODEC).orElseThrow();
+            long createdTime = tag.getLongOr("CreatedTime", 0L);
+            long lastAccessTime = tag.getLongOr("LastAccessTime", 0L);
+            int structureQuota = tag.getIntOr("StructureQuota", 0);
             BlockPos foundPos = null;
-            if (tag.getBoolean("HasFoundStructure")) {
+            if (tag.getBooleanOr("HasFoundStructure", false)) {
                 foundPos = new BlockPos(
-                        tag.getInt("FoundStructureX"),
-                        tag.getInt("FoundStructureY"),
-                        tag.getInt("FoundStructureZ")
+                        tag.getIntOr("FoundStructureX", 0),
+                        tag.getIntOr("FoundStructureY", 0),
+                        tag.getIntOr("FoundStructureZ", 0)
                 );
             }
-            boolean structureGenerated = tag.getBoolean("StructureGenerated");
-            String pendingRestoreDimension = tag.contains("PendingRestoreDimension", Tag.TAG_STRING)
-                    ? tag.getString("PendingRestoreDimension")
+            boolean structureGenerated = tag.getBooleanOr("StructureGenerated", false);
+            String pendingRestoreDimension = tag.getString("PendingRestoreDimension").isPresent()
+                    ? tag.getStringOr("PendingRestoreDimension", "")
                     : null;
             BlockPos pendingRestorePos = null;
             if (pendingRestoreDimension != null
-                    && tag.contains("PendingRestoreX", Tag.TAG_INT)
-                    && tag.contains("PendingRestoreY", Tag.TAG_INT)
-                    && tag.contains("PendingRestoreZ", Tag.TAG_INT)) {
+                    && tag.contains("PendingRestoreX")
+                    && tag.contains("PendingRestoreY")
+                    && tag.contains("PendingRestoreZ")) {
                 pendingRestorePos = new BlockPos(
-                        tag.getInt("PendingRestoreX"),
-                        tag.getInt("PendingRestoreY"),
-                        tag.getInt("PendingRestoreZ")
+                        tag.getIntOr("PendingRestoreX", 0),
+                        tag.getIntOr("PendingRestoreY", 0),
+                        tag.getIntOr("PendingRestoreZ", 0)
                 );
             }
 
@@ -158,7 +161,7 @@ public class RetreatDimensionData extends SavedData {
                 return null;
             }
 
-            ResourceLocation location = ResourceLocation.tryParse(pendingRestoreDimension);
+            Identifier location = Identifier.tryParse(pendingRestoreDimension);
             if (location == null) {
                 return null;
             }
@@ -171,21 +174,17 @@ public class RetreatDimensionData extends SavedData {
      * 获取或创建数据实例
      */
     public static RetreatDimensionData get(MinecraftServer server) {
-        DimensionDataStorage storage = server.overworld().getDataStorage();
-        return storage.computeIfAbsent(
-                new Factory<>(RetreatDimensionData::new, RetreatDimensionData::load),
-                DATA_NAME
-        );
+        return LegacyNbtSavedData.computeIfAbsent(server.overworld(), TYPE, LEGACY_DATA_NAME);
     }
 
     /**
      * 从NBT加载数据
      */
-    public static RetreatDimensionData load(CompoundTag tag, HolderLookup.Provider provider) {
+    public static RetreatDimensionData load(CompoundTag tag) {
         RetreatDimensionData data = new RetreatDimensionData();
 
-        if (tag.contains("PlayerDimensions", Tag.TAG_LIST)) {
-            ListTag list = tag.getList("PlayerDimensions", Tag.TAG_COMPOUND);
+        if (tag.getList("PlayerDimensions").isPresent()) {
+            ListTag list = tag.getListOrEmpty("PlayerDimensions");
             for (Tag element : list) {
                 CompoundTag dimensionTag = (CompoundTag) element;
                 DimensionInfo info = DimensionInfo.load(dimensionTag);
@@ -202,8 +201,8 @@ public class RetreatDimensionData extends SavedData {
     /**
      * 保存数据到NBT
      */
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    private CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         ListTag list = new ListTag();
 
         for (DimensionInfo info : playerDimensions.values()) {
@@ -350,7 +349,7 @@ public class RetreatDimensionData extends SavedData {
 
     public void setPendingRestore(UUID playerUUID, ResourceKey<Level> dimensionKey, BlockPos pos) {
         DimensionInfo info = playerDimensions.computeIfAbsent(playerUUID, DimensionInfo::new);
-        info.pendingRestoreDimension = dimensionKey.location().toString();
+        info.pendingRestoreDimension = dimensionKey.identifier().toString();
         info.pendingRestorePos = pos.immutable();
         setDirty();
         MaidSpellMod.LOGGER.info("Saved pending retreat restore for player {}: {} @ {}",

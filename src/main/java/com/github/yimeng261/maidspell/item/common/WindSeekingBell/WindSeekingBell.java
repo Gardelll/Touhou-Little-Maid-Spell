@@ -4,32 +4,37 @@ import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.dimension.*;
 import com.github.yimeng261.maidspell.entity.WindSeekingBellEntity;
+import com.github.yimeng261.maidspell.utils.DelayedServerTasks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nonnull;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /**
  * 寻风之铃 - 用于前往归隐之地维度并寻找隐世之境
@@ -58,28 +63,30 @@ public class WindSeekingBell extends Item {
         "item.touhou_little_maid_spell.wind_seeking_bell.click_to_suggest"
     ).withStyle(ChatFormatting.YELLOW);
 
-    public WindSeekingBell() {
-        super(new Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    public WindSeekingBell(Identifier id) {
+        super(new Properties()
+            .setId(ResourceKey.create(Registries.ITEM, id))
+            .stacksTo(16).rarity(Rarity.UNCOMMON));
     }
 
     @Override
-    public @NotNull InteractionResultHolder<ItemStack> use(@Nonnull Level level, @Nonnull Player player, @Nonnull InteractionHand hand) {
+    public @NotNull InteractionResult use(@Nonnull Level level, @Nonnull Player player, @Nonnull InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
         player.startUsingItem(hand);
 
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
             if (RetreatTransition.isPending(serverPlayer)) {
-                return InteractionResultHolder.success(itemStack);
+                return InteractionResult.SUCCESS;
             }
             BlockPos playerPos = player.blockPosition();
 
             // Shift+右键：从归隐之地返回主世界
             if (player.isShiftKeyDown() && TheRetreatDimension.isInRetreat(player)) {
                 TheRetreatDimension.teleportFromRetreat(serverPlayer);
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                     Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.return_to_overworld")
-                            .withStyle(ChatFormatting.GREEN), true);
-                return InteractionResultHolder.success(itemStack);
+                            .withStyle(ChatFormatting.GREEN));
+                return InteractionResult.SUCCESS;
             }
 
             if (TheRetreatDimension.isInRetreat(player)) {
@@ -90,10 +97,10 @@ public class WindSeekingBell extends Item {
                 teleportToRetreat(serverPlayer);
             }
 
-            return InteractionResultHolder.success(itemStack);
+            return InteractionResult.SUCCESS;
         }
 
-        return InteractionResultHolder.pass(itemStack);
+        return InteractionResult.PASS;
     }
 
     private void teleportToRetreat(ServerPlayer player) {
@@ -105,10 +112,10 @@ public class WindSeekingBell extends Item {
     }
 
     private void teleportToPrivateRetreat(ServerPlayer player) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         ServerLevel retreatLevel = PlayerRetreatManager.getLoadedPlayerRetreat(server, player.getUUID());
         if (retreatLevel == null) {
-            ServerLevel source = player.serverLevel();
+            ServerLevel source = player.level();
             UUID playerUUID = player.getUUID();
             PlayerRetreatManager.getOrCreatePlayerRetreatAsync(server, playerUUID).whenComplete((createdLevel, throwable) ->
                     server.execute(() -> {
@@ -119,9 +126,9 @@ public class WindSeekingBell extends Item {
 
                         if (throwable != null || createdLevel == null) {
                             Global.LOGGER.error("Failed to prepare retreat dimension for player: {}", playerUUID, throwable);
-                            currentPlayer.displayClientMessage(
+                            currentPlayer.sendOverlayMessage(
                                     Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.teleport_failed")
-                                            .withStyle(ChatFormatting.RED), true);
+                                            .withStyle(ChatFormatting.RED));
                             return;
                         }
 
@@ -134,14 +141,14 @@ public class WindSeekingBell extends Item {
     }
 
     private void teleportToSharedRetreat(ServerPlayer player) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         ServerLevel sharedRetreat = PlayerRetreatManager.getLoadedSharedRetreat(server);
         if (sharedRetreat != null) {
             enterSharedRetreat(player, sharedRetreat);
             return;
         }
 
-        ServerLevel source = player.serverLevel();
+        ServerLevel source = player.level();
         UUID playerUUID = player.getUUID();
         PlayerRetreatManager.getOrCreateSharedRetreatAsync(server).whenComplete((createdLevel, throwable) ->
                 server.execute(() -> {
@@ -152,9 +159,9 @@ public class WindSeekingBell extends Item {
 
                     if (throwable != null || createdLevel == null) {
                         Global.LOGGER.error("Failed to prepare shared retreat dimension", throwable);
-                        currentPlayer.displayClientMessage(
+                        currentPlayer.sendOverlayMessage(
                                 Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.teleport_failed")
-                                        .withStyle(ChatFormatting.RED), true);
+                                        .withStyle(ChatFormatting.RED));
                         return;
                     }
 
@@ -163,7 +170,7 @@ public class WindSeekingBell extends Item {
     }
 
     private void enterSharedRetreat(ServerPlayer player, ServerLevel sharedRetreat) {
-        RetreatDimensionData data = RetreatDimensionData.get(player.getServer());
+        RetreatDimensionData data = RetreatDimensionData.get(player.level().getServer());
         if (data.getDimensionInfo(player.getUUID()) != null) {
             RetreatTransition.enter(player, sharedRetreat);
             return;
@@ -173,7 +180,7 @@ public class WindSeekingBell extends Item {
     }
 
     private static void announceFirstSharedEntry(ServerPlayer player, ServerLevel sharedRetreat) {
-        RetreatDimensionData data = RetreatDimensionData.get(player.getServer());
+        RetreatDimensionData data = RetreatDimensionData.get(player.level().getServer());
         if (data.getDimensionInfo(player.getUUID()) != null) {
             // 转场期间已在别处登记过（例如在归隐之地里先摇了铃），配额说明已由那里给出
             RetreatTransition.announceEntered(player);
@@ -189,10 +196,10 @@ public class WindSeekingBell extends Item {
         data.updateAccessTime(player.getUUID());
 
         // 首次进入先显示配额说明，过一会儿再补上进入提示，两条都能看清
-        player.displayClientMessage(
+        player.sendOverlayMessage(
                 Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.first_entry_shared")
-                        .withStyle(ChatFormatting.LIGHT_PURPLE), true);
-        com.github.yimeng261.maidspell.utils.DelayedServerTasks.scheduleForCaster(
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+        DelayedServerTasks.scheduleForCaster(
                 sharedRetreat, player, 60, () -> {
                     if (data.getDimensionInfo(player.getUUID()) == entryInfo) {
                         RetreatTransition.announceEntered(player);
@@ -206,13 +213,13 @@ public class WindSeekingBell extends Item {
      */
     private void findHiddenRetreat(ServerLevel serverLevel, BlockPos playerPos, Player player, ItemStack itemStack) {
         // 冷却中：防止连续右键重复触发
-        if (player.getCooldowns().isOnCooldown(this)) {
+        if (player.getCooldowns().isOnCooldown(itemStack)) {
             return;
         }
         if (AWAITING_RESULT.contains(player.getUUID())) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                     Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.waiting_for_structure")
-                            .withStyle(ChatFormatting.YELLOW), true);
+                            .withStyle(ChatFormatting.YELLOW));
             return;
         }
 
@@ -220,7 +227,7 @@ public class WindSeekingBell extends Item {
 
         // 0. 共享模式 + 配额限制：首次使用铃时注册并分配配额（兼容 TP 直接进入维度的情况）
         if (!Config.enablePrivateDimensions && Config.enableSharedQuotaLimit) {
-            RetreatDimensionData data = RetreatDimensionData.get(player.getServer());
+            RetreatDimensionData data = RetreatDimensionData.get(player.level().getServer());
             RetreatDimensionData.DimensionInfo info = data.getDimensionInfo(player.getUUID());
             if (info == null) {
                 data.registerDimension(player.getUUID());
@@ -228,21 +235,21 @@ public class WindSeekingBell extends Item {
                 info.structureQuota = 1;
                 data.updateAccessTime(player.getUUID());
 
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.first_entry_shared")
-                                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                                .withStyle(ChatFormatting.LIGHT_PURPLE));
             }
         }
 
         // 1. 共享模式 + 配额限制：已找到的结构免费查看
         if (!Config.enablePrivateDimensions && Config.enableSharedQuotaLimit) {
-            RetreatDimensionData data = RetreatDimensionData.get(player.getServer());
+            RetreatDimensionData data = RetreatDimensionData.get(player.level().getServer());
             BlockPos persistedPos = data.getFoundStructurePos(player.getUUID());
             if (persistedPos != null) {
                 ItemStack displayItem = itemStack.copy();
                 displayItem.setCount(1);
                 consumeItem(player, itemStack);
-                player.getCooldowns().addCooldown(this, 20);
+                player.getCooldowns().addCooldown(displayItem, 20);
                 handleSearchResult(serverLevel, playerPos, player, persistedPos,
                         System.currentTimeMillis() - searchStartTime, true, displayItem);
                 return;
@@ -255,7 +262,7 @@ public class WindSeekingBell extends Item {
             ItemStack displayItem = itemStack.copy();
             displayItem.setCount(1);
             consumeItem(player, itemStack);
-            player.getCooldowns().addCooldown(this, 20);
+            player.getCooldowns().addCooldown(displayItem, 20);
             handleSearchResult(serverLevel, playerPos, player, cacheResult.position,
                     System.currentTimeMillis() - searchStartTime, true, displayItem);
             return;
@@ -263,18 +270,18 @@ public class WindSeekingBell extends Item {
 
         // 3. 共享模式 + 配额限制：检查配额
         if (!Config.enablePrivateDimensions && Config.enableSharedQuotaLimit) {
-            if (!SharedRetreatManager.hasQuota(player.getServer(), player.getUUID())) {
-                player.displayClientMessage(
+            if (!SharedRetreatManager.hasQuota(player.level().getServer(), player.getUUID())) {
+                player.sendOverlayMessage(
                         Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.no_quota")
-                                .withStyle(ChatFormatting.RED), true);
+                                .withStyle(ChatFormatting.RED));
                 return;
             }
         }
 
         // 4. 提示搜索中
-        player.displayClientMessage(
+        player.sendOverlayMessage(
                 Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.waiting_for_structure")
-                        .withStyle(ChatFormatting.YELLOW), true);
+                        .withStyle(ChatFormatting.YELLOW));
 
         // 5. 发起搜索
         UUID playerId = player.getUUID();
@@ -290,20 +297,20 @@ public class WindSeekingBell extends Item {
                 if (result != null) {
                     // 共享模式 + 配额限制：消耗配额，失败则中止
                     if (!Config.enablePrivateDimensions && Config.enableSharedQuotaLimit) {
-                        if (!SharedRetreatManager.tryConsumeQuota(player.getServer(), player.getUUID())) {
-                            player.displayClientMessage(
+                        if (!SharedRetreatManager.tryConsumeQuota(player.level().getServer(), player.getUUID())) {
+                            player.sendOverlayMessage(
                                     Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.no_quota")
-                                            .withStyle(ChatFormatting.RED), true);
+                                            .withStyle(ChatFormatting.RED));
                             return;
                         }
-                        RetreatDimensionData data = RetreatDimensionData.get(player.getServer());
+                        RetreatDimensionData data = RetreatDimensionData.get(player.level().getServer());
                         data.setFoundStructurePos(player.getUUID(), result);
                     }
                     if (Config.enablePrivateDimensions) {
                         // 私人维度记在主人名下，缺位置时补写，之后以它为搜索中心
                         UUID owner = PlayerRetreatManager.getPrivateDimensionOwner(serverLevel.dimension());
                         if (owner != null) {
-                            RetreatDimensionData.get(player.getServer()).markStructureGenerated(owner, result);
+                            RetreatDimensionData.get(player.level().getServer()).markStructureGenerated(owner, result);
                         }
                     }
                     RetreatManager.updateCache(serverLevel, player.getUUID(), result);
@@ -314,7 +321,7 @@ public class WindSeekingBell extends Item {
                         ItemStack displayItem = bell.copy();
                         displayItem.setCount(1);
                         consumeItem(player, bell);
-                        player.getCooldowns().addCooldown(WindSeekingBell.this, 20);
+                        player.getCooldowns().addCooldown(displayItem, 20);
                         handleSearchResult(serverLevel, playerPos, player, result, searchTime, true, displayItem);
                     } else {
                         // 铃不在手上：仅展示坐标，不消耗物品，不飞铃
@@ -403,8 +410,8 @@ public class WindSeekingBell extends Item {
                                 structurePos.getX(), height, structurePos.getZ(), distance
                 ).withStyle(ChatFormatting.GREEN)
                 .withStyle(style -> style
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tpCommand))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, CLICK_SUGGEST_MESSAGE)));
+                    .withClickEvent(new ClickEvent.SuggestCommand(tpCommand))
+                        .withHoverEvent(new HoverEvent.ShowText(CLICK_SUGGEST_MESSAGE)));
 
                 Component timingMessage = Component.translatable(
                         "item.touhou_little_maid_spell.wind_seeking_bell.search_time", searchTime
@@ -416,23 +423,23 @@ public class WindSeekingBell extends Item {
                 Component timingMessage = Component.translatable(
                         "item.touhou_little_maid_spell.wind_seeking_bell.search_time", searchTime
                 ).withStyle(ChatFormatting.GREEN);
-                player.displayClientMessage(NO_STRUCTURE_MESSAGE, true);
+                player.sendOverlayMessage(NO_STRUCTURE_MESSAGE);
                 player.sendSystemMessage(timingMessage);
             }
         });
     }
 
     @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context,
-                                @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc1")
+    public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull TooltipDisplay display,
+                                @Nonnull Consumer<Component> tooltip, @Nonnull TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc1")
             .withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc2")
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc2")
             .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc3")
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc3")
             .withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc4")
+        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.wind_seeking_bell.desc4")
             .withStyle(ChatFormatting.GREEN));
     }
 

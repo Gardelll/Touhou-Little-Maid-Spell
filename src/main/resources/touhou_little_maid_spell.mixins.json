@@ -67,6 +67,23 @@
     "tlm.SetAttackListPackageMixin",
     "tlm.SoulBookMaidDeathMixin",
     "tlm.SoulBookMaidSettleMixin",
+    "BasaltColumnsFeatureMixin",
+    "BasaltPillarFeatureMixin",
+    "ChunkGeneratorMixin",
+    "DeltaFeatureMixin",
+    "JigsawPlacerMixin",
+    "accessor.StructureManagerAccessor",
+    "LocateCommandMixin",
+    "MinecraftServerMixin",
+    "NoiseBasedChunkGeneratorCarverMixin",
+    "RandomStateMixin",
+    "SpringFeatureMixin",
+    "StructureTemplateMixin",
+    "StructureTemplateManagerMixin",
+    "WorldCarverMixin",
+    "ftbquests.DimensionTaskMixin",
+    "ftbquests.KnownServerRegistriesMixin",
+    "tlm.EntityMaidStructureSpawnMixin",
     "arsmagicalegacy.BlizzardMixin",
     "arsmagicalegacy.EffectAccessor",
     "arsmagicalegacy.FireRainMixin",
@@ -78,7 +95,8 @@
     "tlm.RemoteMaidClientPackageMixin",
     "AnchorClientLevelMixin",
     "ClientPacketListenerMixin",
-    "travelerstitles.TitleRenderManagerMixin"
+    "travelerstitles.TitleRenderManagerMixin",
+    "explorerscompass.StructureUtilsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

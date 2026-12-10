@@ -33,6 +33,7 @@ import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -92,8 +93,8 @@ public class HiddenRetreatStructure extends Structure {
     private static boolean hasValidBoundingBox(StructureStart start, LevelHeightAccessor heightAccessor) {
         if (!start.isValid()) return false;
         BoundingBox box = start.getBoundingBox();
-        int minBuild = heightAccessor.getMinBuildHeight() - 64; // 允许一定余量
-        int maxBuild = heightAccessor.getMaxBuildHeight() + 64;
+        int minBuild = heightAccessor.getMinY() - 64; // 允许一定余量
+        int maxBuild = heightAccessor.getMaxY() + 1 + 64;
         return box.minY() >= minBuild && box.maxY() <= maxBuild;
     }
 
@@ -131,7 +132,7 @@ public class HiddenRetreatStructure extends Structure {
                 (structureBounds.minZ() + structureBounds.maxZ()) / 2
         );
 
-        String structureKey = dimKey.location() + "@" + structureCenter.getX() + "," + structureCenter.getZ();
+        String structureKey = dimKey.identifier() + "@" + structureCenter.getX() + "," + structureCenter.getZ();
         if (!processedStructures.add(structureKey)) {
             return;
         }
@@ -140,7 +141,7 @@ public class HiddenRetreatStructure extends Structure {
         // 通过当前装饰区块的 STRUCTURE_REFERENCES 回溯到 StructureStart 所在区块
         // pChunkPos 是 placeInChunk 传入的当前装饰区块，其引用链一定在 WorldGenRegion 内
         for (StructureStart start : pStructureManager.startsForStructure(
-                SectionPos.bottomOf(pLevel.getChunk(pChunkPos.x, pChunkPos.z)), this)) {
+                SectionPos.bottomOf(pLevel.getChunk(pChunkPos.x(), pChunkPos.z())), this)) {
             if (start.isValid() && start.canBeReferenced()) {
                 pStructureManager.addReference(start);
                 break;
@@ -163,28 +164,29 @@ public class HiddenRetreatStructure extends Structure {
     }
 
     @Override
-    public @NotNull StructureStart generate(RegistryAccess pRegistryAccess, ChunkGenerator pChunkGenerator,
+    public @NotNull StructureStart generate(Holder<Structure> pSelected, ResourceKey<Level> pDimension,
+                                            RegistryAccess pRegistryAccess, ChunkGenerator pChunkGenerator,
                                             BiomeSource pBiomeSource, RandomState pRandomState,
                                             StructureTemplateManager pStructureTemplateManager, long pSeed,
                                             ChunkPos pChunkPos, int pReferences, LevelHeightAccessor pHeightAccessor,
                                             Predicate<Holder<Biome>> pValidBiome) {
         // 通过 RandomState 获取当前维度，确认是归隐之地维度
         ResourceKey<Level> dimKey = RandomStateAccessor.dimensionOf(pRandomState);
-        if (dimKey != null && TheRetreatDimension.isRetreatDimension(dimKey.location())) {
+        if (dimKey != null && TheRetreatDimension.isRetreatDimension(dimKey.identifier())) {
             // 私人模式：每个维度只允许生成一个结构
             if (Config.enablePrivateDimensions) {
                 if (!RetreatManager.tryMarkStructureGenerated(dimKey)) {
                     return StructureStart.INVALID_START;
                 }
-                MaidSpellMod.LOGGER.debug("首次在维度 {} 尝试生成结构，区块 {}", dimKey.location(), pChunkPos);
+                MaidSpellMod.LOGGER.debug("首次在维度 {} 尝试生成结构，区块 {}", dimKey.identifier(), pChunkPos);
 
                 StructureStart result;
                 try {
-                    result = callSuperGenerate(pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
+                    result = callSuperGenerate(pSelected, pDimension, pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
                             pStructureTemplateManager, pSeed, pChunkPos, pReferences, pHeightAccessor, pValidBiome);
                 } catch (Exception e) {
                     // 拼图内部异常同样回退标记，否则本次服务器运行期间这个维度再也不会生成
-                    MaidSpellMod.LOGGER.warn("私人模式结构生成异常 - 维度: {}, 区块: {}", dimKey.location(), pChunkPos, e);
+                    MaidSpellMod.LOGGER.warn("私人模式结构生成异常 - 维度: {}, 区块: {}", dimKey.identifier(), pChunkPos, e);
                     RetreatManager.unmarkStructureGenerated(dimKey);
                     return StructureStart.INVALID_START;
                 }
@@ -193,10 +195,10 @@ public class HiddenRetreatStructure extends Structure {
                     // 生成失败或 BoundingBox 溢出，回退标记
                     if (result.isValid()) {
                         MaidSpellMod.LOGGER.warn("BoundingBox 溢出，丢弃结构 - 维度: {}, 区块: {}, box: {}",
-                                dimKey.location(), pChunkPos, result.getBoundingBox());
+                                dimKey.identifier(), pChunkPos, result.getBoundingBox());
                     }
                     RetreatManager.unmarkStructureGenerated(dimKey);
-                    MaidSpellMod.LOGGER.debug("结构生成失败，回退标记 - 维度: {}, 区块: {}", dimKey.location(), pChunkPos);
+                    MaidSpellMod.LOGGER.debug("结构生成失败，回退标记 - 维度: {}, 区块: {}", dimKey.identifier(), pChunkPos);
                     return StructureStart.INVALID_START;
                 }
 
@@ -213,11 +215,11 @@ public class HiddenRetreatStructure extends Structure {
                 // 许可已获取，执行生成（try-finally 保护许可释放，防止异常导致泄漏）
                 StructureStart sharedResult;
                 try {
-                    sharedResult = callSuperGenerate(pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
+                    sharedResult = callSuperGenerate(pSelected, pDimension, pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
                             pStructureTemplateManager, pSeed, pChunkPos, pReferences, pHeightAccessor, pValidBiome);
                 } catch (Exception e) {
                     // JigsawPlacement 等内部异常（如 BoundingBox 溢出）：归还许可
-                    MaidSpellMod.LOGGER.warn("共享模式结构生成异常 - 维度: {}, 区块: {}", dimKey.location(), pChunkPos, e);
+                    MaidSpellMod.LOGGER.warn("共享模式结构生成异常 - 维度: {}, 区块: {}", dimKey.identifier(), pChunkPos, e);
                     RetreatManager.releaseSearchPermit();
                     return StructureStart.INVALID_START;
                 }
@@ -225,12 +227,12 @@ public class HiddenRetreatStructure extends Structure {
                     // 生成成功：许可已消费，存储位置让 SearchWorker 立即感知
                     BlockPos structurePos = new BlockPos(pChunkPos.getMinBlockX(), 0, pChunkPos.getMinBlockZ());
                     RetreatManager.setGeneratedStructurePos(dimKey, structurePos);
-                    MaidSpellMod.LOGGER.debug("共享模式结构生成成功 - 维度: {}, 区块: {}", dimKey.location(), pChunkPos);
+                    MaidSpellMod.LOGGER.debug("共享模式结构生成成功 - 维度: {}, 区块: {}", dimKey.identifier(), pChunkPos);
                 } else {
                     // 生成失败、BoundingBox 溢出等：归还许可，允许后续候选区块重试
                     if (sharedResult.isValid()) {
                         MaidSpellMod.LOGGER.warn("BoundingBox 溢出，丢弃结构并归还许可 - 维度: {}, 区块: {}, box: {}",
-                                dimKey.location(), pChunkPos, sharedResult.getBoundingBox());
+                                dimKey.identifier(), pChunkPos, sharedResult.getBoundingBox());
                     }
                     RetreatManager.releaseSearchPermit();
                     return StructureStart.INVALID_START;
@@ -238,12 +240,12 @@ public class HiddenRetreatStructure extends Structure {
                 return sharedResult;
             }
             // 共享模式但未启用配额限制：直接生成
-            StructureStart unlimitedResult = callSuperGenerate(pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
+            StructureStart unlimitedResult = callSuperGenerate(pSelected, pDimension, pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
                     pStructureTemplateManager, pSeed, pChunkPos, pReferences, pHeightAccessor, pValidBiome);
             if (!hasValidBoundingBox(unlimitedResult, pHeightAccessor)) {
                 if (unlimitedResult.isValid()) {
                     MaidSpellMod.LOGGER.warn("BoundingBox 溢出，丢弃结构 - 维度: {}, 区块: {}, box: {}",
-                            dimKey.location(), pChunkPos, unlimitedResult.getBoundingBox());
+                            dimKey.identifier(), pChunkPos, unlimitedResult.getBoundingBox());
                 }
                 return StructureStart.INVALID_START;
             }
@@ -256,14 +258,15 @@ public class HiddenRetreatStructure extends Structure {
      * 包装 super.generate()，设置 insideGenerate 线程局部标志。
      * 使得 findGenerationPoint() 知道是从 generate() 内部调用的。
      */
-    private StructureStart callSuperGenerate(RegistryAccess pRegistryAccess, ChunkGenerator pChunkGenerator,
+    private StructureStart callSuperGenerate(Holder<Structure> pSelected, ResourceKey<Level> pDimension,
+                                             RegistryAccess pRegistryAccess, ChunkGenerator pChunkGenerator,
                                              BiomeSource pBiomeSource, RandomState pRandomState,
                                              StructureTemplateManager pStructureTemplateManager, long pSeed,
                                              ChunkPos pChunkPos, int pReferences, LevelHeightAccessor pHeightAccessor,
                                              Predicate<Holder<Biome>> pValidBiome) {
         insideGenerate.set(true);
         try {
-            return super.generate(pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
+            return super.generate(pSelected, pDimension, pRegistryAccess, pChunkGenerator, pBiomeSource, pRandomState,
                     pStructureTemplateManager, pSeed, pChunkPos, pReferences, pHeightAccessor, pValidBiome);
         } finally {
             insideGenerate.set(false);
@@ -304,7 +307,7 @@ public class HiddenRetreatStructure extends Structure {
 
         return JigsawPlacement.addPieces(
                 context, this.startPool, Optional.empty(), this.size,
-                centerPos, false, Optional.empty(), 150,
+                centerPos, false, Optional.empty(), new JigsawStructure.MaxDistance(150),
                 PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO,
                 LiquidSettings.IGNORE_WATERLOGGING
@@ -340,8 +343,8 @@ public class HiddenRetreatStructure extends Structure {
 
         for (int dx = -TERRAIN_CHECK_RANGE; dx <= TERRAIN_CHECK_RANGE; dx++) {
             for (int dz = -TERRAIN_CHECK_RANGE; dz <= TERRAIN_CHECK_RANGE; dz++) {
-                ChunkPos checkChunk = new ChunkPos(centerChunk.x + dx, centerChunk.z + dz);
-                RandomSource random = RandomSource.create(checkChunk.toLong());
+                ChunkPos checkChunk = new ChunkPos(centerChunk.x() + dx, centerChunk.z() + dz);
+                RandomSource random = RandomSource.create(checkChunk.pack());
                 int minX = checkChunk.getMinBlockX();
                 int minZ = checkChunk.getMinBlockZ();
 
@@ -419,8 +422,8 @@ public class HiddenRetreatStructure extends Structure {
      * 区间宽度收敛到 ≤ 2 后返回上界，结果只会偏高：最多比 depth 首次 ≤ 0 的高度高 1 格。
      */
     private static int estimateSurfaceHeight(DensityFunction depthFn, int x, int z, GenerationContext context) {
-        int minY = context.heightAccessor().getMinBuildHeight();
-        int maxY = context.heightAccessor().getMaxBuildHeight();
+        int minY = context.heightAccessor().getMinY();
+        int maxY = context.heightAccessor().getMaxY() + 1;
 
         // 二分法：找 depth 从正（地下）变为负（地上）的边界
         int lo = minY;

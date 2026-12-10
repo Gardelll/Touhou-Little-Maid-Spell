@@ -4,11 +4,10 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.neoforged.bus.api.SubscribeEvent;
-import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksCompat;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
@@ -23,21 +22,21 @@ import java.util.List;
  */
 @EventBusSubscriber
 public class TemplatePoolModifier {
-    private static final ResourceLocation VILLAGE_DESERT_STREETS_POOL = ResourceLocation.fromNamespaceAndPath("minecraft", "village/desert/streets");
-    private static final ResourceLocation VILLAGE_PLAINS_STREETS_POOL = ResourceLocation.fromNamespaceAndPath("minecraft", "village/plains/streets");
-    private static final ResourceLocation VILLAGE_SAVANNA_STREETS_POOL = ResourceLocation.fromNamespaceAndPath("minecraft", "village/savanna/streets");
-    private static final ResourceLocation VILLAGE_SNOWY_STREETS_POOL = ResourceLocation.fromNamespaceAndPath("minecraft", "village/snowy/streets");
-    private static final ResourceLocation VILLAGE_TAIGA_STREETS_POOL = ResourceLocation.fromNamespaceAndPath("minecraft", "village/taiga/streets");
+    private static final Identifier VILLAGE_DESERT_STREETS_POOL = Identifier.fromNamespaceAndPath("minecraft", "village/desert/streets");
+    private static final Identifier VILLAGE_PLAINS_STREETS_POOL = Identifier.fromNamespaceAndPath("minecraft", "village/plains/streets");
+    private static final Identifier VILLAGE_SAVANNA_STREETS_POOL = Identifier.fromNamespaceAndPath("minecraft", "village/savanna/streets");
+    private static final Identifier VILLAGE_SNOWY_STREETS_POOL = Identifier.fromNamespaceAndPath("minecraft", "village/snowy/streets");
+    private static final Identifier VILLAGE_TAIGA_STREETS_POOL = Identifier.fromNamespaceAndPath("minecraft", "village/taiga/streets");
 
-    private static final ResourceLocation ENCHANTRESS_FOOTSTEPS_VILLAGE_DESERT_STREETS_POOL = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/desert_streets");
-    private static final ResourceLocation ENCHANTRESS_FOOTSTEPS_VILLAGE_PLAINS_STREETS_POOL = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/plains_streets");
-    private static final ResourceLocation ENCHANTRESS_FOOTSTEPS_VILLAGE_SAVANNA_STREETS_POOL = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/savanna_streets");
-    private static final ResourceLocation ENCHANTRESS_FOOTSTEPS_VILLAGE_SNOWY_STREETS_POOL = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/snowy_streets");
-    private static final ResourceLocation ENCHANTRESS_FOOTSTEPS_VILLAGE_TAIGA_STREETS_POOL = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/taiga_streets");
+    private static final Identifier ENCHANTRESS_FOOTSTEPS_VILLAGE_DESERT_STREETS_POOL = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/desert_streets");
+    private static final Identifier ENCHANTRESS_FOOTSTEPS_VILLAGE_PLAINS_STREETS_POOL = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/plains_streets");
+    private static final Identifier ENCHANTRESS_FOOTSTEPS_VILLAGE_SAVANNA_STREETS_POOL = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/savanna_streets");
+    private static final Identifier ENCHANTRESS_FOOTSTEPS_VILLAGE_SNOWY_STREETS_POOL = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/snowy_streets");
+    private static final Identifier ENCHANTRESS_FOOTSTEPS_VILLAGE_TAIGA_STREETS_POOL = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps/village/taiga_streets");
 
-    private static void mergeBuildingPool(Registry<StructureTemplatePool> templatePoolRegistry, ResourceLocation target, ResourceLocation from) {
-        StructureTemplatePool targetTemplatePool = templatePoolRegistry.get(target);
-        StructureTemplatePool fromTemplatePool = templatePoolRegistry.get(from);
+    private static void mergeBuildingPool(Registry<StructureTemplatePool> templatePoolRegistry, Identifier target, Identifier from) {
+        StructureTemplatePool targetTemplatePool = templatePoolRegistry.getValue(target);
+        StructureTemplatePool fromTemplatePool = templatePoolRegistry.getValue(from);
         if (targetTemplatePool == null || fromTemplatePool == null) {
             return;
         }
@@ -51,14 +50,11 @@ public class TemplatePoolModifier {
 
     @SubscribeEvent
     public static void modifyTemplatePoolBeforeServerStart(ServerAboutToStartEvent event) {
-        Registry<StructureTemplatePool> templatePoolRegistry = event.getServer().registryAccess().registry(Registries.TEMPLATE_POOL).orElseThrow();
-        if (IronsSpellbooksCompat.isLoaded()) {
-            // TODO 需要有一个 server 配置项，控制这些结是否要生成
-            mergeBuildingPool(templatePoolRegistry, VILLAGE_DESERT_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_DESERT_STREETS_POOL);
-            mergeBuildingPool(templatePoolRegistry, VILLAGE_PLAINS_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_PLAINS_STREETS_POOL);
-            mergeBuildingPool(templatePoolRegistry, VILLAGE_SAVANNA_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_SAVANNA_STREETS_POOL);
-            mergeBuildingPool(templatePoolRegistry, VILLAGE_SNOWY_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_SNOWY_STREETS_POOL);
-            mergeBuildingPool(templatePoolRegistry, VILLAGE_TAIGA_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_TAIGA_STREETS_POOL);
-        }
+        Registry<StructureTemplatePool> templatePoolRegistry = event.getServer().registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
+        mergeBuildingPool(templatePoolRegistry, VILLAGE_DESERT_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_DESERT_STREETS_POOL);
+        mergeBuildingPool(templatePoolRegistry, VILLAGE_PLAINS_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_PLAINS_STREETS_POOL);
+        mergeBuildingPool(templatePoolRegistry, VILLAGE_SAVANNA_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_SAVANNA_STREETS_POOL);
+        mergeBuildingPool(templatePoolRegistry, VILLAGE_SNOWY_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_SNOWY_STREETS_POOL);
+        mergeBuildingPool(templatePoolRegistry, VILLAGE_TAIGA_STREETS_POOL, ENCHANTRESS_FOOTSTEPS_VILLAGE_TAIGA_STREETS_POOL);
     }
 }

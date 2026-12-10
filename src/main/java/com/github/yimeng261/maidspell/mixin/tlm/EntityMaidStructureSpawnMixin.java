@@ -7,14 +7,13 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.DifficultyInstance;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,17 +25,14 @@ import java.util.Set;
 public class EntityMaidStructureSpawnMixin {
     /** 结构生成时跳过随机模型的结构。 */
     @Unique
-    private static final Set<ResourceLocation> maidspell$deniedStructures = Set.of(
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "fairy_maid_cafe"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "cherry_cabin"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "relic_sanctum"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "fallen_sanctum"),
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm")
+    private static final Set<Identifier> maidspell$deniedStructures = Set.of(
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "fairy_maid_cafe"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "cherry_cabin"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "relic_sanctum"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "fallen_sanctum"),
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm")
     );
-
-    @Shadow
-    private boolean structureSpawn;
 
     @Inject(method = "finalizeSpawn",
             at = @At("HEAD"),
@@ -44,14 +40,14 @@ public class EntityMaidStructureSpawnMixin {
             remap = true)
     private void maidspell$skipRandomModelForProtectedStructures(ServerLevelAccessor worldIn,
                                                                  DifficultyInstance difficultyIn,
-                                                                 MobSpawnType reason,
+                                                                 EntitySpawnReason reason,
                                                                  SpawnGroupData spawnDataIn,
                                                                  CallbackInfoReturnable<SpawnGroupData> cir) {
         if (worldIn.isClientSide()) {
             return;
         }
         try {
-            if (reason != MobSpawnType.STRUCTURE) {
+            if (reason != EntitySpawnReason.STRUCTURE) {
                 return;
             }
 
@@ -62,7 +58,7 @@ public class EntityMaidStructureSpawnMixin {
                 if (MaidOriginData.isHiddenRetreatMaid(maid)) {
                     MaidOriginData.markHiddenRetreatMaid(maid);
                 }
-                this.structureSpawn = false;
+                maid.getStatsManager().structureSpawn = false;
                 Global.LOGGER.debug("Prevented finalizeSpawn processing for maid in protected structure at {}", maidPos);
                 cir.setReturnValue(spawnDataIn);
             }
@@ -73,7 +69,7 @@ public class EntityMaidStructureSpawnMixin {
 
     @Unique
     private boolean maidspell$isInProtectedStructure(ServerLevelAccessor worldIn, BlockPos pos) {
-        for (ResourceLocation structureKey : maidspell$deniedStructures) {
+        for (Identifier structureKey : maidspell$deniedStructures) {
             if (maidspell$isInStructure(worldIn, pos, structureKey)) {
                 return true;
             }
@@ -82,10 +78,10 @@ public class EntityMaidStructureSpawnMixin {
     }
 
     @Unique
-    private boolean maidspell$isInStructure(ServerLevelAccessor worldIn, BlockPos pos, ResourceLocation structureKey) {
+    private boolean maidspell$isInStructure(ServerLevelAccessor worldIn, BlockPos pos, Identifier structureKey) {
         StructureManager structureManager = worldIn.getLevel().structureManager();
         Registry<net.minecraft.world.level.levelgen.structure.Structure> structureRegistry =
-                worldIn.registryAccess().registryOrThrow(Registries.STRUCTURE);
+                worldIn.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         var structure = structureRegistry.getOptional(structureKey);
         return structure.isPresent() && structureManager.getStructureWithPieceAt(pos, structure.get()).isValid();
     }

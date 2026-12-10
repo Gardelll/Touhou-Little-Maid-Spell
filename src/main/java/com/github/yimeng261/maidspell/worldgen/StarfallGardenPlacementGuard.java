@@ -31,8 +31,8 @@ public final class StarfallGardenPlacementGuard {
      */
     public static boolean hasExistingNearbyStructure(ServerLevel level, Structure garden, ChunkPos candidate,
                                                      BoundingBox gardenBox) {
-        for (int x = candidate.x - CHUNK_RADIUS; x <= candidate.x + CHUNK_RADIUS; x++) {
-            for (int z = candidate.z - CHUNK_RADIUS; z <= candidate.z + CHUNK_RADIUS; z++) {
+        for (int x = candidate.x() - CHUNK_RADIUS; x <= candidate.x() + CHUNK_RADIUS; x++) {
+            for (int z = candidate.z() - CHUNK_RADIUS; z <= candidate.z() + CHUNK_RADIUS; z++) {
                 ChunkAccess chunk = level.getChunk(x, z, ChunkStatus.STRUCTURE_STARTS, true);
                 if (hasOtherStructure(chunk, garden, gardenBox)) {
                     return true;

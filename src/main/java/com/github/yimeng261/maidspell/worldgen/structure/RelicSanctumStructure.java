@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import org.jetbrains.annotations.NotNull;
 
@@ -75,7 +76,7 @@ public class RelicSanctumStructure extends Structure {
                 startPos,
                 false,
                 Optional.empty(),
-                this.maxDistanceFromCenter,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter),
                 PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO,
                 LiquidSettings.APPLY_WATERLOGGING
@@ -99,8 +100,8 @@ public class RelicSanctumStructure extends Structure {
 
         for (int dx = -TERRAIN_CHECK_RANGE; dx <= TERRAIN_CHECK_RANGE; dx++) {
             for (int dz = -TERRAIN_CHECK_RANGE; dz <= TERRAIN_CHECK_RANGE; dz++) {
-                ChunkPos checkChunk = new ChunkPos(centerChunk.x + dx, centerChunk.z + dz);
-                RandomSource random = RandomSource.create(checkChunk.toLong());
+                ChunkPos checkChunk = new ChunkPos(centerChunk.x() + dx, centerChunk.z() + dz);
+                RandomSource random = RandomSource.create(checkChunk.pack());
                 int minX = checkChunk.getMinBlockX();
                 int minZ = checkChunk.getMinBlockZ();
 
@@ -147,8 +148,8 @@ public class RelicSanctumStructure extends Structure {
     }
 
     private static int estimateSurfaceHeight(DensityFunction depthFn, int x, int z, GenerationContext context) {
-        int minY = context.heightAccessor().getMinBuildHeight();
-        int maxY = context.heightAccessor().getMaxBuildHeight();
+        int minY = context.heightAccessor().getMinY();
+        int maxY = context.heightAccessor().getMaxY() + 1;
         int lo = minY;
         int hi = maxY;
 

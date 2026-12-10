@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.WaterlilyBlock;
+import net.minecraft.world.level.block.LilyPadBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -21,7 +21,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * 女仆水上行走时生成的临时荷叶，会在短时间后自动消失，避免污染地形。
  */
-public class TransientFoxLeafTrailBlock extends WaterlilyBlock {
+public class TransientFoxLeafTrailBlock extends LilyPadBlock {
     public static final MapCodec<TransientFoxLeafTrailBlock> CODEC =
             simpleCodec(props -> new TransientFoxLeafTrailBlock(10, 18, props));
 
@@ -38,14 +38,14 @@ public class TransientFoxLeafTrailBlock extends WaterlilyBlock {
     public static BlockBehaviour.Properties createProperties() {
         return BlockBehaviour.Properties.ofFullCopy(Blocks.LILY_PAD)
                 .strength(0.0F)
-                .noCollission()
+                .noCollision()
                 .noOcclusion()
                 .noLootTable();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     @Override
-    public MapCodec<WaterlilyBlock> codec() {
+    public MapCodec<LilyPadBlock> codec() {
         return (MapCodec) CODEC;
     }
 
@@ -53,7 +53,7 @@ public class TransientFoxLeafTrailBlock extends WaterlilyBlock {
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
         super.onPlace(state, level, pos, oldState, isMoving);
         if (!level.isClientSide() && !state.is(oldState.getBlock())) {
-            level.scheduleTick(pos, this, getLifetime(level.random));
+            level.scheduleTick(pos, this, getLifetime(level.getRandom()));
         }
     }
 
@@ -69,7 +69,7 @@ public class TransientFoxLeafTrailBlock extends WaterlilyBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         return ItemStack.EMPTY;
     }
 
@@ -89,7 +89,7 @@ public class TransientFoxLeafTrailBlock extends WaterlilyBlock {
 
     public void refreshLifetime(Level level, BlockPos pos) {
         if (!level.isClientSide() && level.getGameTime() % REFRESH_INTERVAL_TICKS == 0L) {
-            level.scheduleTick(pos, this, getLifetime(level.random));
+            level.scheduleTick(pos, this, getLifetime(level.getRandom()));
         }
     }
 

@@ -4,7 +4,7 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -20,7 +20,7 @@ import java.util.List;
  */
 public final class CarverGuard {
     public static final TagKey<Structure> TAG = TagKey.create(Registries.STRUCTURE,
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "no_carvers"));
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "no_carvers"));
     private static final int MARGIN = 2;
     private static final int DEPTH = 4;
 
@@ -31,7 +31,7 @@ public final class CarverGuard {
 
     /** 一个区块开始挖洞之前，找出引用了这个区块的受保护结构。 */
     public static void begin(StructureManager structureManager, RegistryAccess registryAccess, ChunkPos chunkPos) {
-        Registry<Structure> registry = registryAccess.registryOrThrow(Registries.STRUCTURE);
+        Registry<Structure> registry = registryAccess.lookupOrThrow(Registries.STRUCTURE);
         PROTECTED.set(structureManager.startsForStructure(chunkPos, structure -> registry.wrapAsHolder(structure).is(TAG))
                 .stream().filter(StructureStart::isValid).map(StructureStart::getBoundingBox).toList());
     }

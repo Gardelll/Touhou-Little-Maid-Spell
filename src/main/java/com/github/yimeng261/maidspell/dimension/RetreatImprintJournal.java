@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import net.minecraft.core.UUIDUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.yimeng261.maidspell.utils.MaidHardRemovalProtection;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -10,17 +10,21 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
@@ -31,8 +35,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -108,7 +114,7 @@ final class RetreatImprintJournal {
             throw new RetreatImprint.Refused("too_large");
         }
         maids.add(data);
-        maidIds.add(data.getUUID("UUID"));
+        maidIds.add(data.read("UUID", UUIDUtil.CODEC).orElseThrow());
     }
 
     void commit(ServerLevel target, Path completion, BoundingBox bounds) throws IOException {
@@ -130,7 +136,8 @@ final class RetreatImprintJournal {
 
     private void spawnMaidCopies(ServerLevel target) {
         for (CompoundTag data : maids) {
-            Entity maid = EntityType.create(data, target).orElseThrow(() -> new RetreatImprint.Refused("maid_failed"));
+            Entity maid = EntityType.create(TagValueInput.create(ProblemReporter.DISCARDING, target.registryAccess(), data),
+                    target, EntitySpawnReason.LOAD).orElseThrow(() -> new RetreatImprint.Refused("maid_failed"));
             maid.setDeltaMovement(0, 0, 0);
             if (!target.addFreshEntity(maid)) {
                 throw new RetreatImprint.Refused("maid_failed");
@@ -142,7 +149,7 @@ final class RetreatImprintJournal {
         for (UUID id : maidIds) {
             Entity maid = target.getEntity(id);
             if (maid instanceof EntityMaid copy) {
-                MaidHardRemovalProtection.runAuthorizedRemoval(copy, copy::discard);
+                copy.discard();
                 if (!copy.isRemoved() || target.getEntity(id) == copy) {
                     throw new IllegalStateException("Could not remove retreat imprint maid " + id);
                 }
@@ -167,7 +174,7 @@ final class RetreatImprintJournal {
     static void checkPermission(ServerLevel target, ServerPlayer player, BlockPos position, BlockState before,
                                 boolean placing) {
         if (!target.mayInteract(player, position)
-                || (!before.isAir() && RetreatImprint.postProbe(new BlockEvent.BreakEvent(target, position, before, player)))
+                || (!before.isAir() && RetreatImprint.postProbe(new BreakBlockEvent(target, position, before, player)))
                 || (placing && RetreatImprint.postProbe(new BlockEvent.EntityPlaceEvent(
                         BlockSnapshot.create(target.dimension(), target, position), before, player)))) {
             throw new RetreatImprint.Refused("protected", position.getX(), position.getY(), position.getZ());
@@ -188,7 +195,7 @@ final class RetreatImprintJournal {
 
     void applyBlockEntity(ServerLevel target, int index) {
         CompoundTag data = blockEntities.get(index);
-        cursor.set(data.getInt("x"), data.getInt("y"), data.getInt("z"));
+        cursor.set(data.getIntOr("x", 0), data.getIntOr("y", 0), data.getIntOr("z", 0));
         loadBlockEntity(target, data);
     }
 
@@ -218,7 +225,7 @@ final class RetreatImprintJournal {
         if (blockEntity == null) {
             throw new IllegalStateException("Missing retreat imprint block entity at " + cursor);
         }
-        blockEntity.loadWithComponents(data.copy(), target.registryAccess());
+        blockEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, target.registryAccess(), data.copy()));
         blockEntity.setChanged();
         target.sendBlockUpdated(cursor, state, state, Block.UPDATE_CLIENTS);
     }
@@ -240,7 +247,9 @@ final class RetreatImprintJournal {
             // 先清空容器再触发 onRemove，确认覆盖的位置不会再把里面的物品掉出来。
             BlockEntity blockEntity = target.getBlockEntity(cursor);
             if (blockEntity != null) {
-                Clearable.tryClear(blockEntity);
+                if (blockEntity instanceof Clearable clearable) {
+                    clearable.clearContent();
+                }
                 target.removeBlockEntity(cursor);
             }
         }
@@ -258,8 +267,8 @@ final class RetreatImprintJournal {
     }
 
     boolean updateBiomes(ServerLevel target, ChunkPos pos, boolean undo) {
-        LevelChunk chunk = target.getChunk(pos.x, pos.z);
-        Holder<Biome> cherry = target.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.CHERRY_GROVE);
+        LevelChunk chunk = target.getChunk(pos.x(), pos.z());
+        Holder<Biome> cherry = target.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.CHERRY_GROVE);
         boolean[] changed = {false};
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> {
             Holder<Biome> current = chunk.getNoiseBiome(x, y, z);
@@ -272,7 +281,7 @@ final class RetreatImprintJournal {
             return desired;
         }, target.getChunkSource().randomState().sampler());
         if (changed[0]) {
-            chunk.setUnsaved(true);
+            chunk.markUnsaved();
         }
         return changed[0];
     }
@@ -280,7 +289,7 @@ final class RetreatImprintJournal {
     void write(Path path) throws IOException {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Version", VERSION);
-        tag.putUUID("Source", sourceId);
+        tag.store("Source", UUIDUtil.CODEC, sourceId);
         tag.putIntArray("Area", new int[]{area.minX(), area.minY(), area.minZ(), area.maxX(), area.maxY(), area.maxZ()});
         tag.putLongArray("Positions", positions.toLongArray());
         tag.putIntArray("Blocks", oldBlocks.toIntArray());
@@ -289,7 +298,7 @@ final class RetreatImprintJournal {
         originalEntities.addAll(originalBlockEntities.values());
         tag.put("OriginalBlockEntities", originalEntities);
         ListTag entities = new ListTag();
-        maidIds.forEach(id -> entities.add(NbtUtils.createUUID(id)));
+        maidIds.forEach(id -> entities.add(new IntArrayTag(UUIDUtil.uuidToIntArray(id))));
         tag.put("MaidCopies", entities);
         ListTag states = new ListTag();
         palette.forEach(state -> states.add(NbtUtils.writeBlockState(state)));
@@ -298,7 +307,7 @@ final class RetreatImprintJournal {
         oldBiomes.long2ObjectEntrySet().forEach(entry -> {
             CompoundTag biome = new CompoundTag();
             biome.putLong("Position", entry.getLongKey());
-            biome.putString("Key", entry.getValue().unwrapKey().orElseThrow().location().toString());
+            biome.putString("Key", entry.getValue().unwrapKey().orElseThrow().identifier().toString());
             biomes.add(biome);
         });
         tag.put("Biomes", biomes);
@@ -317,20 +326,20 @@ final class RetreatImprintJournal {
 
     static RetreatImprintJournal read(Path path, ServerLevel level) throws IOException {
         CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-        if (tag.getInt("Version") != VERSION) {
+        if (tag.getIntOr("Version", 0) != VERSION) {
             throw new IOException("Unknown retreat imprint journal version");
         }
-        int[] box = tag.getIntArray("Area");
-        long[] positions = tag.getLongArray("Positions");
-        int[] blocks = tag.getIntArray("Blocks");
-        int[] applied = tag.getIntArray("AppliedBlocks");
+        int[] box = tag.getIntArray("Area").orElseGet(() -> new int[0]);
+        long[] positions = tag.getLongArray("Positions").orElseGet(() -> new long[0]);
+        int[] blocks = tag.getIntArray("Blocks").orElseGet(() -> new int[0]);
+        int[] applied = tag.getIntArray("AppliedBlocks").orElseGet(() -> new int[0]);
         if (box.length != 6 || positions.length != blocks.length || blocks.length != applied.length || positions.length > MAX_CHANGES) {
             throw new IOException("Invalid retreat imprint journal");
         }
-        RetreatImprintJournal plan = new RetreatImprintJournal(tag.getUUID("Source"),
+        RetreatImprintJournal plan = new RetreatImprintJournal(tag.read("Source", UUIDUtil.CODEC).orElseThrow(),
                 new BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
         var blockLookup = level.holderLookup(Registries.BLOCK);
-        for (Tag state : tag.getList("Palette", Tag.TAG_COMPOUND)) {
+        for (Tag state : tag.getListOrEmpty("Palette")) {
             plan.palette.add(NbtUtils.readBlockState(blockLookup, (CompoundTag) state));
         }
         for (int i = 0; i < positions.length; i++) {
@@ -341,18 +350,18 @@ final class RetreatImprintJournal {
             plan.oldBlocks.add(blocks[i]);
             plan.newBlocks.add(applied[i]);
         }
-        for (Tag value : tag.getList("OriginalBlockEntities", Tag.TAG_COMPOUND)) {
+        for (Tag value : tag.getListOrEmpty("OriginalBlockEntities")) {
             CompoundTag data = (CompoundTag) value;
-            plan.recordOriginalBlockEntity(BlockPos.asLong(data.getInt("x"), data.getInt("y"), data.getInt("z")), data);
+            plan.recordOriginalBlockEntity(BlockPos.asLong(data.getIntOr("x", 0), data.getIntOr("y", 0), data.getIntOr("z", 0)), data);
         }
-        for (Tag id : tag.getList("MaidCopies", Tag.TAG_INT_ARRAY)) {
-            plan.maidIds.add(NbtUtils.loadUUID(id));
+        for (Tag id : tag.getListOrEmpty("MaidCopies")) {
+            plan.maidIds.add(UUIDUtil.CODEC.parse(NbtOps.INSTANCE, id).getOrThrow());
         }
-        Registry<Biome> biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
-        for (Tag value : tag.getList("Biomes", Tag.TAG_COMPOUND)) {
+        Registry<Biome> biomeRegistry = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        for (Tag value : tag.getListOrEmpty("Biomes")) {
             CompoundTag biome = (CompoundTag) value;
-            ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, ResourceLocation.parse(biome.getString("Key")));
-            plan.recordBiome(biome.getLong("Position"), biomeRegistry.getHolderOrThrow(key));
+            ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, Identifier.parse(biome.getStringOr("Key", "")));
+            plan.recordBiome(biome.getLongOr("Position", 0L), biomeRegistry.getOrThrow(key));
         }
         return plan;
     }

@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell.compat.touhou_little_maid;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import com.github.yimeng261.maidspell.dimension.HiddenRetreatMaidData;
 import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
 import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
@@ -9,16 +10,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,9 +45,8 @@ public final class HiddenRetreatMaidRegistry {
     }
 
     private static HiddenRetreatMaidData load(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(HiddenRetreatMaidData::new, HiddenRetreatMaidData::load),
-                HiddenRetreatMaidData.DATA_NAME);
+        return LegacyNbtSavedData.computeIfAbsent(overworld, HiddenRetreatMaidData.TYPE,
+                HiddenRetreatMaidData.LEGACY_DATA_NAME);
     }
 
     /** 只在服务端主线程调用；工作线程只能使用已经加载好的实例。 */
@@ -65,8 +69,9 @@ public final class HiddenRetreatMaidRegistry {
         if (!(maid.level() instanceof ServerLevel level) || !MaidOriginData.isHiddenRetreatMaid(maid)) {
             return;
         }
-        UUID owner = maid.getOwnerUUID();
-        if (owner != null) {
+        EntityReference<LivingEntity> ownerReference = maid.getOwnerReference();
+        if (ownerReference != null) {
+            UUID owner = ownerReference.getUUID();
             MinecraftServer server = level.getServer();
             server.execute(() -> get(server).claim(owner));
         }
@@ -95,38 +100,44 @@ public final class HiddenRetreatMaidRegistry {
     /** 在结构里任何区块进入装饰阶段之前，先把搜索者记为这座结构的归属。 */
     public static void bindStructure(ServerLevel level, BlockPos locatePos, UUID player) {
         HiddenRetreatMaidData data = get(level.getServer());
-        if (!TheRetreatDimension.isSharedRetreatDimension(level.dimension().location())) {
+        if (!TheRetreatDimension.isSharedRetreatDimension(level.dimension().identifier())) {
             return;
         }
-        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .get(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"));
-        ChunkPos pos = new ChunkPos(locatePos);
-        var chunk = level.getChunk(pos.x, pos.z, ChunkStatus.STRUCTURE_STARTS, false);
+        var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getValue(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"));
+        ChunkPos pos = ChunkPos.containing(locatePos);
+        var chunk = level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS, false);
         if (structure == null || chunk == null) {
             return;
         }
         var start = level.structureManager().getStartForStructure(SectionPos.bottomOf(chunk), structure, chunk);
         if (start != null && start.isValid()) {
             var box = start.getBoundingBox();
-            data.bindStructure(new HiddenRetreatMaidData.StructureOwner(level.dimension().location(),
+            data.bindStructure(new HiddenRetreatMaidData.StructureOwner(level.dimension().identifier(),
                     box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(), player));
         }
     }
 
     /** 只对新生成、无主、带明确标记的模板女仆调用，导入和重新加载不走这里。 */
-    public static Optional<Entity> createTemplateMaid(ServerLevelAccessor accessor, CompoundTag tag, BlockPos pos) {
+    public static Optional<Entity> createTemplateMaid(ProblemReporter reporter, ServerLevelAccessor accessor,
+                                                      CompoundTag tag, BlockPos pos) {
         MinecraftServer server = accessor.getLevel().getServer();
         HiddenRetreatMaidData data = LOADED.get(server);
-        ResourceLocation dimension = accessor.getLevel().dimension().location();
+        Identifier dimension = accessor.getLevel().dimension().identifier();
         UUID owner = PlayerRetreatManager.getPrivateDimensionOwner(accessor.getLevel().dimension());
         if (owner == null && data != null) {
             owner = data.ownerAt(dimension, pos);
         }
         if (owner == null || data == null) {
             // 还没归属的共享结构不能消耗别的玩家的名额。
-            return EntityType.create(tag, accessor.getLevel());
+            return create(reporter, accessor, tag);
         }
         // 认领在驯服时才记下，未认领前每座结构都生成女仆；并行装饰的多座结构也按同一规则，不会随机丢掉一只。
-        return data.hasClaim(owner) ? Optional.empty() : EntityType.create(tag, accessor.getLevel());
+        return data.hasClaim(owner) ? Optional.empty() : create(reporter, accessor, tag);
+    }
+
+    private static Optional<Entity> create(ProblemReporter reporter, ServerLevelAccessor accessor, CompoundTag tag) {
+        return EntityType.create(TagValueInput.create(reporter, accessor.registryAccess(), tag),
+                accessor.getLevel(), EntitySpawnReason.STRUCTURE);
     }
 }

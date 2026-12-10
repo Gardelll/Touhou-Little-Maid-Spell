@@ -3,7 +3,6 @@ package com.github.yimeng261.maidspell.dimension;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
-import com.github.yimeng261.maidspell.utils.PortableTimerMath;
 import com.github.yimeng261.maidspell.worldgen.structure.HiddenRetreatStructure;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -12,12 +11,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ForcedChunksSavedData;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -60,11 +58,6 @@ public class RetreatManager {
      */
     private static final Map<StructureCacheKey, CacheEntry> structureCache = new ConcurrentHashMap<>();
 
-    /**
-     * 搜到结构后加载结构起点周围区块用的票据：只在内存里，60 秒到期自动释放，崩溃或 kill -9 也不会残留。
-     */
-    private static final TicketType<ChunkPos> STRUCTURE_TICKET = TicketType.create(
-            MaidSpellMod.MOD_ID + ":retreat_structure", Comparator.comparingLong(ChunkPos::toLong), 60 * 20);
     private static final int STRUCTURE_TICKET_RADIUS = 2;
 
     /**
@@ -97,7 +90,7 @@ public class RetreatManager {
 
         boolean isExpiredNegative(long currentTime) {
             return position == null
-                    && PortableTimerMath.saturatingSubtract(currentTime, timestamp) >= NEGATIVE_CACHE_TTL_TICKS;
+                    && currentTime - timestamp >= NEGATIVE_CACHE_TTL_TICKS;
         }
     }
 
@@ -119,11 +112,11 @@ public class RetreatManager {
 
     private static final ResourceKey<Structure> HIDDEN_RETREAT_KEY =
             ResourceKey.create(Registries.STRUCTURE,
-                    ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"));
+                    Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"));
 
     private static final ResourceKey<StructureSet> HIDDEN_RETREAT_SET_KEY =
             ResourceKey.create(Registries.STRUCTURE_SET,
-                    ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat_set"));
+                    Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat_set"));
 
     // ========== 生命周期 ==========
 
@@ -161,7 +154,7 @@ public class RetreatManager {
     public static void unregisterDimension(ResourceKey<Level> key) {
         generatedDimensions.remove(key);
 
-        String dimId = key.location().toString();
+        String dimId = key.identifier().toString();
         for (Map.Entry<String, StructureSearchWorker> entry : ongoingSearches.entrySet()) {
             if (isSearchInDimension(entry.getKey(), dimId)) {
                 StructureSearchWorker worker = entry.getValue();
@@ -178,9 +171,9 @@ public class RetreatManager {
         generatedStructurePositions.remove(key);
 
         // 清理结构去重记录（使用前缀匹配）
-        String dimPrefix = key.location() + "@";
+        String dimPrefix = key.identifier() + "@";
         HiddenRetreatStructure.cleanupProcessedStructures(dimPrefix);
-        MaidSpellMod.LOGGER.debug("Unregistered dimension: {}", key.location());
+        MaidSpellMod.LOGGER.debug("Unregistered dimension: {}", key.identifier());
     }
 
     /**
@@ -191,7 +184,7 @@ public class RetreatManager {
         if (key == null) {
             return false;
         }
-        String dimId = key.location().toString();
+        String dimId = key.identifier().toString();
         for (String searchKey : ongoingSearches.keySet()) {
             if (isSearchInDimension(searchKey, dimId)) {
                 return true;
@@ -488,7 +481,7 @@ public class RetreatManager {
      * 构造搜索 key（私人模式用维度 key，共享模式用 "dimKey:playerUUID"）
      */
     private static String makeSearchKey(ServerLevel level, UUID playerUUID) {
-        String dimKey = level.dimension().location().toString();
+        String dimKey = level.dimension().identifier().toString();
         if (Config.enablePrivateDimensions) {
             return dimKey;
         } else {
@@ -502,8 +495,8 @@ public class RetreatManager {
     @Nullable
     private static RandomSpreadStructurePlacement getStructurePlacement(ServerLevel level) {
         try {
-            var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
-            Holder<StructureSet> setHolder = registry.getHolderOrThrow(HIDDEN_RETREAT_SET_KEY);
+            var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+            Holder<StructureSet> setHolder = registry.getOrThrow(HIDDEN_RETREAT_SET_KEY);
             StructurePlacement placement = setHolder.value().placement();
             if (placement instanceof RandomSpreadStructurePlacement rsp) {
                 return rsp;
@@ -521,15 +514,15 @@ public class RetreatManager {
      * 加载结构起点周围区块，推动结构生成。票据到期自动释放。
      */
     public static void loadStructureChunks(ServerLevel level, BlockPos structureCenter) {
-        ChunkPos centerChunk = new ChunkPos(structureCenter);
-        level.getChunkSource().addRegionTicket(STRUCTURE_TICKET, centerChunk, STRUCTURE_TICKET_RADIUS, centerChunk);
+        ChunkPos centerChunk = ChunkPos.containing(structureCenter);
+        level.getChunkSource().addTicketWithRadius(RetreatTickets.STRUCTURE.get(), centerChunk, STRUCTURE_TICKET_RADIUS);
         MaidSpellMod.LOGGER.info("加载结构区块 - 维度: {}, 中心: {}, 半径: {}",
-                level.dimension().location(), centerChunk, STRUCTURE_TICKET_RADIUS);
+                level.dimension().identifier(), centerChunk, STRUCTURE_TICKET_RADIUS);
     }
 
     /**
      * 旧版寻风之铃用原版强加载拉起结构周围 5×5 区块，结构已存在或异常停服时不会释放。
-     * 读档时把归隐之地里完整的 5×5 强加载方块剔掉，免得它们被恢复后让维度一直 tick。
+     * 归隐之地的强加载恢复之后调用，把其中完整的 5×5 强加载方块剔掉，免得它们让维度一直 tick。
      * 每个维度只清一次：之后玩家自己用 /forceload 圈的区域不会再被当成残留。
      */
     public static void releaseLegacyStructureForceloads(ServerLevel level) {
@@ -538,11 +531,11 @@ public class RetreatManager {
             return;
         }
         migration.markReleased();
-        ForcedChunksSavedData data = level.getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
+        TicketStorage data = level.getDataStorage().get(TicketStorage.TYPE);
         if (data == null) {
             return;
         }
-        LongSet forced = data.getChunks();
+        LongSet forced = new LongOpenHashSet(data.getForceLoadedChunks());
         LongSet legacy = new LongOpenHashSet();
         for (long chunk : forced) {
             int centerX = ChunkPos.getX(chunk);
@@ -550,23 +543,22 @@ public class RetreatManager {
             if (forcesWholeSquare(forced, centerX, centerZ)) {
                 for (int dx = -STRUCTURE_TICKET_RADIUS; dx <= STRUCTURE_TICKET_RADIUS; dx++) {
                     for (int dz = -STRUCTURE_TICKET_RADIUS; dz <= STRUCTURE_TICKET_RADIUS; dz++) {
-                        legacy.add(ChunkPos.asLong(centerX + dx, centerZ + dz));
+                        legacy.add(ChunkPos.pack(centerX + dx, centerZ + dz));
                     }
                 }
             }
         }
         if (!legacy.isEmpty()) {
-            forced.removeAll(legacy);
-            data.setDirty();
+            legacy.forEach(chunk -> data.updateChunkForced(ChunkPos.unpack(chunk), false));
             MaidSpellMod.LOGGER.info("清理旧版寻风之铃残留的强加载 - 维度: {}, 区块: {}",
-                    level.dimension().location(), legacy.size());
+                    level.dimension().identifier(), legacy.size());
         }
     }
 
     private static boolean forcesWholeSquare(LongSet forced, int centerX, int centerZ) {
         for (int dx = -STRUCTURE_TICKET_RADIUS; dx <= STRUCTURE_TICKET_RADIUS; dx++) {
             for (int dz = -STRUCTURE_TICKET_RADIUS; dz <= STRUCTURE_TICKET_RADIUS; dz++) {
-                if (!forced.contains(ChunkPos.asLong(centerX + dx, centerZ + dz))) {
+                if (!forced.contains(ChunkPos.pack(centerX + dx, centerZ + dz))) {
                     return false;
                 }
             }
@@ -582,8 +574,8 @@ public class RetreatManager {
                 localRef = cachedStructureSet;
                 if (localRef == null) {
                     try {
-                        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-                        Holder<Structure> holder = registry.getHolderOrThrow(HIDDEN_RETREAT_KEY);
+                        var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+                        Holder<Structure> holder = registry.getOrThrow(HIDDEN_RETREAT_KEY);
                         localRef = HolderSet.direct(holder);
                         cachedStructureSet = localRef;
                     } catch (Exception e) {

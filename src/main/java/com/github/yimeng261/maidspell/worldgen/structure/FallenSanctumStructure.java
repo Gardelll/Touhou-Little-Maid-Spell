@@ -17,6 +17,7 @@ import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import org.jetbrains.annotations.NotNull;
 
@@ -76,7 +77,7 @@ public class FallenSanctumStructure extends Structure {
                 startPos,
                 false,
                 Optional.empty(),
-                this.maxDistanceFromCenter,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter),
                 PoolAliasLookup.EMPTY,
                 DimensionPadding.ZERO,
                 LiquidSettings.APPLY_WATERLOGGING
@@ -91,9 +92,9 @@ public class FallenSanctumStructure extends Structure {
     }
 
     private static OptionalInt findNetherSurfaceY(GenerationContext context, int x, int z) {
-        int minY = context.heightAccessor().getMinBuildHeight() + MIN_SEARCH_OFFSET;
+        int minY = context.heightAccessor().getMinY() + MIN_SEARCH_OFFSET;
         int maxY = Math.min(
-                context.heightAccessor().getMaxBuildHeight() - 1,
+                context.heightAccessor().getMaxY(),
                 context.chunkGenerator().getSeaLevel() + MAX_SEARCH_ABOVE_SEA_LEVEL
         );
         NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());

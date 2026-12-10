@@ -8,22 +8,25 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -46,7 +49,7 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
     }
 
     @Shadow
-    private static Optional<Entity> createEntityIgnoreException(ServerLevelAccessor level, CompoundTag tag) {
+    private static Optional<Entity> createEntityIgnoreException(ProblemReporter reporter, ServerLevelAccessor level, CompoundTag tag) {
         throw new AssertionError();
     }
 
@@ -57,38 +60,38 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
      */
     @WrapOperation(
             method = "addEntitiesToWorld",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;createEntityIgnoreException(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/nbt/CompoundTag;)Ljava/util/Optional;")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;createEntityIgnoreException(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/nbt/CompoundTag;)Ljava/util/Optional;")
     )
-    private Optional<Entity> maidSpell$createWithPassengers(ServerLevelAccessor level, CompoundTag tag,
+    private Optional<Entity> maidSpell$createWithPassengers(ProblemReporter reporter, ServerLevelAccessor level, CompoundTag tag,
                                                             Operation<Optional<Entity>> original,
                                                             @Local(argsOnly = true) StructurePlaceSettings settings) {
-        Optional<Entity> entity = original.call(level, tag);
+        Optional<Entity> entity = original.call(reporter, level, tag);
         if (maidSpell$ownTemplate) {
-            entity.ifPresent(vehicle -> maidSpell$addPassengers(level, settings, vehicle, tag));
+            entity.ifPresent(vehicle -> maidSpell$addPassengers(reporter, level, settings, vehicle, tag));
         }
         return entity;
     }
 
     @Unique
-    private static void maidSpell$addPassengers(ServerLevelAccessor level, StructurePlaceSettings settings, Entity vehicle,
-                                                CompoundTag vehicleTag) {
+    private static void maidSpell$addPassengers(ProblemReporter reporter, ServerLevelAccessor level,
+                                                StructurePlaceSettings settings, Entity vehicle, CompoundTag vehicleTag) {
         if (!vehicle.getPassengers().isEmpty()) {
             return;
         }
-        ListTag passengers = vehicleTag.getList(Entity.PASSENGERS_TAG, Tag.TAG_COMPOUND);
+        ListTag passengers = vehicleTag.getListOrEmpty(Entity.TAG_PASSENGERS);
         for (int i = 0; i < passengers.size(); i++) {
-            CompoundTag passengerTag = passengers.getCompound(i).copy();
-            passengerTag.put("Pos", vehicleTag.getList("Pos", Tag.TAG_DOUBLE).copy());
+            CompoundTag passengerTag = passengers.getCompoundOrEmpty(i).copy();
+            passengerTag.put("Pos", vehicleTag.getListOrEmpty("Pos").copy());
             passengerTag.remove("UUID");
-            createEntityIgnoreException(level, passengerTag).ifPresent(passenger -> {
+            createEntityIgnoreException(reporter, level, passengerTag).ifPresent(passenger -> {
                 float yRot = passenger.rotate(settings.getRotation());
                 yRot += passenger.mirror(settings.getMirror()) - passenger.getYRot();
-                passenger.moveTo(vehicle.getX(), vehicle.getY(), vehicle.getZ(), yRot, passenger.getXRot());
+                passenger.snapTo(vehicle.getX(), vehicle.getY(), vehicle.getZ(), yRot, passenger.getXRot());
                 if (settings.shouldFinalizeEntities() && passenger instanceof Mob mob) {
-                    mob.finalizeSpawn(level, level.getCurrentDifficultyAt(vehicle.blockPosition()), MobSpawnType.STRUCTURE, null);
+                    mob.finalizeSpawn(level, level.getCurrentDifficultyAt(vehicle.blockPosition()), EntitySpawnReason.STRUCTURE, null);
                 }
-                maidSpell$addPassengers(level, settings, passenger, passengerTag);
-                passenger.startRiding(vehicle, true);
+                maidSpell$addPassengers(reporter, level, settings, passenger, passengerTag);
+                passenger.startRiding(vehicle, true, false);
             });
         }
     }
@@ -102,45 +105,61 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
                                                             BlockPos offset, StructurePlaceSettings settings,
                                                             List<StructureTemplate.StructureEntityInfo> entityInfos,
                                                             CallbackInfoReturnable<List<StructureTemplate.StructureEntityInfo>> cir) {
-        cir.getReturnValue().replaceAll(info -> "minecraft:painting".equals(info.nbt.getString("id"))
+        cir.getReturnValue().replaceAll(info -> "minecraft:painting".equals(info.nbt.getStringOr("id", ""))
                 ? new StructureTemplate.StructureEntityInfo(Vec3.atCenterOf(info.blockPos), info.blockPos, info.nbt)
                 : info);
     }
 
     @Inject(
-            method = "createEntityIgnoreException(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/nbt/CompoundTag;)Ljava/util/Optional;",
+            method = "createEntityIgnoreException(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/nbt/CompoundTag;)Ljava/util/Optional;",
             at = @At("HEAD"),
             cancellable = true
     )
-    private static void createEntityIgnoreException(ServerLevelAccessor accessor, CompoundTag tag, CallbackInfoReturnable<Optional<Entity>> ci) {
+    private static void createEntityIgnoreException(ProblemReporter reporter, ServerLevelAccessor accessor, CompoundTag tag,
+                                                    CallbackInfoReturnable<Optional<Entity>> ci) {
+        if (maidSpell$isAbsentModEntity(tag.getStringOr("id", ""))) {
+            ci.setReturnValue(Optional.empty());
+            return;
+        }
         if (!maidSpell$isSafeServerAccessor(accessor)) {
             return;
         }
 
-        ListTag posTag = tag.getList("Pos", 6);
-        BlockPos blockPos = BlockPos.containing(posTag.getDouble(0), posTag.getDouble(1), posTag.getDouble(2));
+        ListTag posTag = tag.getListOrEmpty("Pos");
+        BlockPos blockPos = BlockPos.containing(posTag.getDoubleOr(0, 0.0D), posTag.getDoubleOr(1, 0.0D), posTag.getDoubleOr(2, 0.0D));
         MaidOriginData.captureTemplatePresetEffects(tag);
-        if ("touhou_little_maid:maid".equals(tag.getString("id"))
+        if ("touhou_little_maid:maid".equals(tag.getStringOr("id", ""))
                 && !tag.contains("Owner") && MaidOriginData.isHiddenRetreatMaid(tag)) {
             try {
-                ci.setReturnValue(HiddenRetreatMaidRegistry.createTemplateMaid(accessor, tag, blockPos));
+                ci.setReturnValue(HiddenRetreatMaidRegistry.createTemplateMaid(reporter, accessor, tag, blockPos));
             } catch (Exception exception) {
                 MaidSpellMod.LOGGER.warn("创建隐世之境模板女仆失败，位置: {}", blockPos, exception);
                 ci.setReturnValue(Optional.empty());
             }
             return;
         }
-        if ((MaidSpellMod.MOD_ID + ":stellar_witch").equals(tag.getString("id")) && posTag.size() == 3) {
-            // Pos 已是变换后的世界坐标，而模板里记录的归位坐标不是，这里用实体实际位置覆盖。
-            tag.put("WinefoxHomePos", NbtUtils.writeBlockPos(blockPos));
-        }
         if (maidSpell$isInEnchantressFootstepsOutpostStructure(accessor, blockPos)) {
             try {
-                ci.setReturnValue(EntityType.create(tag, accessor.getLevel()));
+                ci.setReturnValue(EntityType.create(TagValueInput.create(reporter, accessor.registryAccess(), tag),
+                        accessor.getLevel(), EntitySpawnReason.STRUCTURE));
             } catch (Exception ignored) {
                 ci.setReturnValue(Optional.empty());
             }
         }
+    }
+
+    /**
+     * 模板里仍放着本模组已不注册的生物和未安装模组的生物。原版对每个这样的实体各记一条警告，
+     * 结构每生成一次就重复一遍；它们本来就该留空，这里直接跳过。
+     */
+    @Unique
+    private static boolean maidSpell$isAbsentModEntity(String id) {
+        Identifier entityId = Identifier.tryParse(id);
+        if (entityId == null || BuiltInRegistries.ENTITY_TYPE.containsKey(entityId)) {
+            return false;
+        }
+        String namespace = entityId.getNamespace();
+        return MaidSpellMod.MOD_ID.equals(namespace) || !ModList.get().isLoaded(namespace);
     }
 
     @Unique
@@ -152,8 +171,8 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
         try {
             var structureManager = worldIn.getLevel().structureManager();
             var enchantressFootstepsOutpostStructureSet = worldIn.registryAccess()
-                    .registryOrThrow(Registries.STRUCTURE)
-                    .getOptional(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps_outpost"));
+                    .lookupOrThrow(Registries.STRUCTURE)
+                    .getOptional(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "enchantress_footsteps_outpost"));
             return enchantressFootstepsOutpostStructureSet.isPresent() &&
                     structureManager.getStructureWithPieceAt(pos, enchantressFootstepsOutpostStructureSet.get()).isValid();
         } catch (IllegalStateException | UnsupportedOperationException e) {

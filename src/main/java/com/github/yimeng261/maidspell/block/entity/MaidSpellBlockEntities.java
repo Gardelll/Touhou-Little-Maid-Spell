@@ -14,34 +14,30 @@ public final class MaidSpellBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ScarletZhuhuaBlockEntity>> SCARLET_ZHUHUA =
             BLOCK_ENTITIES.register("scarlet_zhuhua",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             ScarletZhuhuaBlockEntity::new,
                             MaidSpellBlocks.SCARLET_ZHUHUA.get(),
-                            MaidSpellBlocks.POTTED_SCARLET_ZHUHUA.get())
-                            .build(null));
+                            MaidSpellBlocks.POTTED_SCARLET_ZHUHUA.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<YueLinglanBlockEntity>> YUE_LINGLAN =
             BLOCK_ENTITIES.register("yue_linglan",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             YueLinglanBlockEntity::new,
                             MaidSpellBlocks.YUE_LINGLAN.get(),
-                            MaidSpellBlocks.POTTED_YUE_LINGLAN.get())
-                            .build(null));
+                            MaidSpellBlocks.POTTED_YUE_LINGLAN.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JingxuYoulanBlockEntity>> JINGXU_YOULAN =
             BLOCK_ENTITIES.register("jingxu_youlan",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             JingxuYoulanBlockEntity::new,
                             MaidSpellBlocks.JINGXU_YOULAN.get(),
-                            MaidSpellBlocks.POTTED_JINGXU_YOULAN.get())
-                            .build(null));
+                            MaidSpellBlocks.POTTED_JINGXU_YOULAN.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SuppressionStoneBlockEntity>> SUPPRESSION_STONE =
             BLOCK_ENTITIES.register("suppression_stone",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             SuppressionStoneBlockEntity::new,
-                            MaidSpellBlocks.SUPPRESSION_STONE.get())
-                            .build(null));
+                            MaidSpellBlocks.SUPPRESSION_STONE.get()));
 
     private MaidSpellBlockEntities() {
     }

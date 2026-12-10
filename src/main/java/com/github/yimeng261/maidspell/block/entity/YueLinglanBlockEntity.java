@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.LevelEvent;
-import org.joml.Vector3f;
+import net.minecraft.util.ARGB;
 
 import javax.annotation.Nullable;
 import java.util.Map;
@@ -34,11 +34,11 @@ public class YueLinglanBlockEntity extends BlockEntity {
     private static final int TICK_INTERVAL = 40;
     private static final int PARTICLE_INTERVAL = 8;
     private static final int STRUCTURE_SEARCH_CACHE_REGION_CHUNKS = 16;
-    private static final ResourceLocation ELVEN_REALM_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm");
+    private static final Identifier ELVEN_REALM_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm");
     private static final TagKey<Structure> ELVEN_REALM_TAG =
         TagKey.create(Registries.STRUCTURE, ELVEN_REALM_ID);
     private static final ResourceKey<StructureSet> ELVEN_REALM_SET =
-        ResourceKey.create(Registries.STRUCTURE_SET, ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm_set"));
+        ResourceKey.create(Registries.STRUCTURE_SET, Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "elven_realm_set"));
     private static final int STRUCTURE_SEARCH_RADIUS_BLOCKS = 5120;
     /** 结构集读不到或不是随机分布时的回退值，与 elven_realm_set.json 的 spacing 一致。 */
     private static final int DEFAULT_PLACEMENT_SPACING_CHUNKS = 32;
@@ -149,7 +149,7 @@ public class YueLinglanBlockEntity extends BlockEntity {
             double nextProgress = progress + 0.24;
             double curve = Math.sin(phase + progress * 2.9) * 0.18;
             double nextCurve = Math.sin(phase + nextProgress * 2.9) * 0.18;
-            double fan = (level.random.nextDouble() - 0.5) * 0.05;
+            double fan = (level.getRandom().nextDouble() - 0.5) * 0.05;
             double x = pos.getX() + 0.5 + dirX * progress + perpX * (curve + fan);
             double y = pos.getY() + 0.70 + i * 0.018 + Math.sin(phase + i * 0.6) * 0.03;
             double z = pos.getZ() + 0.5 + dirZ * progress + perpZ * (curve + fan);
@@ -162,7 +162,7 @@ public class YueLinglanBlockEntity extends BlockEntity {
             double vy = (nextY - y) * 0.18 + 0.004;
             double vz = (nextZ - z) * 0.18;
             level.sendParticles(
-                new DustParticleOptions(new Vector3f(0.92f, 1.0f, 0.97f), i > 7 ? 1.28f : 1.08f),
+                new DustParticleOptions(ARGB.colorFromFloat(1.0f, 0.92f, 1.0f, 0.97f), i > 7 ? 1.28f : 1.08f),
                 x, y, z,
                 0,
                 vx, vy, vz,
@@ -174,7 +174,7 @@ public class YueLinglanBlockEntity extends BlockEntity {
         double tipY = pos.getY() + 1.05 + Math.sin(phase + 0.8) * 0.04;
         double tipZ = pos.getZ() + 0.5 + dirZ * 1.75 + perpZ * Math.sin(phase + 1.4) * 0.08;
         level.sendParticles(
-            new DustParticleOptions(new Vector3f(0.98f, 1.0f, 1.0f), 1.5f),
+            new DustParticleOptions(ARGB.colorFromFloat(1.0f, 0.98f, 1.0f, 1.0f), 1.5f),
             tipX, tipY, tipZ,
             0,
             dirX * 0.04, 0.018, dirZ * 0.04,
@@ -207,7 +207,7 @@ public class YueLinglanBlockEntity extends BlockEntity {
      * 间距从结构集注册表读取，数据包改了 spacing 时搜索范围仍保持约 5120 格。
      */
     private static int structureSearchRadius(ServerLevel level) {
-        int spacingChunks = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
+        int spacingChunks = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
             .getOptional(ELVEN_REALM_SET)
             .map(StructureSet::placement)
             .filter(RandomSpreadStructurePlacement.class::isInstance)
@@ -231,7 +231,7 @@ public class YueLinglanBlockEntity extends BlockEntity {
             return null;
         }
 
-        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOptional(ELVEN_REALM_ID);
+        var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOptional(ELVEN_REALM_ID);
         if (structure.isEmpty()) {
             return null;
         }

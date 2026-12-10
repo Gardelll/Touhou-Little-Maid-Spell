@@ -9,8 +9,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.random.WeightedRandomList;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -49,6 +49,7 @@ public abstract class ChunkGeneratorMixin {
             ChunkAccess chunk,
             ChunkPos chunkPos,
             SectionPos sectionPos,
+            ResourceKey<Level> dimension,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (!maidspell$isRetreatDimension(RandomStateAccessor.dimensionOf(randomState))) {
@@ -60,7 +61,7 @@ public abstract class ChunkGeneratorMixin {
             return;
         }
 
-        ResourceLocation structureId = structureKey.get().location();
+        Identifier structureId = structureKey.get().identifier();
 
         // 开关：放行全部结构
         if (Config.allowAllStructures) {
@@ -85,12 +86,12 @@ public abstract class ChunkGeneratorMixin {
             StructureManager structureManager,
             MobCategory category,
             BlockPos pos,
-            CallbackInfoReturnable<WeightedRandomList<MobSpawnSettings.SpawnerData>> cir
+            CallbackInfoReturnable<WeightedList<MobSpawnSettings.SpawnerData>> cir
     ) {
         if (Config.disableHostileMobSpawning
                 && category == MobCategory.MONSTER
                 && maidspell$isRetreatDimension(maidspell$dimensionOf(structureManager))) {
-            cir.setReturnValue(WeightedRandomList.create());
+            cir.setReturnValue(WeightedList.of());
         }
     }
 
@@ -104,6 +105,6 @@ public abstract class ChunkGeneratorMixin {
 
     @Unique
     private static boolean maidspell$isRetreatDimension(@Nullable ResourceKey<Level> dimensionKey) {
-        return dimensionKey != null && TheRetreatDimension.isRetreatDimension(dimensionKey.location());
+        return dimensionKey != null && TheRetreatDimension.isRetreatDimension(dimensionKey.identifier());
     }
 }

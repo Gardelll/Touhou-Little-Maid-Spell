@@ -8,7 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -45,7 +45,7 @@ import java.util.List;
 public final class StarfallGardenRetrofit {
     private static final ResourceKey<Structure> STARFALL_GARDEN_KEY = ResourceKey.create(
             Registries.STRUCTURE,
-            ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "starfall_garden"));
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "starfall_garden"));
 
     /** 认领扫描最多查多少个候选区块。只是读盘问一句「有没有」，可以放宽些。 */
     private static final int MAX_CLAIM_CANDIDATES = 64;
@@ -143,7 +143,7 @@ public final class StarfallGardenRetrofit {
         if (overworld == null || !server.isRunning()) {
             return;
         }
-        if (!server.getWorldData().worldGenOptions().generateStructures()) {
+        if (!server.getWorldGenSettings().options().generateStructures()) {
             // 关掉结构生成的世界不该被我们偷偷塞一座进去。
             return;
         }
@@ -158,8 +158,8 @@ public final class StarfallGardenRetrofit {
             return;
         }
 
-        var structureRegistry = server.registryAccess().registryOrThrow(Registries.STRUCTURE);
-        Structure structure = structureRegistry.get(STARFALL_GARDEN_KEY);
+        var structureRegistry = server.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Structure structure = structureRegistry.getValue(STARFALL_GARDEN_KEY);
         if (!(structure instanceof StarfallGardenStructure garden) || !garden.isRetrofitOnLoad()) {
             // 数据包把补生成关了（或者这个 id 已经被改成了别的结构类型）：记一笔，免得每次开服都来问。
             StarfallGardenData.markRetrofitAttempted(server);
@@ -219,7 +219,7 @@ public final class StarfallGardenRetrofit {
                     continue;
                 }
                 boolean loadIfPresent = check == StructureCheckResult.START_PRESENT;
-                ChunkAccess chunk = overworld.getChunk(candidate.x, candidate.z, ChunkStatus.STRUCTURE_STARTS,
+                ChunkAccess chunk = overworld.getChunk(candidate.x(), candidate.z(), ChunkStatus.STRUCTURE_STARTS,
                         loadIfPresent);
                 if (chunk == null) {
                     continue;
@@ -270,7 +270,9 @@ public final class StarfallGardenRetrofit {
             try {
                 // 先算出 StructureStart（只计算、不写方块），拿到庭院的真实包围盒，
                 // 之后才能按高度判断和存档里其他结构是否真的冲突。
-                start = garden.computeStart(overworld.registryAccess(), chunkGenerator,
+                start = garden.computeStart(
+                        overworld.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(garden),
+                        overworld.dimension(), overworld.registryAccess(), chunkGenerator,
                         chunkGenerator.getBiomeSource(), randomState, overworld.getStructureManager(),
                         seed, candidate, 0, overworld, holder -> true);
             } catch (RuntimeException e) {
@@ -286,7 +288,7 @@ public final class StarfallGardenRetrofit {
                     SectionPos.blockToSectionCoord(box.minZ()));
             ChunkPos max = new ChunkPos(SectionPos.blockToSectionCoord(box.maxX()),
                     SectionPos.blockToSectionCoord(box.maxZ()));
-            long chunkCount = (long) (max.x - min.x + 1) * (max.z - min.z + 1);
+            long chunkCount = (long) (max.x() - min.x() + 1) * (max.z() - min.z() + 1);
             if (chunkCount > MAX_PLACEMENT_CHUNKS) {
                 // 超出预算就整个放弃，不做「放一半」：半座岛比没有岛更糟。
                 MaidSpellMod.LOGGER.error(
@@ -342,14 +344,14 @@ public final class StarfallGardenRetrofit {
                 // getChunk(x, z) 不给状态：已经生成过的区块从盘里读回来就是完整区块，
                 // 未生成的会被生成完整地形。placeInChunk 只是往这些区块里写方块，
                 // 对区块状态没有要求 —— 这正是原版 /place structure 的做法。
-                ChunkAccess chunk = overworld.getChunk(pos.x, pos.z);
+                ChunkAccess chunk = overworld.getChunk(pos.x(), pos.z());
                 task.start().placeInChunk(overworld, overworld.structureManager(), chunkGenerator,
                         overworld.getRandom(),
-                        new BoundingBox(pos.getMinBlockX(), overworld.getMinBuildHeight(), pos.getMinBlockZ(),
-                                pos.getMaxBlockX(), overworld.getMaxBuildHeight(), pos.getMaxBlockZ()),
+                        new BoundingBox(pos.getMinBlockX(), overworld.getMinY(), pos.getMinBlockZ(),
+                                pos.getMaxBlockX(), overworld.getMaxY() + 1, pos.getMaxBlockZ()),
                         pos);
                 // 区块此时已是完整区块，提前写引用不会让它再走一遍结构放置；引用随帧写入，登记阶段只需取锚点区块。
-                chunk.addReferenceForStructure(task.garden(), task.candidate().toLong());
+                chunk.addReferenceForStructure(task.garden(), task.candidate().pack());
             }
         } catch (RuntimeException e) {
             StarfallGardenData.releaseReserve();
@@ -409,7 +411,7 @@ public final class StarfallGardenRetrofit {
     private static boolean registerStart(ServerLevel overworld, StarfallGardenStructure garden, StructureStart start,
                                          ChunkPos anchor) {
         try {
-            ChunkAccess anchorChunk = overworld.getChunk(anchor.x, anchor.z);
+            ChunkAccess anchorChunk = overworld.getChunk(anchor.x(), anchor.z());
             anchorChunk.setStartForStructure(garden, start);
             overworld.onStructureStartsAvailable(anchorChunk);
             return true;
@@ -428,14 +430,14 @@ public final class StarfallGardenRetrofit {
                                                      StarfallGardenStructure garden) {
         ChunkGeneratorStructureState state = overworld.getChunkSource().getGeneratorState();
         long seed = state.getLevelSeed();
-        BlockPos spawn = overworld.getSharedSpawnPos();
+        BlockPos spawn = overworld.getRespawnData().pos();
 
         List<Candidate> candidates = new ArrayList<>();
         long minSq = (long) garden.getMinSpawnDistance() * garden.getMinSpawnDistance();
         long maxSq = (long) garden.getMaxSpawnDistance() * garden.getMaxSpawnDistance();
 
-        var setRegistry = server.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
-        for (Holder.Reference<StructureSet> holder : setRegistry.holders().toList()) {
+        var setRegistry = server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+        for (Holder.Reference<StructureSet> holder : setRegistry.listElements().toList()) {
             StructureSet set = holder.value();
             boolean containsGarden = set.structures().stream()
                     .anyMatch(entry -> entry.structure().is(STARFALL_GARDEN_KEY));
@@ -446,7 +448,7 @@ public final class StarfallGardenRetrofit {
             // 而不是拿错误的格点去硬套。
             if (!(set.placement() instanceof RandomSpreadStructurePlacement spread)) {
                 MaidSpellMod.LOGGER.warn("星落之庭所在的结构集 {} 不是 random_spread，跳过旧存档补生成",
-                        holder.key().location());
+                        holder.key().identifier());
                 continue;
             }
             collectFromSpread(state, spread, seed, spawn, garden, minSq, maxSq, candidates);
@@ -477,7 +479,7 @@ public final class StarfallGardenRetrofit {
         for (int cx = cellMinX; cx <= cellMaxX; cx++) {
             for (int cz = cellMinZ; cz <= cellMaxZ; cz++) {
                 ChunkPos candidate = spread.getPotentialStructureChunk(seed, cx * spacing, cz * spacing);
-                if (!spread.isStructureChunk(state, candidate.x, candidate.z)) {
+                if (!spread.isStructureChunk(state, candidate.x(), candidate.z())) {
                     continue;
                 }
                 long distSq = distanceSqToSpawn(candidate, spawn);

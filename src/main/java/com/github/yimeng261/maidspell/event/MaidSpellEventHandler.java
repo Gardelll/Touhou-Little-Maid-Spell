@@ -24,33 +24,52 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBackpackChangeEven
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.block.entity.SuppressionStoneBlockEntity;
+import com.github.yimeng261.maidspell.block.entity.YueLinglanBlockEntity;
+import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.MaidOriginData;
+import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
+import com.github.yimeng261.maidspell.dimension.RetreatDimensionData;
+import com.github.yimeng261.maidspell.dimension.RetreatManager;
+import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
+import com.github.yimeng261.maidspell.item.common.WindSeekingBell.WindSeekingBell;
 import com.github.yimeng261.maidspell.spell.manager.AllianceManager;
 import com.github.yimeng261.maidspell.spell.manager.BaubleStateManager;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import com.github.yimeng261.maidspell.task.SpellCombatMeleeTask;
 import com.github.yimeng261.maidspell.utils.MaidSuppressionZone;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -137,7 +156,7 @@ public class MaidSpellEventHandler {
 
     /**
      * 玩家登录时把在场女仆重新登记到其名下，同步末影腰包数据并恢复女仆区块加载，
-     * 检查并发送节日祝福
+     * 检查并发送节日祝福，并把下线于归隐之地的玩家送回原处
      */
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
@@ -165,6 +184,13 @@ public class MaidSpellEventHandler {
                 LOGGER.error("[MaidSpell] Failed to check/send festival greeting for player {} on login: {}",
                         player.getName().getString(), e.getMessage(), e);
             }
+
+            try {
+                restoreRetreatLocationIfNeeded(player);
+            } catch (Exception e) {
+                LOGGER.error("[MaidSpell] Failed to restore retreat location for player {} on login: {}",
+                        player.getName().getString(), e.getMessage(), e);
+            }
         }
     }
 
@@ -173,6 +199,15 @@ public class MaidSpellEventHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             EnderPocketService.clearRemoteSession(player);
             ChunkLoadingData.onOwnerLogout(player);
+            RetreatManager.cancelPlayerSearches(player.getUUID());
+            MinecraftServer server = player.level().getServer();
+
+            RetreatDimensionData data = RetreatDimensionData.get(server);
+            if (TheRetreatDimension.isInRetreat(player)) {
+                data.setPendingRestore(player.getUUID(), player.level().dimension(), player.blockPosition());
+            } else {
+                data.clearPendingRestore(player.getUUID());
+            }
         }
     }
 
@@ -180,6 +215,19 @@ public class MaidSpellEventHandler {
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             EnderPocketService.clearRemoteSession(player);
+        }
+    }
+
+    /**
+     * 处理玩家重生事件 - 简化版本，主要用于日志记录
+     */
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            // 简单记录玩家重生信息
+            if (TheRetreatDimension.isInRetreat(player)) {
+                LOGGER.info("Player {} respawned in retreat dimension", player.getName().getString());
+            }
         }
     }
 
@@ -227,6 +275,16 @@ public class MaidSpellEventHandler {
             if (!event.getTo().isEmpty()) {
                 manager.addSpellItem(maid,event.getTo());
             }
+        }
+    }
+
+    /** 玩家离开归隐之地去别的维度时，不再记着要把他送回归隐之地。 */
+    @SubscribeEvent
+    public static void onEntityTravelToDimension(EntityTravelToDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && TheRetreatDimension.isInRetreat(player)
+                && !TheRetreatDimension.isRetreatDimension(event.getDimension().identifier())) {
+            RetreatDimensionData.get(player.level().getServer()).clearPendingRestore(player.getUUID());
         }
     }
 
@@ -287,6 +345,59 @@ public class MaidSpellEventHandler {
                 LOGGER.error("Error in maid tick handler for maid {}: {}",
                     maid.getName().getString(), e.getMessage(), e);
             }
+        }
+    }
+
+    /**
+     * 镇石：阻止周围区块内的敌对生物自然生成
+     */
+    @SubscribeEvent
+    public static void onMobPositionCheck(MobSpawnEvent.PositionCheck event) {
+        // 只拦截自然生成类的生成方式
+        EntitySpawnReason spawnType = event.getSpawnType();
+        if (spawnType == EntitySpawnReason.BREEDING
+            || spawnType == EntitySpawnReason.MOB_SUMMONED
+            || spawnType == EntitySpawnReason.CONVERSION
+            || spawnType == EntitySpawnReason.BUCKET
+            || spawnType == EntitySpawnReason.SPAWN_ITEM_USE
+            || spawnType == EntitySpawnReason.COMMAND
+            || spawnType == EntitySpawnReason.DISPENSER
+            || spawnType == EntitySpawnReason.SPAWNER) {
+            return;
+        }
+
+        // 只阻止敌对生物
+        if (!(event.getEntity() instanceof Enemy)) {
+            return;
+        }
+
+        // 检查是否在镇石压制范围内
+        BlockPos spawnPos = BlockPos.containing(event.getX(), event.getY(), event.getZ());
+        if (SuppressionStoneBlockEntity.isWithinSuppressionRange(event.getLevel(), spawnPos)) {
+            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMobFinalizeSpawn(FinalizeSpawnEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!TheRetreatDimension.isRetreatDimension(level.dimension().identifier())) {
+            return;
+        }
+        if (!isControlledRetreatSpawnType(event.getSpawnType())) {
+            return;
+        }
+
+        LivingEntity entity = event.getEntity();
+        if (!Config.allowMobSpawnsInRetreat) {
+            event.setSpawnCancelled(true);
+            return;
+        }
+
+        if (!Config.allowHostileMobSpawnsInRetreat && entity instanceof Enemy) {
+            event.setSpawnCancelled(true);
         }
     }
 
@@ -470,16 +581,27 @@ public class MaidSpellEventHandler {
         EntityMaid maid = event.getMaid();
         Player player = event.getPlayer();
 
-        if (!player.level().isClientSide()) {
+        if (!player.level().isClientSide() && player.level() instanceof ServerLevel level) {
             Global.updateMaidInfo(maid, true);
             // 推送末影腰包数据更新
             EnderPocketBauble.pushEnderPocketDataToClient((ServerPlayer) player);
+            // 生成时打标记之前就已存在的隐世女仆没有标记，按旧规则补认：坐着、不是结构随机生成、位于隐世之境结构里
+            if (!MaidOriginData.isHiddenRetreatMaid(maid) && maid.isOrderedToSit() && !maid.isStructureSpawn()
+                    && isInHiddenRetreatStructure(level, maid.blockPosition())) {
+                MaidOriginData.markHiddenRetreatMaid(maid);
+            }
+            if (MaidOriginData.isHiddenRetreatMaid(maid)) {
+                player.sendSystemMessage(Component.translatable("item.touhou_little_maid_spell.maid_tamed_event.maid_in_hidden_retreat").withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
+
+            HiddenRetreatMaidRegistry.recognizeMaid(maid);
         }
     }
 
     @SubscribeEvent
     public static void onMaidToItem(MaidAndItemTransformEvent.ToItem event) {
         MaidOriginData.writeTransportData(event.getMaid(), event.getData());
+        HiddenRetreatMaidRegistry.recognizeMaid(event.getMaid());
     }
 
     @SubscribeEvent
@@ -513,6 +635,8 @@ public class MaidSpellEventHandler {
         SpellBookManager.clearAll();
         MaidSuppressionZone.clear();
         FriendlyDamageHealthGuard.clear();
+        YueLinglanBlockEntity.clearAllStructureSearchCaches();
+        WindSeekingBell.clearAwaitingResults();
     }
 
     private static void cleanupMaidBaubleRuntimeState(UUID maidId) {
@@ -567,5 +691,76 @@ public class MaidSpellEventHandler {
         } catch (Exception e) {
             LOGGER.error("为玩家 {} 恢复女仆区块加载时发生严重错误", player.getName().getString(), e);
         }
+    }
+
+    private static boolean isControlledRetreatSpawnType(EntitySpawnReason spawnType) {
+        return switch (spawnType) {
+            case NATURAL,
+                 CHUNK_GENERATION,
+                 SPAWNER,
+                 TRIAL_SPAWNER,
+                 STRUCTURE,
+                 JOCKEY,
+                 EVENT,
+                 REINFORCEMENT,
+                 TRIGGERED,
+                 PATROL -> true;
+            case BREEDING,
+                 MOB_SUMMONED,
+                 CONVERSION,
+                 BUCKET,
+                 SPAWN_ITEM_USE,
+                 COMMAND,
+                 DISPENSER,
+                 LOAD,
+                 DIMENSION_TRAVEL -> false;
+        };
+    }
+
+    private static boolean isInHiddenRetreatStructure(ServerLevel level, BlockPos pos) {
+        var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOptional(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "hidden_retreat"));
+        return structure.isPresent() && level.structureManager().getStructureWithPieceAt(pos, structure.get()).isValid();
+    }
+
+    private static void restoreRetreatLocationIfNeeded(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+
+        RetreatDimensionData data = RetreatDimensionData.get(server);
+        RetreatDimensionData.DimensionInfo info = data.getDimensionInfo(player.getUUID());
+        if (info == null || info.pendingRestorePos == null) {
+            return;
+        }
+
+        var targetDimension = info.getPendingRestoreDimensionKey();
+        if (targetDimension == null || !TheRetreatDimension.isRetreatDimension(targetDimension.identifier())) {
+            data.clearPendingRestore(player.getUUID());
+            return;
+        }
+
+        if (player.level().dimension().equals(targetDimension)) {
+            return;
+        }
+
+        BlockPos targetPos = info.pendingRestorePos;
+        PlayerRetreatManager.getOrCreateRetreatByKeyAsync(server, targetDimension, player.getUUID())
+                .whenComplete((targetLevel, throwable) -> server.execute(() -> {
+                    ServerPlayer currentPlayer = server.getPlayerList().getPlayer(player.getUUID());
+                    if (currentPlayer == null) {
+                        return;
+                    }
+
+                    if (throwable != null || targetLevel == null) {
+                        LOGGER.error("[MaidSpell] Failed to prepare retreat dimension {} for player {}",
+                                targetDimension.identifier(), player.getName().getString(), throwable);
+                        return;
+                    }
+
+                    if (currentPlayer.level().dimension().equals(targetDimension)) {
+                        return;
+                    }
+
+                    TheRetreatDimension.teleportToRetreat(currentPlayer, targetLevel, targetPos);
+                }));
     }
 }

@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.mixin.ftbquests;
 
 import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -18,11 +18,11 @@ import java.util.List;
 public abstract class KnownServerRegistriesMixin {
     @Shadow
     @Final
-    private List<ResourceLocation> dimension;
+    private List<Identifier> dimension;
 
     @Inject(method = "<init>(Ljava/util/List;Ljava/util/Map;)V", at = @At("RETURN"), remap = false)
     private void maidspell$includeRetreatTaskDimension(CallbackInfo callback) {
-        ResourceLocation retreat = TheRetreatDimension.getSharedRetreatDimension().location();
+        Identifier retreat = TheRetreatDimension.getSharedRetreatDimension().identifier();
         if (!dimension.contains(retreat)) {
             dimension.add(retreat);
             dimension.sort(null);

@@ -25,9 +25,9 @@ public abstract class DimensionTaskMixin {
                                               CallbackInfoReturnable<Boolean> callback) {
         if (!player.isSpectator()
                 && dimension != null
-                && TheRetreatDimension.isSharedRetreatDimension(dimension.location())
+                && TheRetreatDimension.isSharedRetreatDimension(dimension.identifier())
                 && TheRetreatDimension.matchesTaskDimension(
-                        dimension.location(), player.level().dimension().location())) {
+                        dimension.identifier(), player.level().dimension().identifier())) {
             callback.setReturnValue(true);
         }
     }

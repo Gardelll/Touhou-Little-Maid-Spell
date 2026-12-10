@@ -1,70 +1,50 @@
 package com.github.yimeng261.maidspell.client;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.math.Axis;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.DoubleSupplier;
 
 /** 在 384×216 的逻辑画布上合成可替换的转场图层。 */
-@EventBusSubscriber(modid = MaidSpellMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class RetreatTransitionArt {
     static final int WIDTH = 384;
     static final int HEIGHT = 216;
     private static final double TAU = 2 * Math.PI;
-    private static final ResourceLocation FOG = texture("fog");
-    private static final ResourceLocation LIGHT_RAYS = texture("light_rays");
-    private static final ResourceLocation MIST_SPECKS = texture("mist_specks");
-    private static final ResourceLocation REVEAL_MASK = texture("reveal_mask");
-    private static final ResourceLocation BRANCH = texture("branch");
-    private static final ResourceLocation EMBLEM = texture("blossom_emblem");
-    private static final ResourceLocation[][] SPRITES = {
+    static final Identifier FOG = texture("fog");
+    static final Identifier LIGHT_RAYS = texture("light_rays");
+    static final Identifier MIST_SPECKS = texture("mist_specks");
+    static final Identifier REVEAL_MASK = texture("reveal_mask");
+    private static final Identifier BRANCH = texture("branch");
+    private static final Identifier EMBLEM = texture("blossom_emblem");
+    private static final Identifier[][] SPRITES = {
             {texture("petal_far"), texture("blossom_far")},
             {texture("petal_middle"), texture("blossom_middle")},
             {texture("petal_near"), texture("blossom_near")}
     };
     private static final List<Particle> PARTICLES = makeParticles();
-    private static ShaderInstance fogShader;
 
     private RetreatTransitionArt() {
     }
 
-    @SubscribeEvent
-    public static void registerShaders(RegisterShadersEvent event) throws IOException {
-        event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "retreat_fog"), DefaultVertexFormat.POSITION_TEX),
-                shader -> fogShader = shader);
-    }
-
-    static void draw(GuiGraphics graphics, double time) {
+    static void draw(GuiGraphicsExtractor graphics, double time) {
         drawFog(graphics, time);
         float branchOpacity = (float) (.23 * smooth(.94, 1.86, time)
                 * (1 - .6 * smooth(1.92, 2.27, time)) * (1 - smooth(2.62, 3.04, time)));
         if (branchOpacity > 0) {
             var pose = graphics.pose();
-            pose.pushPose();
+            pose.pushMatrix();
             // 枝影图按 4:1 保持比例，在两个角上各裁掉一点
             drawSprite(graphics, BRANCH, -10, -3, 131, 33, branchOpacity);
-            pose.translate(WIDTH, HEIGHT, 0);
-            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            pose.translate(WIDTH, HEIGHT);
+            pose.rotate((float) Math.PI);
             drawSprite(graphics, BRANCH, -27, -7, 144, 36, branchOpacity);
-            pose.popPose();
+            pose.popMatrix();
         }
         float emblemOpacity = (float) (.21 * smooth(2.22, 2.42, time) * (1 - smooth(2.43, 2.62, time)));
         if (emblemOpacity > 0) {
@@ -74,13 +54,11 @@ public final class RetreatTransitionArt {
         drawParticles(graphics, time);
     }
 
-    private static void drawFog(GuiGraphics graphics, double time) {
+    private static void drawFog(GuiGraphicsExtractor graphics, double time) {
         double thinMist = .072 * smooth(0, .8, time);
         float fog = (float) (mix(thinMist, 1, smooth(1.12, 2.2, time)) * (1 - smooth(2.91, 3.5, time)));
-        if (fogShader == null) {
+        if (!RetreatFogRenderer.isAvailable()) {
             graphics.fill(0, 0, WIDTH, HEIGHT, (Math.round(fog * 255) << 24) | 0xecc7db);
-            RenderSystem.disableDepthTest();
-            RenderSystem.enableBlend();
             return;
         }
         float light = (float) (.73 * smooth(.69, 1.96, time) * (1 - smooth(2.58, 3.36, time)));
@@ -89,31 +67,17 @@ public final class RetreatTransitionArt {
         double progress = smooth(2.7, 3.48, time);
         float reveal = (float) (progress * (.82 - .018) / (1.105 - .018)
                 + smooth(3.34, 3.5, time) * (1.105 - .82) / (1.105 - .018));
-        RenderSystem.setShader(() -> fogShader);
-        RenderSystem.setShaderTexture(0, FOG);
-        RenderSystem.setShaderTexture(1, LIGHT_RAYS);
-        RenderSystem.setShaderTexture(2, MIST_SPECKS);
-        RenderSystem.setShaderTexture(3, REVEAL_MASK);
-        fogShader.safeGetUniform("LayerOpacity").set(fog, light, specks, 0);
-        fogShader.safeGetUniform("Reveal").set(reveal);
-
-        var matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.addVertex(matrix, 0, 0, 0).setUv(0, 0);
-        buffer.addVertex(matrix, 0, HEIGHT, 0).setUv(0, 1);
-        buffer.addVertex(matrix, WIDTH, HEIGHT, 0).setUv(1, 1);
-        buffer.addVertex(matrix, WIDTH, 0, 0).setUv(1, 0);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        RetreatFogRenderer.submit(graphics, WIDTH, HEIGHT, fog, light, specks, reveal);
     }
 
-    private static void drawSprite(GuiGraphics graphics, ResourceLocation texture,
+    private static void drawSprite(GuiGraphicsExtractor graphics, Identifier texture,
                                    int x, int y, int width, int height, float opacity) {
-        RenderSystem.setShaderColor(1, 1, 1, opacity);
         // 按整张纹理采样，资源包换成别的分辨率也能完整显示
-        graphics.blit(texture, x, y, width, height, 0, 0, 1, 1, 1, 1);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, width, height, width, height,
+                ARGB.white(Math.clamp(opacity, 0.0F, 1.0F)));
     }
 
-    private static void drawParticles(GuiGraphics graphics, double time) {
+    private static void drawParticles(GuiGraphicsExtractor graphics, double time) {
         double suspended = mix(time, 2.4 + (time - 2.4) * .22,
                 smooth(1.94, 2.25, time) * (1 - smooth(2.7, 2.96, time)));
         double rotationStep = TAU / 32;
@@ -140,13 +104,13 @@ public final class RetreatTransitionArt {
             double rimLight = 1 + .10 * smooth(.48, .92, x) * smooth(.6, .08, y);
             float opacity = (float) clamp(p.opacity * weight * rimLight * (p.depth == 2 ? 1.16 : 1));
 
-            pose.pushPose();
-            pose.translate(Math.round(x * WIDTH), Math.round(y * HEIGHT), 0);
+            pose.pushMatrix();
+            pose.translate(Math.round(x * WIDTH), Math.round(y * HEIGHT));
             double angle = p.angle + suspended * p.spin + sway * .21;
-            pose.mulPose(Axis.ZP.rotation((float) (Math.round(angle / rotationStep) * rotationStep)));
-            pose.scale((float) squash, 1, 1);
+            pose.rotate((float) (Math.round(angle / rotationStep) * rotationStep));
+            pose.scale((float) squash, 1);
             drawSprite(graphics, SPRITES[p.depth][p.bloom ? 1 : 0], -size / 2, -size / 2, size, size, opacity);
-            pose.popPose();
+            pose.popMatrix();
         }
     }
 
@@ -216,8 +180,8 @@ public final class RetreatTransitionArt {
         };
     }
 
-    private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/gui/retreat_transition/" + name + ".png");
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/gui/retreat_transition/" + name + ".png");
     }
 
     private static double smooth(double start, double end, double value) {

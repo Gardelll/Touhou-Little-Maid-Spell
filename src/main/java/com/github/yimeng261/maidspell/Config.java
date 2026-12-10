@@ -28,7 +28,7 @@ public final class Config {
     public static volatile double coolDownMultiplier;
     public static volatile int meleeAttackInterval;
     public static volatile int farAttackInterval;
-    public static volatile List<String> ironsSpellBlacklist = List.of();
+    public static volatile List<String> spellBlacklist = List.of();
     public static volatile boolean powerfulFriendlyFireProtection = false;
 
     public static volatile double silverCercisTrueDamageMultiplier;

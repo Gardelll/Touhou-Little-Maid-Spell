@@ -41,7 +41,7 @@ final class ConfigCombat {
             .comment("远程任务攻击间隔 (默认: 5 tick，即 0.25 秒)",
                     "Minimum ticks between two attacks in a far task (default 5 ticks = 0.25 seconds).")
             .defineInRange("farAttackInterval", 5, 1, 100);
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> IRONS_SPELL_BLACKLIST = BUILDER
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> SPELL_BLACKLIST = BUILDER
             .comment("女仆不施放列表中的法术；可填完整 id 或 regex: 前缀的正则",
                     "Maids will not cast listed spells. Use full ids or regex: patterns.")
             .defineListAllowEmpty(List.of("spellBlacklist"),
@@ -69,7 +69,7 @@ final class ConfigCombat {
         Config.farRange = FAR_RANGE.get();
         Config.meleeAttackInterval = MELEE_ATTACK_INTERVAL.get();
         Config.farAttackInterval = FAR_ATTACK_INTERVAL.get();
-        Config.ironsSpellBlacklist = List.copyOf(IRONS_SPELL_BLACKLIST.get());
+        Config.spellBlacklist = List.copyOf(SPELL_BLACKLIST.get());
         Config.powerfulFriendlyFireProtection = POWERFUL_FRIENDLY_FIRE_PROTECTION.get();
     }
 }

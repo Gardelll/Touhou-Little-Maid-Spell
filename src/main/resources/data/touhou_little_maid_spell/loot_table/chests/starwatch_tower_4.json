@@ -121,8 +121,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -156,8 +155,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -191,8 +189,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -226,8 +223,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 90
         }
       ]
@@ -261,8 +257,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -296,8 +291,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -331,8 +325,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -366,8 +359,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]
@@ -401,8 +393,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 85
         }
       ]

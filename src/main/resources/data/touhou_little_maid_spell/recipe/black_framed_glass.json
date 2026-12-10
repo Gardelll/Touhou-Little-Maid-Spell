@@ -7,8 +7,8 @@
     "GGG"
   ],
   "key": {
-    "G": { "item": "minecraft:glass" },
-    "D": { "tag": "c:dyes/black" }
+    "G": "minecraft:glass",
+    "D": "#c:dyes/black"
   },
   "result": {
     "id": "touhou_little_maid_spell:black_framed_glass",

@@ -1,28 +1,16 @@
 {
-  "type": "touhou_little_maid:altar_recipe_serializers",
-  "category": "misc",
+  "type": "touhou_little_maid:altar",
   "entity": "minecraft:item",
-  "group": "altar_recipe",
   "result": {
     "id": "touhou_little_maid_spell:bleeding_heart",
     "count": 1
   },
   "power": 0.35,
   "ingredients": [
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "item": "minecraft:heart_of_the_sea"
-    }
+    "#c:dusts/redstone",
+    "#c:dusts/redstone",
+    "#c:gems/diamond",
+    "#c:gems/diamond",
+    "minecraft:heart_of_the_sea"
   ]
 }

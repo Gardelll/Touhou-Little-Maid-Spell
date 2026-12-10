@@ -178,64 +178,121 @@
       "xz_scale": 1.0,
       "y_scale": 0.7142857142857143
     },
-    "initial_density_without_jaggedness": {
-      "type": "minecraft:add",
-      "argument1": 0.1171875,
-      "argument2": {
-        "type": "minecraft:mul",
-        "argument1": {
-          "type": "minecraft:y_clamped_gradient",
-          "from_value": 0.0,
-          "from_y": -64,
-          "to_value": 1.0,
-          "to_y": -40
-        },
+    "preliminary_surface_level": {
+      "type": "minecraft:find_top_surface",
+      "cell_height": 8,
+      "density": {
+        "type": "minecraft:add",
+        "argument1": -0.390625,
         "argument2": {
           "type": "minecraft:add",
-          "argument1": -0.1171875,
+          "argument1": 0.1171875,
           "argument2": {
-            "type": "minecraft:add",
-            "argument1": -0.078125,
+            "type": "minecraft:mul",
+            "argument1": {
+              "type": "minecraft:y_clamped_gradient",
+              "from_value": 0.0,
+              "from_y": -64,
+              "to_value": 1.0,
+              "to_y": -40
+            },
             "argument2": {
-              "type": "minecraft:mul",
-              "argument1": {
-                "type": "minecraft:y_clamped_gradient",
-                "from_value": 1.0,
-                "from_y": 240,
-                "to_value": 0.0,
-                "to_y": 256
-              },
+              "type": "minecraft:add",
+              "argument1": -0.1171875,
               "argument2": {
                 "type": "minecraft:add",
-                "argument1": 0.078125,
+                "argument1": -0.078125,
                 "argument2": {
-                  "type": "minecraft:clamp",
-                  "input": {
+                  "type": "minecraft:mul",
+                  "argument1": {
+                    "type": "minecraft:y_clamped_gradient",
+                    "from_value": 1.0,
+                    "from_y": 240,
+                    "to_value": 0.0,
+                    "to_y": 256
+                  },
+                  "argument2": {
                     "type": "minecraft:add",
-                    "argument1": -0.703125,
+                    "argument1": 0.078125,
                     "argument2": {
-                      "type": "minecraft:mul",
-                      "argument1": 4.0,
-                      "argument2": {
-                        "type": "minecraft:quarter_negative",
-                        "argument": {
+                      "type": "minecraft:clamp",
+                      "input": {
+                        "type": "minecraft:add",
+                        "argument1": -0.703125,
+                        "argument2": {
                           "type": "minecraft:mul",
-                          "argument1": "touhou_little_maid_spell:the_retreat/depth",
+                          "argument1": 4.0,
                           "argument2": {
-                            "type": "minecraft:cache_2d",
-                            "argument": "touhou_little_maid_spell:the_retreat/factor"
+                            "type": "minecraft:quarter_negative",
+                            "argument": {
+                              "type": "minecraft:mul",
+                              "argument1": {
+                                "type": "minecraft:add",
+                                "argument1": {
+                                  "type": "minecraft:y_clamped_gradient",
+                                  "from_value": 1.5,
+                                  "from_y": -64,
+                                  "to_value": -1.5,
+                                  "to_y": 320
+                                },
+                                "argument2": {
+                                  "type": "minecraft:cache_2d",
+                                  "argument": "touhou_little_maid_spell:the_retreat/offset"
+                                }
+                              },
+                              "argument2": {
+                                "type": "minecraft:cache_2d",
+                                "argument": "touhou_little_maid_spell:the_retreat/factor"
+                              }
+                            }
                           }
                         }
-                      }
+                      },
+                      "max": 64.0,
+                      "min": -64.0
                     }
-                  },
-                  "max": 64.0,
-                  "min": -64.0
+                  }
                 }
               }
             }
           }
         }
+      },
+      "lower_bound": -64,
+      "upper_bound": {
+        "type": "minecraft:clamp",
+        "input": {
+          "type": "minecraft:add",
+          "argument1": 128.0,
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": -128.0,
+            "argument2": {
+              "type": "minecraft:add",
+              "argument1": {
+                "type": "minecraft:mul",
+                "argument1": 0.2734375,
+                "argument2": {
+                  "type": "minecraft:invert",
+                  "argument": {
+                    "type": "minecraft:cache_2d",
+                    "argument": "touhou_little_maid_spell:the_retreat/factor"
+                  }
+                }
+              },
+              "argument2": {
+                "type": "minecraft:mul",
+                "argument1": -1.0,
+                "argument2": {
+                  "type": "minecraft:cache_2d",
+                  "argument": "touhou_little_maid_spell:the_retreat/offset"
+                }
+              }
+            }
+          }
+        },
+        "max": 320.0,
+        "min": -40.0
       }
     },
     "lava": {
@@ -559,7 +616,7 @@
                           "type": "minecraft:condition",
                           "if_true": {
                             "type": "minecraft:noise_threshold",
-                            "max_threshold": 1.7976931348623157E308,
+                            "max_threshold": 1.7976931348623157e+308,
                             "min_threshold": 0.0,
                             "noise": "minecraft:surface_swamp"
                           },
@@ -611,7 +668,7 @@
                           "type": "minecraft:condition",
                           "if_true": {
                             "type": "minecraft:noise_threshold",
-                            "max_threshold": 1.7976931348623157E308,
+                            "max_threshold": 1.7976931348623157e+308,
                             "min_threshold": 0.0,
                             "noise": "minecraft:surface_swamp"
                           },
@@ -1327,7 +1384,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },
@@ -1445,7 +1502,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.21212121212121213,
                                   "noise": "minecraft:surface"
                                 },
@@ -1460,7 +1517,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": -0.06060606060606061,
                                   "noise": "minecraft:surface"
                                 },
@@ -1489,7 +1546,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.24242424242424243,
                                   "noise": "minecraft:surface"
                                 },
@@ -1525,7 +1582,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },
@@ -1540,7 +1597,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": -0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },
@@ -1620,7 +1677,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.21212121212121213,
                                   "noise": "minecraft:surface"
                                 },
@@ -1635,7 +1692,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": -0.11515151515151514,
                                   "noise": "minecraft:surface"
                                 },
@@ -2103,7 +2160,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },
@@ -2218,7 +2275,7 @@
                             "type": "minecraft:condition",
                             "if_true": {
                               "type": "minecraft:noise_threshold",
-                              "max_threshold": 1.7976931348623157E308,
+                              "max_threshold": 1.7976931348623157e+308,
                               "min_threshold": 0.21212121212121213,
                               "noise": "minecraft:surface"
                             },
@@ -2245,7 +2302,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.24242424242424243,
                                   "noise": "minecraft:surface"
                                 },
@@ -2281,7 +2338,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": 0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },
@@ -2296,7 +2353,7 @@
                                 "type": "minecraft:condition",
                                 "if_true": {
                                   "type": "minecraft:noise_threshold",
-                                  "max_threshold": 1.7976931348623157E308,
+                                  "max_threshold": 1.7976931348623157e+308,
                                   "min_threshold": -0.12121212121212122,
                                   "noise": "minecraft:surface"
                                 },

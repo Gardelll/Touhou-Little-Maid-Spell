@@ -1,31 +1,17 @@
 {
-  "type": "touhou_little_maid:altar_recipe_serializers",
-  "category": "misc",
+  "type": "touhou_little_maid:altar",
   "entity": "minecraft:item",
-  "group": "altar_recipe",
   "result": {
     "id": "touhou_little_maid_spell:spell_range_table",
     "count": 1
   },
   "power": 0.25,
   "ingredients": [
-    {
-      "item": "minecraft:book"
-    },
-    {
-      "item": "minecraft:paper"
-    },
-    {
-      "item": "minecraft:paper"
-    },
-    {
-      "item": "minecraft:paper"
-    },
-    {
-      "item": "minecraft:arrow"
-    },
-    {
-      "item": "minecraft:lapis_lazuli"
-    }
+    "minecraft:book",
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:arrow",
+    "minecraft:lapis_lazuli"
   ]
 }

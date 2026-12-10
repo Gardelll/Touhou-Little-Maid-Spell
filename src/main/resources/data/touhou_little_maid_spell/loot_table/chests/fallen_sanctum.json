@@ -28,8 +28,7 @@
           ]
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 3
         }
       ]
@@ -43,8 +42,7 @@
           "weight": 1
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 9
         }
       ]
@@ -58,8 +56,7 @@
           "weight": 3
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 7
         }
       ]
@@ -73,8 +70,7 @@
           "weight": 1
         },
         {
-          "type": "item",
-          "name": "minecraft:air",
+          "type": "minecraft:empty",
           "weight": 1
         }
       ]

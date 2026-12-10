@@ -10,7 +10,7 @@
       "translate": "advancements.touhou_little_maid_spell.star_journey.departure_place.description"
     },
     "frame": "task",
-    "background": "minecraft:textures/gui/advancements/backgrounds/end.png",
+    "background": "minecraft:gui/advancements/backgrounds/end",
     "show_toast": true,
     "announce_to_chat": true,
     "hidden": false

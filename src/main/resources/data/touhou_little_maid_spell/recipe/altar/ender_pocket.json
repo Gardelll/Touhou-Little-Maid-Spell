@@ -1,31 +1,17 @@
 {
-  "type": "touhou_little_maid:altar_recipe_serializers",
-  "category": "misc",
+  "type": "touhou_little_maid:altar",
   "entity": "minecraft:item",
-  "group": "altar_recipe",
   "result": {
     "id": "touhou_little_maid_spell:ender_pocket",
     "count": 1
   },
   "power": 0.5,
   "ingredients": [
-    {
-      "tag": "c:strings"
-    },
-    {
-      "tag": "c:leathers"
-    },
-    {
-      "item": "minecraft:ender_chest"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:strings"
-    },
-    {
-      "tag": "c:leathers"
-    }
+    "#c:strings",
+    "#c:leathers",
+    "minecraft:ender_chest",
+    "#c:gems/diamond",
+    "#c:strings",
+    "#c:leathers"
   ]
 }

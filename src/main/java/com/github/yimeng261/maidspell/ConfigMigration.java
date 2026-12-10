@@ -24,23 +24,9 @@ final class ConfigMigration {
 
     static void migrate() {
         Path configDir = FMLPaths.CONFIGDIR.get();
-        try {
-            migrateBossConfig(configDir);
-        } catch (IOException exception) {
-            MaidSpellMod.LOGGER.warn("Could not migrate winefox.toml to boss.toml", exception);
-        }
         migrateCommon(configDir.resolve(LEGACY_COMMON));
         migrateBaublesLayout(configDir.resolve(MaidSpellMod.MOD_ID).resolve("baubles.toml"));
         migrateClient(configDir.resolve(LEGACY_CLIENT));
-    }
-
-    static void migrateBossConfig(Path configDir) throws IOException {
-        Path directory = configDir.resolve(MaidSpellMod.MOD_ID);
-        Path legacy = directory.resolve("winefox.toml");
-        Path target = directory.resolve("boss.toml");
-        if (Files.isRegularFile(legacy) && !Files.exists(target)) {
-            Files.move(legacy, target);
-        }
     }
 
     private static void migrateCommon(Path legacy) {
@@ -52,10 +38,9 @@ final class ConfigMigration {
                 configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("combat.toml"),
                 configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("baubles.toml"),
                 configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("retreat.toml"),
-                configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("compat.toml"),
-                configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("boss.toml")
+                configDir(legacy).resolve(MaidSpellMod.MOD_ID).resolve("compat.toml")
         };
-        String[] sections = {"combat", "baubles", "retreat_dimension", "compat", "winefox"};
+        String[] sections = {"combat", "baubles", "retreat_dimension", "compat"};
         migrateSections(legacy, targets, sections);
     }
 

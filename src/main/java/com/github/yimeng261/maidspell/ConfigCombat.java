@@ -45,7 +45,7 @@ final class ConfigCombat {
             .comment("女仆不施放列表中的法术；可填完整 id 或 regex: 前缀的正则",
                     "Maids will not cast listed spells. Use full ids or regex: patterns.")
             .defineListAllowEmpty(List.of("spellBlacklist"),
-                    () -> List.of("irons_spellbooks:spectral_hammer"),
+                    List::of,
                     obj -> obj instanceof String);
     private static final ModConfigSpec.BooleanValue POWERFUL_FRIENDLY_FIRE_PROTECTION = BUILDER
             .comment("强力防友伤：阻止绕过普通伤害事件的友方伤害，包括强制写入生命值 (默认: 关闭)",

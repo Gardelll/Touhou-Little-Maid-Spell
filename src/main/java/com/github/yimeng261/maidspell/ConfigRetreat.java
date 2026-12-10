@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.HashSet;
@@ -69,9 +69,9 @@ final class ConfigRetreat {
         Config.enableSharedQuotaLimit = ENABLE_SHARED_QUOTA_LIMIT.get();
         Config.disableHostileMobSpawning = DISABLE_HOSTILE_MOB_SPAWNING.get();
         Config.allowAllStructures = ALLOW_ALL_STRUCTURES.get();
-        Set<ResourceLocation> structures = new HashSet<>();
+        Set<Identifier> structures = new HashSet<>();
         for (String id : ALLOWED_STRUCTURES.get()) {
-            ResourceLocation location = ResourceLocation.tryParse(id);
+            Identifier location = Identifier.tryParse(id);
             if (location != null) {
                 structures.add(location);
             }

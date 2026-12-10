@@ -1,7 +1,5 @@
 package com.github.yimeng261.maidspell;
 
-import com.github.yimeng261.maidspell.item.bauble.dreamCatCrystal.DreamCatCrystalBauble;
-import com.github.yimeng261.maidspell.item.bauble.fragrantIngenuity.FragrantIngenuityBauble;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.ArrayList;
@@ -306,8 +304,6 @@ final class ConfigBaubles {
         Config.dreamCrystalUseEffectWhitelist = DREAM_CRYSTAL_USE_EFFECT_WHITELIST.get();
         Config.dreamCrystalEffectWhitelist = List.copyOf(DREAM_CRYSTAL_EFFECT_WHITELIST.get());
         Config.dreamCrystalExtraTrueDamageEnabled = DREAM_CRYSTAL_EXTRA_TRUE_DAMAGE_ENABLED.get();
-        FragrantIngenuityBauble.refreshEffectsList();
-        DreamCatCrystalBauble.invalidateBeneficialEffectsCache();
     }
 
     /**

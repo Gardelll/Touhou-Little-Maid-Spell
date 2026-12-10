@@ -99,7 +99,7 @@ class CrossSaveClientTest {
         });
         game.await().within(COOLDOWN_TICKS).as("寻风之铃冷却结束")
                 .until(() -> game.onServer(server -> !host(server).getCooldowns()
-                        .isOnCooldown(MaidSpellItems.WIND_SEEKING_BELL.get())));
+                        .isOnCooldown(new net.minecraft.world.item.ItemStack(MaidSpellItems.WIND_SEEKING_BELL.get()))));
         game.runOnServer(server -> useBell(host(server)));
         game.await().within(ENTER_TICKS).as("进入归隐之地")
                 .until(() -> game.onServer(server -> TheRetreatDimension.isInRetreat(host(server))));

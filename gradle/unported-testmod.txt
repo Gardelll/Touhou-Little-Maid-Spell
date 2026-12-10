@@ -1,4 +1,1 @@
 # 尚未移植到 26.1 的 StageWright 场景测试，路径相对 src/testmod/java。移植完就删掉对应的行。
-
-# 客户端：已改到 26.1 接口，依赖世界块的归隐之地与寻风之铃，世界块可用后删掉这一行
-com/github/yimeng261/maidspell/stagewright/client/CrossSaveClientTest.java

@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.CreativeModeTabs;
+import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
@@ -139,6 +142,9 @@ class UpstreamSyncTest {
     private static void rangeTableItem(Stage ctx) {
         ItemStack table = Actors.stack(NS + "spell_range_table");
         ctx.check(table.getRarity()).as("稀有度").isEqualTo(Rarity.EPIC);
+        CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS, true, ctx.server().registryAccess());
+        ctx.check(MaidSpellCreativeTab.MAID_SPELL_BAUBLE_TAB.get().getDisplayItems().stream()
+                .anyMatch(stack -> stack.is(table.getItem()))).as("饰品页有法术射表").isTrue();
         RecipeHolder<?> recipe = ctx.server().getRecipeManager()
                 .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(NS + "altar/spell_range_table"))).orElse(null);
         if (recipe == null || !(recipe.value() instanceof AltarRecipe altar)) {

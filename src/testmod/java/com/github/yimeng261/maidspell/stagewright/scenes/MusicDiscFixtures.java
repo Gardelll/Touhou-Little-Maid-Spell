@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.CreativeModeTabs;
+import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -59,8 +62,9 @@ final class MusicDiscFixtures {
         return JukeboxSong.fromStack(stack);
     }
 
-    /** 不可堆叠、稀有；曲目指向本模组的 jukebox_song，时长、比较器、音效与描述键正确；在唱片标签里；三种语言都有文本。 */
+    /** 不可堆叠、稀有；曲目指向本模组的 jukebox_song，时长、比较器、音效与描述键正确；在唱片标签与杂项页里；三种语言都有文本。 */
     static void itemsAndSongs(Stage ctx) {
+        CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS, true, ctx.server().registryAccess());
         List<Map<String, String>> langs = List.of(Lang.read("zh_cn"), Lang.read("en_us"), Lang.read("ja_jp"));
         for (Disc disc : DISCS) {
             ItemStack stack = stack(disc);
@@ -72,6 +76,8 @@ final class MusicDiscFixtures {
             ctx.check(stack.getMaxStackSize()).as(label + "最大堆叠").isEqualTo(1);
             ctx.check(stack.getRarity()).as(label + "稀有度").isEqualTo(Rarity.RARE);
             ctx.check(stack.is(MUSIC_DISCS)).as(label + "在 c:music_discs 标签里").isTrue();
+            ctx.check(MaidSpellCreativeTab.MAID_SPELL_MISC_TAB.get().getDisplayItems().stream()
+                    .anyMatch(shown -> shown.is(stack.getItem()))).as(label + "在杂项页里").isTrue();
 
             Optional<Holder<JukeboxSong>> song = song(ctx, stack);
             ctx.check(song.isPresent()).as(label + "能取到曲目").isTrue();

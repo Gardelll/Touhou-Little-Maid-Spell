@@ -62,6 +62,13 @@ class MissingModMinimalTest {
         ctx.run(() -> MissingModFixtures.noDataLoadErrors(ctx, NS));
     }
 
+    /** 没有 Curios 时梦云水晶仍是女仆饰品：戴上后第一次致死被救下。 */
+    @DisplayName("没有 Curios 时梦云水晶仍是女仆饰品，戴上后第一次致死被救下")
+    @Test
+    void dreamCrystalWithoutCurios(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        DreamCrystalFixtures.reviveFirstDeath(Stage.flat(game, plot, reporter));
+    }
+
     @DisplayName("只装车万女仆时，不带模组加载条件的结构与结构集都注册")
     @Test
     void unconditionalStructuresRegistered(Game game, Plot plot, TestReporter reporter) {

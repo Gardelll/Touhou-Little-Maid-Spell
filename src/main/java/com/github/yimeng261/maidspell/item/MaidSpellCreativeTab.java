@@ -67,10 +67,28 @@ public class MaidSpellCreativeTab {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAID_SPELL_MISC_TAB =
         CREATIVE_MODE_TABS.register("maid_spell_misc_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.touhou_little_maid_spell.misc"))
-            .icon(() -> new ItemStack(MaidSpellItems.OWNER_CLEAR_TOOL.get()))
+            .icon(() -> new ItemStack(MaidSpellItems.WIND_SEEKING_BELL.get()))
             // 显式排在饰品页签之后，避免不同环境下页签顺序不一致
             .withTabsBefore(MAID_SPELL_BAUBLE_TAB.getKey())
             .displayItems((parameters, output) -> {
+                // 材料与道具
+                output.accept(MaidSpellItems.NEBULA_CORE.get());
+                output.accept(MaidSpellItems.WIND_SEEKING_BELL.get());
+                output.accept(MaidSpellItems.RETREAT_IMPRINT.get());
+                output.accept(MaidSpellItems.STARWATCH_COMPASS.get());
+
+                // 音乐唱片
+                output.accept(MaidSpellItems.MUSIC_DISC_STELLAR_ENDSHORE.get());
+                output.accept(MaidSpellItems.MUSIC_DISC_CONCERTO_NO_10_B_MINOR.get());
+
+                // 装饰方块
+                output.accept(MaidSpellItems.SCARLET_ZHUHUA.get());
+                output.accept(MaidSpellItems.YUE_LINGLAN.get());
+                output.accept(MaidSpellItems.JINGXU_YOULAN.get());
+                output.accept(MaidSpellItems.STAR_GLOW_FLOWER_CLUSTER.get());
+                output.accept(MaidSpellItems.SUPPRESSION_STONE.get());
+                output.accept(MaidSpellItems.BLACK_FRAMED_GLASS.get());
+
                 // 管理员工具
                 output.accept(MaidSpellItems.OWNER_CLEAR_TOOL.get());
             })

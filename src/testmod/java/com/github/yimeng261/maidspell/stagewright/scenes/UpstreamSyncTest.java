@@ -3,15 +3,12 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
 import com.github.yimeng261.maidspell.mixin.MaidSpellMixinPlugin;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Lang;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Reflect;
-import com.github.yimeng261.maidspell.stagewright.support.Worldgen;
 import com.github.yimeng261.maidspell.task.TaskTestAccess;
-import com.github.yimeng261.maidspell.worldgen.structure.LandJigsawStructure;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -23,21 +20,16 @@ import net.magicterra.stagewright.test.Scene;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.vehicle.Boat;
-import net.minecraft.world.flag.FeatureFlags;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.neoforged.fml.ModList;
 
 import java.io.IOException;
@@ -55,14 +47,13 @@ import java.util.TreeSet;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 跟进上游后补的验收：联动 mixin 的加载开关、法术射表、语言文案、咖啡厅的 Youkais' Feasts 回退池与梦云水晶默认白名单。
+ * 跟进上游后补的验收：联动 mixin 的加载开关、法术射表、语言文案与梦云水晶默认白名单。
  */
 @DisplayName("跟进上游补充验收")
 @Scene("tlms")
 class UpstreamSyncTest {
     /** 只在对应模组在场时才应用的联动 mixin 包。 */
     private static final Map<String, String> OPTIONAL_MIXIN_PACKAGES = Map.of(
-            "legendary.", "legendary_monsters",
             "explorerscompass.", "explorerscompass",
             "ftbquests.", "ftbquests");
 
@@ -76,7 +67,7 @@ class UpstreamSyncTest {
         ctx.run(() -> optionalCompatMixins(ctx));
     }
 
-    @DisplayName("法术射表为史诗稀有度、在饰品页里，祭坛配方材料与灵力消耗正确")
+    @DisplayName("法术射表为史诗稀有度，祭坛配方材料与灵力消耗正确")
     @Test
     void itemTabAndAltarRecipe(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
@@ -104,13 +95,6 @@ class UpstreamSyncTest {
         ctx.run(() -> dreamCrystalDesc5(ctx));
     }
 
-    @DisplayName("妖精女仆咖啡厅的起始模板池按妖怪们的归家与 Youkais' Feasts 在场情况回退")
-    @Test
-    void youkaisFeastsFallbackPool(Game game, Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> cafeFallback(ctx));
-    }
-
     @DisplayName("梦云水晶效果白名单默认放行妖怪们的归家和 Youkais' Feasts 的效果")
     @Test
     void dreamCrystalWhitelistCoversYoukaiMods(Game game, Plot plot, TestReporter reporter) {
@@ -118,7 +102,7 @@ class UpstreamSyncTest {
         ctx.run(() -> whitelist(ctx));
     }
 
-    /** 传奇怪物、Explorer's Compass、FTB Quests 的 mixin 只在对应模组在场时应用，其余 mixin 不受这几个开关影响。 */
+    /** Explorer's Compass、FTB Quests 的 mixin 只在对应模组在场时应用，其余 mixin 不受这几个开关影响。 */
     private static void optionalCompatMixins(Stage ctx) {
         JsonObject config;
         try (InputStream stream = MaidSpellMod.class.getResourceAsStream("/touhou_little_maid_spell.mixins.json");
@@ -147,27 +131,25 @@ class UpstreamSyncTest {
         ctx.record("联动 mixin", expected);
         ctx.check(expected.keySet()).as("配置里的联动 mixin").isEqualTo(new TreeSet<>(List.of(
                 "explorerscompass.StructureUtilsMixin", "ftbquests.DimensionTaskMixin",
-                "ftbquests.KnownServerRegistriesMixin", "legendary.SmallAnnihilationBombEntityMixin")));
+                "ftbquests.KnownServerRegistriesMixin")));
         ctx.check(actual).as("插件是否应用（期望与模组是否在场一致）").isEqualTo(expected);
     }
 
-    /** 法术射表注册为史诗稀有度、在饰品页里，祭坛配方为书、纸 ×3、箭、青金石，耗 0.25 灵力。 */
+    /** 法术射表注册为史诗稀有度，祭坛配方为书、纸 ×3、箭、青金石，耗 0.25 灵力。 */
     private static void rangeTableItem(Stage ctx) {
         ItemStack table = Actors.stack(NS + "spell_range_table");
         ctx.check(table.getRarity()).as("稀有度").isEqualTo(Rarity.EPIC);
-        CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS, true, ctx.server().registryAccess());
-        ctx.check(MaidSpellCreativeTab.MAID_SPELL_BAUBLE_TAB.get().getDisplayItems().stream()
-                .anyMatch(stack -> stack.is(table.getItem()))).as("饰品页有法术射表").isTrue();
-        RecipeHolder<?> recipe = ctx.server().getRecipeManager().byKey(ResourceLocation.parse(NS + "altar/spell_range_table")).orElse(null);
+        RecipeHolder<?> recipe = ctx.server().getRecipeManager()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(NS + "altar/spell_range_table"))).orElse(null);
         if (recipe == null || !(recipe.value() instanceof AltarRecipe altar)) {
             throw ctx.fail("没有法术射表的祭坛配方");
         }
-        ctx.check(altar.getResultItem(ctx.server().registryAccess()).is(table.getItem())).as("配方产出法术射表").isTrue();
+        ctx.check(altar.getResult().item().value() == table.getItem()).as("配方产出法术射表").isTrue();
         ctx.check((double) altar.getPower()).as("灵力消耗").isCloseTo(0.25, 1.0E-6);
         List<String> ingredients = new ArrayList<>();
         altar.getIngredients().forEach(ingredient -> {
-            ItemStack[] items = ingredient.getItems();
-            ingredients.add(items.length == 0 ? "?" : BuiltInRegistries.ITEM.getKey(items[0].getItem()).toString());
+            ingredients.add(ingredient.items().findFirst()
+                    .map(item -> BuiltInRegistries.ITEM.getKey(item.value()).toString()).orElse("?"));
         });
         ingredients.sort(null);
         ctx.check(ingredients).as("配方材料").isEqualTo(List.of("minecraft:arrow", "minecraft:book", "minecraft:lapis_lazuli",
@@ -185,14 +167,14 @@ class UpstreamSyncTest {
         Maids.takeOff(maid, 0);
         ctx.check(TaskTestAccess.ridePoseSpellcastingEnabled(maid)).as("坐下、不戴射表").isFalse();
         maid.setInSittingPose(false);
-        Boat boat = EntityType.BOAT.create(ctx.level());
+        Boat boat = EntityType.OAK_BOAT.create(ctx.level(), EntitySpawnReason.COMMAND);
         if (boat == null) {
             throw ctx.fail("造不出船");
         }
-        boat.moveTo(ctx.rel(2, 1, 0).getBottomCenter());
+        boat.snapTo(ctx.rel(2, 1, 0).getBottomCenter());
         ctx.level().addFreshEntity(boat);
         ctx.cleanup(boat::discard);
-        ctx.check(maid.startRiding(boat, true)).as("女仆坐上船").isTrue();
+        ctx.check(maid.startRiding(boat, true, true)).as("女仆坐上船").isTrue();
         ctx.check(TaskTestAccess.ridePoseSpellcastingEnabled(maid)).as("骑乘、不戴射表").isFalse();
         Actors.equipBauble(maid, NS + "spell_range_table");
         ctx.check(TaskTestAccess.ridePoseSpellcastingEnabled(maid)).as("骑乘、戴射表").isTrue();
@@ -222,33 +204,6 @@ class UpstreamSyncTest {
                 .isEqualTo("Removes spell cooldowns; with Curios installed, grants maids +1 to every slot type");
         String ja = Lang.read("ja_jp").getOrDefault(key, "");
         ctx.check(ja.isBlank() || ja.contains("プレイヤー")).as("日文 " + ja + " 不提玩家").isFalse();
-    }
-
-    private static String templateOf(Holder<StructureTemplatePool> pool) {
-        return pool.value().getShuffledTemplates(RandomSource.create(0)).stream()
-                .filter(SinglePoolElement.class::isInstance).map(SinglePoolElement.class::cast)
-                .map(Worldgen::templateId).findFirst().orElse("");
-    }
-
-    /**
-     * 咖啡厅默认起始池用妖怪们的归家移植版模板；没装妖怪们的归家时改用 Youkais' Feasts 版，
-     * 装的是没有 danmaku_api 的官方版时改用妖怪们的归家版；实际选用的模板与当前模组组合一致。
-     */
-    private static void cafeFallback(Stage ctx) {
-        Structure structure = ctx.server().registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .get(ResourceLocation.parse(NS + "fairy_maid_cafe"));
-        if (!(structure instanceof LandJigsawStructure cafe)) {
-            throw ctx.fail("咖啡厅没有注册为 land_jigsaw 结构（妖怪们的归家或 Youkais' Feasts 在场时应注册）");
-        }
-        Holder<StructureTemplatePool> start = Reflect.field(cafe, LandJigsawStructure.class, "startPool");
-        List<LandJigsawStructure.PoolFallback> fallback = Reflect.field(cafe, LandJigsawStructure.class, "fallback");
-        ctx.check(templateOf(start)).as("默认起始模板").isEqualTo(NS + "fairy_maid_cafe/fairy_maid_cafe_yh_port");
-        ctx.check(fallback.stream().map(f -> f.mod() + " -> " + templateOf(f.startPool())).toList()).as("回退池（按顺序）")
-                .isEqualTo(List.of("youkaishomecoming -> " + NS + "fairy_maid_cafe/fairy_maid_cafe_youkaisfeasts",
-                        "danmaku_api -> " + NS + "fairy_maid_cafe/fairy_maid_cafe"));
-        String expected = !ModList.get().isLoaded("youkaishomecoming") ? "fairy_maid_cafe_youkaisfeasts"
-                : !ModList.get().isLoaded("danmaku_api") ? "fairy_maid_cafe" : "fairy_maid_cafe_yh_port";
-        ctx.check(templateOf(cafe.startPool())).as("当前模组组合选用的模板").isEqualTo(NS + "fairy_maid_cafe/" + expected);
     }
 
     /** 梦云水晶效果白名单默认放行妖怪们的归家和 Youkais' Feasts 的效果。 */

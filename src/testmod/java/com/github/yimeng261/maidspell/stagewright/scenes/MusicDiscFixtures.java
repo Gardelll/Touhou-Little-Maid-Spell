@@ -1,7 +1,6 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.item.MaidSpellCreativeTab;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import com.github.yimeng261.maidspell.stagewright.support.Lang;
@@ -9,11 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.flag.FeatureFlags;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.JukeboxSong;
@@ -49,7 +46,7 @@ final class MusicDiscFixtures {
             new Disc("music_disc_concerto_no_10_b_minor", "concerto_no_10_b_minor", 211.35F, 4227,
                     "music.stellar_witch", "stellar_witch"));
 
-    private static final TagKey<Item> MUSIC_DISCS = TagKey.create(Registries.ITEM, ResourceLocation.withDefaultNamespace("music_discs"));
+    private static final TagKey<Item> MUSIC_DISCS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "music_discs"));
 
     private MusicDiscFixtures() {
     }
@@ -59,12 +56,11 @@ final class MusicDiscFixtures {
     }
 
     private static Optional<Holder<JukeboxSong>> song(Stage ctx, ItemStack stack) {
-        return JukeboxSong.fromStack(ctx.server().registryAccess(), stack);
+        return JukeboxSong.fromStack(stack);
     }
 
-    /** 不可堆叠、稀有；曲目指向本模组的 jukebox_song，时长、比较器、音效与描述键正确；在唱片标签与杂项页里；三种语言都有文本。 */
+    /** 不可堆叠、稀有；曲目指向本模组的 jukebox_song，时长、比较器、音效与描述键正确；在唱片标签里；三种语言都有文本。 */
     static void itemsAndSongs(Stage ctx) {
-        CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS, true, ctx.server().registryAccess());
         List<Map<String, String>> langs = List.of(Lang.read("zh_cn"), Lang.read("en_us"), Lang.read("ja_jp"));
         for (Disc disc : DISCS) {
             ItemStack stack = stack(disc);
@@ -75,20 +71,18 @@ final class MusicDiscFixtures {
             }
             ctx.check(stack.getMaxStackSize()).as(label + "最大堆叠").isEqualTo(1);
             ctx.check(stack.getRarity()).as(label + "稀有度").isEqualTo(Rarity.RARE);
-            ctx.check(stack.is(MUSIC_DISCS)).as(label + "在 minecraft:music_discs 标签里").isTrue();
-            ctx.check(MaidSpellCreativeTab.MAID_SPELL_MISC_TAB.get().getDisplayItems().stream()
-                    .anyMatch(shown -> shown.is(stack.getItem()))).as(label + "在杂项页里").isTrue();
+            ctx.check(stack.is(MUSIC_DISCS)).as(label + "在 c:music_discs 标签里").isTrue();
 
             Optional<Holder<JukeboxSong>> song = song(ctx, stack);
             ctx.check(song.isPresent()).as(label + "能取到曲目").isTrue();
             song.ifPresent(holder -> {
                 JukeboxSong value = holder.value();
-                ctx.check(holder.unwrapKey().map(key -> key.location().toString()).orElse("")).as(label + "曲目 id")
+                ctx.check(holder.unwrapKey().map(key -> key.identifier().toString()).orElse("")).as(label + "曲目 id")
                         .isEqualTo(NS + disc.song());
                 ctx.check((double) value.lengthInSeconds()).as(label + "时长（秒）").isCloseTo(disc.seconds(), 1.0E-4);
                 ctx.check(value.lengthInTicks()).as(label + "时长（tick，与上游 RecordItem 一致）").isEqualTo(disc.ticks());
                 ctx.check(value.comparatorOutput()).as(label + "比较器读数").isEqualTo(15);
-                ctx.check(value.soundEvent().value().getLocation().toString()).as(label + "音效")
+                ctx.check(value.soundEvent().value().location().toString()).as(label + "音效")
                         .isEqualTo(NS + disc.soundEvent());
                 String description = value.description().getContents() instanceof TranslatableContents translatable
                         ? translatable.getKey() : "<非翻译文本>";

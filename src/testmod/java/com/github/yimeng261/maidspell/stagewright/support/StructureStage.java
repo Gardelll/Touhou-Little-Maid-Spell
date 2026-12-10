@@ -11,7 +11,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Rotation;
@@ -29,6 +29,7 @@ import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -65,16 +66,16 @@ public final class StructureStage {
     }
 
     /** 拼图组装参数（从结构对象的 codec 读出，按结构类型补上起点规则）。 */
-    private record Jigsaw(Holder<StructureTemplatePool> pool, Optional<ResourceLocation> startJigsaw, int size,
+    private record Jigsaw(Holder<StructureTemplatePool> pool, Optional<Identifier> startJigsaw, int size,
                           BlockPos start, boolean expansionHack, Optional<Heightmap.Types> projection,
-                          int maxDistance, LiquidSettings liquid) {
+                          JigsawStructure.MaxDistance maxDistance, LiquidSettings liquid) {
     }
 
     public static Placed place(Stage ctx, String structureId) {
         ServerLevel level = ctx.level();
         RegistryAccess access = level.registryAccess();
-        Structure structure = access.registryOrThrow(Registries.STRUCTURE)
-                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(structureId)));
+        Structure structure = access.lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(structureId))).value();
         Jigsaw jigsaw = jigsawOf(ctx, structure, structureId);
         return assemble(ctx, structure, jigsaw);
     }
@@ -83,13 +84,13 @@ public final class StructureStage {
     public static Placed placePool(Stage ctx, String registerAs, String poolId, int size) {
         ServerLevel level = ctx.level();
         RegistryAccess access = level.registryAccess();
-        Structure structure = access.registryOrThrow(Registries.STRUCTURE)
-                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(registerAs)));
-        Holder<StructureTemplatePool> pool = access.registryOrThrow(Registries.TEMPLATE_POOL)
-                .getHolderOrThrow(ResourceKey.create(Registries.TEMPLATE_POOL, ResourceLocation.parse(poolId)));
+        Structure structure = access.lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(registerAs))).value();
+        Holder<StructureTemplatePool> pool = access.lookupOrThrow(Registries.TEMPLATE_POOL)
+                .getOrThrow(ResourceKey.create(Registries.TEMPLATE_POOL, Identifier.parse(poolId)));
         BlockPos start = new BlockPos(ctx.originX(), ctx.surfaceY(0, 0), ctx.originZ());
         return assemble(ctx, structure, new Jigsaw(pool, Optional.empty(), size, start, false, Optional.empty(),
-                80, LiquidSettings.APPLY_WATERLOGGING));
+                new JigsawStructure.MaxDistance(80), LiquidSettings.APPLY_WATERLOGGING));
     }
 
     /**
@@ -115,36 +116,36 @@ public final class StructureStage {
         String type = json.get("type").getAsString();
         // land_jigsaw 按 fallback 选起始模板池，与生成时一致
         Holder<StructureTemplatePool> pool = structure instanceof LandJigsawStructure land ? land.startPool()
-                : access.registryOrThrow(Registries.TEMPLATE_POOL).getHolderOrThrow(ResourceKey.create(
-                        Registries.TEMPLATE_POOL, ResourceLocation.parse(json.get("start_pool").getAsString())));
+                : access.lookupOrThrow(Registries.TEMPLATE_POOL).getOrThrow(ResourceKey.create(
+                        Registries.TEMPLATE_POOL, Identifier.parse(json.get("start_pool").getAsString())));
         int size = json.get("size").getAsInt();
         int firstAir = ctx.surfaceY(0, 0);
         return switch (type) {
             // HiddenRetreatStructure：起点在估算地表，最远距离写死 150，不应用含水
             case "touhou_little_maid_spell:hidden_retreat" -> new Jigsaw(pool, Optional.empty(), size,
-                    at(ctx, firstAir - 1), false, Optional.empty(), 150, LiquidSettings.IGNORE_WATERLOGGING);
+                    at(ctx, firstAir - 1), false, Optional.empty(), new JigsawStructure.MaxDistance(150), LiquidSettings.IGNORE_WATERLOGGING);
             // 堕天圣堂地下入口需要完整空间，超平坦场地将起点抬离世界底部。
             case "touhou_little_maid_spell:fallen_sanctum" -> new Jigsaw(pool, Optional.empty(), size,
-                    at(ctx, Math.max(firstAir, ctx.level().getMinBuildHeight() + 32)), false, Optional.empty(),
-                    json.has("max_distance_from_center") ? json.get("max_distance_from_center").getAsInt() : 256,
+                    at(ctx, Math.max(firstAir, ctx.level().getMinY() + 32)), false, Optional.empty(),
+                    maxDistanceOrDefault(json),
                     LiquidSettings.APPLY_WATERLOGGING);
             // RelicSanctum（精灵秘境同类型）：起点在地表上一格
             case "touhou_little_maid_spell:relic_sanctum" -> new Jigsaw(
                     pool, Optional.empty(), size, at(ctx, firstAir), false, Optional.empty(),
-                    json.has("max_distance_from_center") ? json.get("max_distance_from_center").getAsInt() : 256,
+                    maxDistanceOrDefault(json),
                     LiquidSettings.APPLY_WATERLOGGING);
             case "touhou_little_maid_spell:stellar_endshore" -> new Jigsaw(pool, Optional.empty(), size,
                     at(ctx, net.minecraft.util.Mth.clamp((json.has("base_height") ? json.get("base_height").getAsInt() : 150) - 27,
-                            ctx.level().getMinBuildHeight(), ctx.level().getMaxBuildHeight() - 80)),
-                    false, Optional.empty(), json.has("max_distance_from_center") ? maxDistance(json.get("max_distance_from_center")) : 256,
+                            ctx.level().getMinY(), ctx.level().getMaxY() + 1 - 80)),
+                    false, Optional.empty(), maxDistanceOrDefault(json),
                     LiquidSettings.APPLY_WATERLOGGING);
             case "touhou_little_maid_spell:starwatch_tower" -> new Jigsaw(pool, Optional.empty(), size,
                     at(ctx, firstAir + (json.has("vertical_offset") ? json.get("vertical_offset").getAsInt() : 0)), false, Optional.empty(),
-                    json.has("max_distance_from_center") ? maxDistance(json.get("max_distance_from_center")) : 256, LiquidSettings.APPLY_WATERLOGGING);
+                    maxDistanceOrDefault(json), LiquidSettings.APPLY_WATERLOGGING);
             // 原版拼图与 LandJigsaw：固定起始高度，可投影到高度图
             case "minecraft:jigsaw", "touhou_little_maid_spell:land_jigsaw" -> new Jigsaw(pool,
                     json.has("start_jigsaw_name")
-                            ? Optional.of(ResourceLocation.parse(json.get("start_jigsaw_name").getAsString()))
+                            ? Optional.of(Identifier.parse(json.get("start_jigsaw_name").getAsString()))
                             : Optional.empty(),
                     size,
                     // 投影到高度图的结构：起点 = 起始高度 + 起点列的地表上一格；场地地板就是地表，所以直接落在原点高度上，
@@ -161,8 +162,14 @@ public final class StructureStage {
         };
     }
 
-    private static int maxDistance(JsonElement element) {
-        return element.isJsonObject() ? element.getAsJsonObject().get("horizontal").getAsInt() : element.getAsInt();
+    private static JigsawStructure.MaxDistance maxDistance(JsonElement element) {
+        return JigsawStructure.MaxDistance.CODEC.parse(JsonOps.INSTANCE, element).getOrThrow();
+    }
+
+    /** 本模组的结构类型把最远距离写成可省略的整数，缺省 256。 */
+    private static JigsawStructure.MaxDistance maxDistanceOrDefault(JsonObject json) {
+        return new JigsawStructure.MaxDistance(
+                json.has("max_distance_from_center") ? json.get("max_distance_from_center").getAsInt() : 256);
     }
 
     private static BlockPos at(Stage ctx, int y) {
@@ -172,7 +179,7 @@ public final class StructureStage {
     private static Placed assemble(Stage ctx, Structure structure, Jigsaw jigsaw) {
         ServerLevel level = ctx.level();
         ChunkGenerator generator = level.getChunkSource().getGenerator();
-        ChunkPos chunkPos = new ChunkPos(jigsaw.start());
+        ChunkPos chunkPos = ChunkPos.containing(jigsaw.start());
         Structure.GenerationContext context = new Structure.GenerationContext(level.registryAccess(), generator,
                 generator.getBiomeSource(), level.getChunkSource().randomState(), level.getStructureManager(),
                 level.getSeed(), chunkPos, level, biome -> true);
@@ -191,7 +198,7 @@ public final class StructureStage {
         int dx = ctx.originX() - raw.getCenter().getX();
         int dz = ctx.originZ() - raw.getCenter().getZ();
         container.pieces().forEach(piece -> piece.move(dx, 0, dz));
-        StructureStart start = new StructureStart(structure, new ChunkPos(container.pieces().getFirst().getBoundingBox().getCenter()), 0, container);
+        StructureStart start = new StructureStart(structure, ChunkPos.containing(container.pieces().getFirst().getBoundingBox().getCenter()), 0, container);
         return placeStart(ctx, structure, start);
     }
 
@@ -218,9 +225,9 @@ public final class StructureStage {
         List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4))
                 .forEach(chunks::add);
-        level.getChunk(startChunk.x, startChunk.z).setStartForStructure(structure, start);
+        level.getChunk(startChunk.x(), startChunk.z()).setStartForStructure(structure, start);
         for (ChunkPos chunk : chunks) {
-            level.getChunk(chunk.x, chunk.z).addReferenceForStructure(structure, startChunk.toLong());
+            level.getChunk(chunk.x(), chunk.z()).addReferenceForStructure(structure, startChunk.pack());
         }
         ctx.cleanup(() -> unregister(level, structure, startChunk, chunks));
 
@@ -229,8 +236,8 @@ public final class StructureStage {
         BoundingBox firstBox = start.getPieces().getFirst().getBoundingBox();
         BlockPos pivot = new BlockPos(firstBox.getCenter().getX(), firstBox.minY(), firstBox.getCenter().getZ());
         for (ChunkPos chunk : chunks) {
-            BoundingBox clip = new BoundingBox(chunk.getMinBlockX(), level.getMinBuildHeight(), chunk.getMinBlockZ(),
-                    chunk.getMaxBlockX(), level.getMaxBuildHeight(), chunk.getMaxBlockZ());
+            BoundingBox clip = new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(),
+                    chunk.getMaxBlockX(), level.getMaxY() + 1, chunk.getMaxBlockZ());
             for (StructurePiece part : start.getPieces()) {
                 if (!part.getBoundingBox().intersects(clip)) continue;
                 captured.computeIfAbsent(part, ignored -> new ArrayList<>())
@@ -310,12 +317,12 @@ public final class StructureStage {
     }
 
     private static void unregister(ServerLevel level, Structure structure, ChunkPos startChunk, List<ChunkPos> chunks) {
-        ChunkAccess startAccess = level.getChunk(startChunk.x, startChunk.z);
+        ChunkAccess startAccess = level.getChunk(startChunk.x(), startChunk.z());
         Map<Structure, StructureStart> starts = new HashMap<>(startAccess.getAllStarts());
         starts.remove(structure);
         startAccess.setAllStarts(starts);
         for (ChunkPos chunk : chunks) {
-            ChunkAccess access = level.getChunk(chunk.x, chunk.z);
+            ChunkAccess access = level.getChunk(chunk.x(), chunk.z());
             Map<Structure, LongSet> references = new HashMap<>(access.getAllReferences());
             references.remove(structure);
             access.setAllReferences(references);

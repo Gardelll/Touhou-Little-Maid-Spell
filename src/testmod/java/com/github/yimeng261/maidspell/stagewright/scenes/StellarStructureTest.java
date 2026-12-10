@@ -1,8 +1,8 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.Container;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity;
 import java.util.TreeSet;
@@ -18,6 +18,7 @@ import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Lang;
 import com.github.yimeng261.maidspell.stagewright.support.StructureStage;
 import com.github.yimeng261.maidspell.stagewright.support.WorldExtract;
+import com.github.yimeng261.maidspell.stagewright.support.Worldgen;
 import com.github.yimeng261.maidspell.worldgen.StarfallGardenData;
 import com.github.yimeng261.maidspell.worldgen.StellarEndshoreFixedSpawn;
 import com.github.yimeng261.maidspell.worldgen.structure.StellarEndshoreStructure;
@@ -32,23 +33,27 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PaintingVariantTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
@@ -161,30 +166,15 @@ class StellarStructureTest {
         Stage ctx = Stage.sky(game, plot, reporter);
         var level = ctx.server().overworld();
         List<BlockPos> positions = ctx.get(() -> {
-            BlockPos spawn = level.getSharedSpawnPos();
+            BlockPos spawn = level.getRespawnData().pos();
             return List.of(spawn.offset(256, 0, 0), spawn.offset(352, 0, 0), spawn.offset(600, 0, 0));
         });
         var loaded = ctx.get(() -> {
-            var tickets = com.github.yimeng261.maidspell.stagewright.support.Reflect.<net.minecraft.server.level.DistanceManager>field(
-                    level.getChunkSource(), net.minecraft.server.level.ServerChunkCache.class, "distanceManager");
-            var ticket = net.minecraft.server.level.TicketType.create("tlms_manual_structure", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
-            int ticketLevel = net.minecraft.server.level.ChunkLevel.byStatus(net.minecraft.world.level.chunk.status.ChunkStatus.FULL);
-            List<java.util.concurrent.CompletableFuture<?>> loading = new ArrayList<>();
+            List<ChunkPos> chunks = new ArrayList<>();
             for (BlockPos position : positions) {
-                var center = new net.minecraft.world.level.ChunkPos(position);
-                for (int dx = -3; dx <= 3; dx++) {
-                    for (int dz = -3; dz <= 3; dz++) {
-                        var chunk = new net.minecraft.world.level.ChunkPos(center.x + dx, center.z + dz);
-                        tickets.addTicket(ticket, chunk, ticketLevel, chunk);
-                        ctx.cleanup(() -> tickets.removeTicket(ticket, chunk, ticketLevel, chunk));
-                        loading.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> level.getChunkSource()
-                                        .getChunkFuture(chunk.x, chunk.z, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, true),
-                                net.minecraft.Util.backgroundExecutor()).thenCompose(future -> future)
-                                .thenApply(result -> result.orElseThrow(() -> new IllegalStateException("测试区块生成失败：" + chunk))));
-                    }
-                }
+                ChunkPos.rangeClosed(ChunkPos.containing(position), 3).forEach(chunks::add);
             }
-            return java.util.concurrent.CompletableFuture.allOf(loading.toArray(java.util.concurrent.CompletableFuture[]::new));
+            return Worldgen.loadFull(ctx, level, chunks);
         });
         ctx.await(1200, "星落之庭周边区块生成", loaded::isDone);
         ctx.run(() -> {
@@ -225,8 +215,9 @@ class StellarStructureTest {
             ctx.check(StarfallGardenData.recordPlacementAttempt(server, ctx.rel(0, 0, 0))).as("记上一次放置").isTrue();
             ctx.check(StarfallGardenData.placementAttempts(server)).as("内存里的放置次数").isEqualTo(before + 1);
         });
-        Path file = server.getWorldPath(LevelResource.ROOT).resolve("data")
-                .resolve(MaidSpellMod.MOD_ID + "_starfall_garden.dat");
+        // 存档数据按注册名分目录，主世界的也放在它自己的维度目录下
+        Path file = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "starfall_garden").withSuffix(".dat").resolveAgainst(
+                DimensionType.getStorageFolder(Level.OVERWORLD, server.getWorldPath(LevelResource.ROOT)).resolve("data"));
         ctx.await(40, "放置次数写进存档文件", () -> savedAttempts(file) == before + 1);
         ctx.run(() -> {
             refund.run();
@@ -254,12 +245,12 @@ class StellarStructureTest {
 
     /** 自然生成的生物群系标签含末地荒地，原有的末地小型岛屿仍在。 */
     private static void endshoreBiomes(Stage ctx) {
-        var tag = TagKey.create(Registries.BIOME, ResourceLocation.parse(NS + "has_structure/stellar_endshore"));
-        var biomes = ctx.server().registryAccess().registryOrThrow(Registries.BIOME);
-        List<ResourceLocation> ids = new ArrayList<>();
-        biomes.getTagOrEmpty(tag).forEach(holder -> holder.unwrapKey().ifPresent(key -> ids.add(key.location())));
-        ctx.check(ids.contains(ResourceLocation.withDefaultNamespace("end_barrens"))).as("标签含末地荒地").isTrue();
-        ctx.check(ids.contains(ResourceLocation.withDefaultNamespace("small_end_islands"))).as("标签含末地小型岛屿").isTrue();
+        var tag = TagKey.create(Registries.BIOME, Identifier.parse(NS + "has_structure/stellar_endshore"));
+        var biomes = ctx.server().registryAccess().lookupOrThrow(Registries.BIOME);
+        List<Identifier> ids = new ArrayList<>();
+        biomes.getTagOrEmpty(tag).forEach(holder -> holder.unwrapKey().ifPresent(key -> ids.add(key.identifier())));
+        ctx.check(ids.contains(Identifier.withDefaultNamespace("end_barrens"))).as("标签含末地荒地").isTrue();
+        ctx.check(ids.contains(Identifier.withDefaultNamespace("small_end_islands"))).as("标签含末地小型岛屿").isTrue();
     }
 
     private static void towerPaintingsAndGateway(Stage ctx) {
@@ -273,13 +264,12 @@ class StellarStructureTest {
                     for (int slot = 0; slot < container.getContainerSize(); slot++) {
                         ItemStack stack = container.getItem(slot);
                         if (stack.is(Items.PAINTING)) {
-                            CustomData data = stack.getOrDefault(DataComponents.ENTITY_DATA, CustomData.EMPTY);
-                            variants.add(data.copyTag().getString("variant"));
+                            variants.add(paintingVariant(stack));
                         }
                     }
                 } else if (entity instanceof TheEndGatewayBlockEntity gateway) {
                     CompoundTag tag = gateway.saveWithoutMetadata(ctx.level().registryAccess());
-                    exits.add(NbtUtils.readBlockPos(tag, "exit_portal").map(BlockPos::toShortString).orElse("无"));
+                    exits.add(tag.read("exit_portal", BlockPos.CODEC).map(BlockPos::toShortString).orElse("无"));
                 }
             }
         }
@@ -289,10 +279,20 @@ class StellarStructureTest {
         ctx.check(exits).as("末地折跃门的出口（不固定，随机折跃）").isEqualTo(List.of("无", "无", "无", "无"));
     }
 
+    /** 画物品的图案：图案放在专门的组件里，没有时退回实体数据里的 variant。 */
+    private static String paintingVariant(ItemStack stack) {
+        Holder<PaintingVariant> variant = stack.get(DataComponents.PAINTING_VARIANT);
+        if (variant != null) {
+            return variant.getRegisteredName();
+        }
+        TypedEntityData<EntityType<?>> data = stack.get(DataComponents.ENTITY_DATA);
+        return data == null ? "" : data.copyTagWithoutId().getStringOr("variant", "");
+    }
+
     private static void sweepingEdgeBook(Stage ctx) {
         StructureStage.Placed placed = StructureStage.place(ctx, NS + "starwatch_tower");
-        var sweepingEdge = ctx.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.SWEEPING_EDGE);
+        var sweepingEdge = ctx.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SWEEPING_EDGE);
         List<Integer> levels = new ArrayList<>();
         for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
             for (var block : piece.blocks()) {
@@ -316,11 +316,11 @@ class StellarStructureTest {
 
     /** 四幅画都在 #minecraft:placeable 里（普通画随机能挂出来），中英文都有标题。 */
     private static void paintings(Stage ctx) {
-        var registry = ctx.server().registryAccess().registryOrThrow(Registries.PAINTING_VARIANT);
+        var registry = ctx.server().registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT);
         Map<String, String> en = Lang.read("en_us");
         Map<String, String> zh = Lang.read("zh_cn");
         for (String id : PAINTINGS) {
-            Optional<Holder.Reference<PaintingVariant>> variant = registry.getHolder(ResourceLocation.fromNamespaceAndPath("touhou_little_maid_spell", id));
+            Optional<Holder.Reference<PaintingVariant>> variant = registry.get(Identifier.fromNamespaceAndPath("touhou_little_maid_spell", id));
             ctx.check(variant.isPresent() && variant.get().is(PaintingVariantTags.PLACEABLE)).as(id + " 可随机挂出").isTrue();
             String title = "painting.touhou_little_maid_spell." + id + ".title";
             ctx.check(en.containsKey(title) && zh.containsKey(title)).as(title + " 两种语言都有").isTrue();
@@ -330,16 +330,16 @@ class StellarStructureTest {
     /** 星之旅程：启程之地是根（末地背景），星途终岸挂在它下面；万法皆通是单独一页，背景是樱花木板。 */
     private static void advancements(Stage ctx) {
         var advancements = ctx.server().getAdvancements();
-        AdvancementHolder departure = advancements.get(ResourceLocation.parse(NS + "star_journey/departure_place"));
-        AdvancementHolder endshore = advancements.get(ResourceLocation.parse(NS + "star_journey/stellar_endshore"));
-        AdvancementHolder mastered = advancements.get(ResourceLocation.parse(NS + "dream_crystal/all_spells_mastered"));
+        AdvancementHolder departure = advancements.get(Identifier.parse(NS + "star_journey/departure_place"));
+        AdvancementHolder endshore = advancements.get(Identifier.parse(NS + "star_journey/stellar_endshore"));
+        AdvancementHolder mastered = advancements.get(Identifier.parse(NS + "dream_crystal/all_spells_mastered"));
         if (departure == null || endshore == null || mastered == null) {
             ctx.fail("缺少进度：启程之地=" + departure + " 星途终岸=" + endshore + " 万法皆通=" + mastered);
             return;
         }
         ctx.check(departure.value().parent().isEmpty()).as("启程之地是页签的根").isTrue();
         ctx.check(background(departure)).as("启程之地页签背景").isEqualTo("minecraft:textures/gui/advancements/backgrounds/end.png");
-        ctx.check(endshore.value().parent().map(ResourceLocation::toString).orElse(null)).as("星途终岸的父进度").isEqualTo(departure.id().toString());
+        ctx.check(endshore.value().parent().map(Identifier::toString).orElse(null)).as("星途终岸的父进度").isEqualTo(departure.id().toString());
         ctx.check(mastered.value().parent().isEmpty()).as("万法皆通是页签的根").isTrue();
         ctx.check(background(mastered)).as("万法皆通页签背景").isEqualTo("minecraft:textures/block/cherry_planks.png");
         long journeyRoots = advancements.getAllAdvancements().stream()
@@ -349,7 +349,8 @@ class StellarStructureTest {
     }
 
     private static String background(AdvancementHolder holder) {
-        return holder.value().display().flatMap(DisplayInfo::getBackground).map(ResourceLocation::toString).orElse(null);
+        return holder.value().display().flatMap(DisplayInfo::getBackground)
+                .map(texture -> texture.texturePath().toString()).orElse(null);
     }
 
     private static FakePlayer player(ServerLevel level, String name) {
@@ -361,11 +362,11 @@ class StellarStructureTest {
         FakePlayer player = player(ctx.level(), "TlmsCompassOverworld");
         ItemStack compass = Actors.stack(COMPASS);
         player.setItemInHand(InteractionHand.MAIN_HAND, compass);
-        player.getCooldowns().removeCooldown(compass.getItem());
+        clearCooldown(player, compass);
         compass.getItem().use(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check(compass.has(DataComponents.LODESTONE_TRACKER)).as("主世界右键后绑定了坐标").isFalse();
-        ctx.check(player.getCooldowns().isOnCooldown(compass.getItem())).as("右键后进入冷却").isTrue();
-        player.getCooldowns().removeCooldown(compass.getItem());
+        ctx.check(player.getCooldowns().isOnCooldown(compass)).as("右键后进入冷却").isTrue();
+        clearCooldown(player, compass);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 
@@ -373,17 +374,17 @@ class StellarStructureTest {
     private static void compassEnd(Stage ctx) {
         ServerLevel end = ctx.server().getLevel(Level.END);
         FakePlayer player = player(end, "TlmsCompassEnd");
-        player.moveTo(0, 100, 0);
+        player.snapTo(0, 100, 0);
         ItemStack compass = Actors.stack(COMPASS);
         player.setItemInHand(InteractionHand.MAIN_HAND, compass);
-        player.getCooldowns().removeCooldown(compass.getItem());
+        clearCooldown(player, compass);
         long start = System.nanoTime();
         compass.getItem().use(end, player, InteractionHand.MAIN_HAND);
         long millis = (System.nanoTime() - start) / 1_000_000;
         ctx.record("searchMillis", millis);
         ctx.record("found", compass.get(DataComponents.LODESTONE_TRACKER));
         ctx.check(millis).as("末地搜索耗时（毫秒）").isLessThan(1000L);
-        player.getCooldowns().removeCooldown(compass.getItem());
+        clearCooldown(player, compass);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 
@@ -400,13 +401,20 @@ class StellarStructureTest {
         compass.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(lodestone), Direction.UP, lodestone, false)));
         ctx.check(compass.get(DataComponents.LODESTONE_TRACKER)).as("右键磁石后的目标").isEqualTo(target);
-        ctx.check(compass.getItem().getDescriptionId(compass)).as("绑定后的物品名键").isEqualTo("item.touhou_little_maid_spell.starwatch_compass");
+        String nameKey = compass.getItemName().getContents() instanceof TranslatableContents translatable
+                ? translatable.getKey() : "<非翻译文本>";
+        ctx.check(nameKey).as("绑定后的物品名键").isEqualTo("item.touhou_little_maid_spell.starwatch_compass");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    /** 冷却按物品的冷却组记录。 */
+    private static void clearCooldown(FakePlayer player, ItemStack stack) {
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(stack));
     }
 
     private static int place(String command, Stage ctx) {
         CommandSourceStack source = ctx.server().createCommandSourceStack().withSuppressedOutput()
-                .withLevel(ctx.server().overworld()).withPermission(4);
+                .withLevel(ctx.server().overworld()).withPermission(LevelBasedPermissionSet.OWNER);
         try {
             return ctx.server().getCommands().getDispatcher().execute(command, source) > 0 ? 1 : 0;
         } catch (CommandSyntaxException e) {
@@ -419,7 +427,7 @@ class StellarStructureTest {
     private static int savedAttempts(Path file) {
         try {
             CompoundTag saved = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-            return saved.getCompound("data").getInt("RetrofitPlacementAttempts");
+            return saved.getCompoundOrEmpty("data").getIntOr("RetrofitPlacementAttempts", 0);
         } catch (IOException e) {
             return -1;
         }

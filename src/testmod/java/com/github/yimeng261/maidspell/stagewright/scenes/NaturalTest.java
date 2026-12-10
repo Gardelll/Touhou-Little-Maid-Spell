@@ -33,10 +33,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -106,8 +108,6 @@ class NaturalTest {
                     "cherry_cabin", 40, 16, 1735687961, 1.0F, ""),
             new Reg("elven_realm", NS + "relic_sanctum", List.of("minecraft:flower_forest"), "beard_box",
                     "elven_realm_set", 32, 16, 2063145721, 1.0F, ""),
-            new Reg("enchantress_footsteps_graveyard", "minecraft:jigsaw", List.of("minecraft:plains", "minecraft:forest"),
-                    "beard_thin", "enchantress_footsteps_graveyard", 36, 16, 1248316573, 1.0F, ""),
             new Reg("enchantress_footsteps_igloo", "minecraft:jigsaw",
                     List.of("minecraft:snowy_taiga", "minecraft:snowy_plains", "minecraft:snowy_slopes"),
                     "beard_thin", "enchantress_footsteps_igloo", 36, 16, 1647382910, 1.0F, ""),
@@ -128,10 +128,6 @@ class NaturalTest {
                     "beard_thin", "enchantress_footsteps_soulvalley_nook", 32, 12, 1735687965, 1.0F, NETHER_COMPLEXES),
             new Reg("enchantress_footsteps_warped_perch", NS + "optional_mod_template", List.of("minecraft:warped_forest"),
                     "beard_thin", "enchantress_footsteps_warped_perch", 32, 12, 1735687964, 1.0F, NETHER_COMPLEXES),
-            new Reg("fairy_maid_cafe", NS + "land_jigsaw",
-                    List.of("minecraft:cherry_grove", "minecraft:bamboo_jungle", "minecraft:meadow",
-                            "minecraft:sparse_jungle", "minecraft:flower_forest"),
-                    "beard_box", "fairy_maid_cafe_set", 35, 18, 1856473920, 1.0F, ""),
             new Reg("fallen_sanctum", NS + "fallen_sanctum", List.of("minecraft:crimson_forest"), "beard_box",
                     "fallen_sanctum_set", 32, 16, 1735687906, 1.0F, ""),
             new Reg("hidden_cherry_tree", NS + "land_jigsaw", List.of("minecraft:cherry_grove"), "beard_box",
@@ -147,21 +143,18 @@ class NaturalTest {
             new Reg("stellar_endshore", NS + "stellar_endshore", List.of("minecraft:end_barrens", "minecraft:small_end_islands"), "none",
                     "stellar_endshore_set", 512, 448, 826719453, 1.0F, ""),
             new Reg("woods_perch", "minecraft:jigsaw", List.of("minecraft:forest", "minecraft:flower_forest"),
-                    "beard_thin", "woods_perch", 36, 16, 1248316572, 1.0F, ""),
-            new Reg("yin_yang_altar", "minecraft:jigsaw", List.of("minecraft:dark_forest", "minecraft:swamp"),
-                    "beard_box", "yin_yang_altar_set", 40, 20, 1642892357, 1.0F, ""));
+                    "beard_thin", "woods_perch", 36, 16, 1248316572, 1.0F, ""));
 
     /** 各维度可能生成的本模组结构集（群系源与结构群系有交集的集合）。 */
     private static final Map<String, Set<String>> DIMENSION_SETS = Map.of(
-            OVERWORLD, Set.of("cherry_cabin", "elven_realm_set", "enchantress_footsteps_graveyard", "enchantress_footsteps_igloo",
-                    "enchantress_footsteps_mushroom_fields", "enchantress_footsteps_oasis", "enchantress_footsteps_outpost", "fairy_maid_cafe_set",
-                    "hidden_cherry_tree_set", "hidden_retreat_set", "relic_sanctum_set", "starfall_garden_set", "woods_perch",
-                    "yin_yang_altar_set"),
+            OVERWORLD, Set.of("cherry_cabin", "elven_realm_set", "enchantress_footsteps_igloo",
+                    "enchantress_footsteps_mushroom_fields", "enchantress_footsteps_oasis", "enchantress_footsteps_outpost",
+                    "hidden_cherry_tree_set", "hidden_retreat_set", "relic_sanctum_set", "starfall_garden_set", "woods_perch"),
             NETHER, Set.of("fallen_sanctum_set", "enchantress_footsteps_basalt_forge", "enchantress_footsteps_crimson_cabin",
                     "enchantress_footsteps_soulvalley_nook", "enchantress_footsteps_warped_perch"),
             END, Set.of("starwatch_tower_set", "stellar_endshore_set"),
             // #minecraft:is_mountain 含樱花林，前哨的结构集也在归隐之地的候选里（由白名单挡住）
-            RETREAT, Set.of("cherry_cabin", "enchantress_footsteps_outpost", "fairy_maid_cafe_set", "hidden_cherry_tree_set", "hidden_retreat_set",
+            RETREAT, Set.of("cherry_cabin", "enchantress_footsteps_outpost", "hidden_cherry_tree_set", "hidden_retreat_set",
                     "starfall_garden_set"));
 
     /** "不应生成在水面/水底"的检查：不检查、必须通过、已知缺陷（required=false）。 */
@@ -173,9 +166,6 @@ class NaturalTest {
 
     private static final List<Natural> NATURAL = List.of(
             new Natural("hidden_cherry_tree", OVERWORLD, Dry.REQUIRED),
-            // avoid_water 只看区块中心一列，占地边缘可以压在水上
-            new Natural("fairy_maid_cafe", OVERWORLD, Dry.REQUIRED),
-            new Natural("yin_yang_altar", OVERWORLD, Dry.NONE),
             // 与精灵秘境同一套 3×3 区块水域检查
             new Natural("relic_sanctum", OVERWORLD, Dry.REQUIRED),
             new Natural("fallen_sanctum", NETHER, Dry.NONE),
@@ -185,7 +175,6 @@ class NaturalTest {
             new Natural("enchantress_footsteps_mushroom_fields", OVERWORLD, Dry.NONE),
             new Natural("enchantress_footsteps_igloo", OVERWORLD, Dry.NONE),
             new Natural("enchantress_footsteps_outpost", OVERWORLD, Dry.NONE),
-            new Natural("enchantress_footsteps_graveyard", OVERWORLD, Dry.NONE),
             new Natural("enchantress_footsteps_oasis", OVERWORLD, Dry.NONE));
 
     /** 真实生成后检查不悬空、不陷进地里的结构。 */
@@ -195,9 +184,7 @@ class NaturalTest {
             new Natural("enchantress_footsteps_basalt_forge", NETHER, Dry.NONE),
             new Natural("enchantress_footsteps_crimson_cabin", NETHER, Dry.NONE),
             new Natural("enchantress_footsteps_soulvalley_nook", NETHER, Dry.NONE),
-            new Natural("enchantress_footsteps_warped_perch", NETHER, Dry.NONE),
-            // 拼图起点只按中心一列投影到地表，坡地边缘地形适配补不满
-            new Natural("fairy_maid_cafe", OVERWORLD, Dry.NONE));
+            new Natural("enchantress_footsteps_warped_perch", NETHER, Dry.NONE));
     /** 悬空检查抽样的起点数。 */
     private static final int GROUNDED_STARTS = 16;
 
@@ -266,33 +253,33 @@ class NaturalTest {
     }
 
     /**
-     * 归隐之地只允许白名单结构：咖啡厅的群系（樱花林）和地形都满足，但真实生成后没有起点；
+     * 归隐之地只允许白名单结构：落樱厨舍的群系（樱花林）和地形都满足，但真实生成后没有起点；
      * 白名单里的隐世樱树满足条件时正常生成起点（对照组）。
      */
-    @DisplayName("归隐之地只生成白名单结构：妖精女仆咖啡厅无起点，隐世樱花树正常生成")
+    @DisplayName("归隐之地只生成白名单结构：落樱厨舍无起点，隐世樱花树正常生成")
     @Test
     void retreatWhitelist(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> {
             ctx.check(Config.allowAllStructures).as("allowAllStructures 默认值").isFalse();
-            ctx.check(new TreeSet<>(Config.allowedStructures.stream().map(ResourceLocation::toString).toList()))
+            ctx.check(new TreeSet<>(Config.allowedStructures.stream().map(Identifier::toString).toList()))
                     .as("归隐之地结构白名单默认值").isEqualTo(new TreeSet<>(Set.of(NS + "hidden_retreat", NS + "hidden_cherry_tree")));
         });
         ServerLevel level = ctx.get(() -> Worldgen.level(ctx, RETREAT));
-        Holder<Structure> cafe = ctx.get(() -> Worldgen.structure(level, NS + "fairy_maid_cafe"));
+        Holder<Structure> cabin = ctx.get(() -> Worldgen.structure(level, NS + "cherry_cabin"));
         Holder<Structure> tree = ctx.get(() -> Worldgen.structure(level, NS + "hidden_cherry_tree"));
-        List<ChunkPos> cafeCandidates = ctx.get(() ->
-                Worldgen.candidates(level, Worldgen.structureSet(level, NS + "fairy_maid_cafe_set").value(), 8));
+        List<ChunkPos> cabinCandidates = ctx.get(() ->
+                Worldgen.candidates(level, Worldgen.structureSet(level, NS + "cherry_cabin").value(), 8));
         List<ChunkPos> treeCandidates = ctx.get(() ->
                 Worldgen.candidates(level, Worldgen.structureSet(level, NS + "hidden_cherry_tree_set").value(), 12));
         List<String> ghosts = new ArrayList<>();
-        List<String> cafeStarts = new ArrayList<>();
+        List<String> cabinStarts = new ArrayList<>();
         List<String> treeValid = new ArrayList<>();
         List<String> treeMissing = new ArrayList<>();
-        probe(ctx, level, cafe, cafeCandidates, false, (chunk, start) -> {
+        probe(ctx, level, cabin, cabinCandidates, false, (chunk, start) -> {
             ghosts.add(chunk.toString());
             if (start != null) {
-                cafeStarts.add(chunk.toString());
+                cabinStarts.add(chunk.toString());
             }
             return ghosts.size() >= 3;
         }, 500);
@@ -303,10 +290,10 @@ class NaturalTest {
             }
             return treeValid.size() >= 3;
         }, 500);
-        ctx.record("cafeCandidates", ghosts);
+        ctx.record("cabinCandidates", ghosts);
         ctx.record("treeCandidates", treeValid);
-        ctx.check(ghosts).as("归隐之地中满足条件的咖啡厅候选区块").isNotEmpty();
-        ctx.check(cafeStarts).as("归隐之地中生成了咖啡厅起点的区块").isEmpty();
+        ctx.check(ghosts).as("归隐之地中满足条件的落樱厨舍候选区块").isNotEmpty();
+        ctx.check(cabinStarts).as("归隐之地中生成了落樱厨舍起点的区块").isEmpty();
         ctx.check(treeValid).as("归隐之地中满足条件的隐世樱树候选区块").isNotEmpty();
         ctx.check(treeMissing).as("满足条件却没有生成隐世樱树起点的区块").isEmpty();
     }
@@ -399,7 +386,7 @@ class NaturalTest {
 
     private static void registration(Stage ctx) {
         ServerLevel level = ctx.server().overworld();
-        var biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
+        var biomeRegistry = level.registryAccess().lookupOrThrow(Registries.BIOME);
         for (Reg reg : REGISTRATION) {
             String id = NS + reg.path();
             Structure structure = Worldgen.structure(level, id).value();
@@ -409,7 +396,7 @@ class NaturalTest {
             Set<String> expected = new TreeSet<>();
             for (String entry : reg.biomes()) {
                 if (entry.startsWith("#")) {
-                    TagKey<Biome> tag = TagKey.create(Registries.BIOME, ResourceLocation.parse(entry.substring(1)));
+                    TagKey<Biome> tag = TagKey.create(Registries.BIOME, Identifier.parse(entry.substring(1)));
                     biomeRegistry.getTagOrEmpty(tag).forEach(holder -> expected.add(holder.getRegisteredName()));
                 } else {
                     expected.add(entry);
@@ -420,7 +407,7 @@ class NaturalTest {
             Checks.sameSet(ctx, id + " 群系", expected, actual);
 
             StructureSet set = Worldgen.structureSet(level, NS + reg.set()).value();
-            ctx.check(set.structures().stream().map(entry -> entry.structure().unwrapKey().map(k -> k.location().toString()).orElse("") + "×" + entry.weight()).toList())
+            ctx.check(set.structures().stream().map(entry -> entry.structure().unwrapKey().map(k -> k.identifier().toString()).orElse("") + "×" + entry.weight()).toList())
                     .as(reg.set() + " 的结构").isEqualTo(List.of(id + "×1"));
             ctx.check(set.placement() instanceof RandomSpreadStructurePlacement).as(reg.set() + " 是随机分散放置").isTrue();
             if (set.placement() instanceof RandomSpreadStructurePlacement spread) {
@@ -434,8 +421,8 @@ class NaturalTest {
                 ctx.check(frequency).as(reg.set() + " frequency").isEqualTo(reg.frequency());
                 String exclusions = spread instanceof MultiExclusionSpreadPlacement multi
                         ? String.join(",", multi.exclusionZones().stream()
-                                .map(zone -> zone.otherSet().location() + "@" + zone.chunkCount()).toList())
-                        : exclusion.map(zone -> zone.otherSet().unwrapKey().map(k -> k.location().toString()).orElse("")
+                                .map(zone -> zone.otherSet().identifier() + "@" + zone.chunkCount()).toList())
+                        : exclusion.map(zone -> zone.otherSet().unwrapKey().map(k -> k.identifier().toString()).orElse("")
                                 + "@" + zone.chunkCount()).orElse("");
                 ctx.check(exclusions).as(reg.set() + " 排斥区").isEqualTo(reg.exclusion());
             }
@@ -447,7 +434,7 @@ class NaturalTest {
             ServerLevel level = Worldgen.level(ctx, dimension);
             Set<String> actual = new TreeSet<>();
             for (Holder<StructureSet> set : level.getChunkSource().getGeneratorState().possibleStructureSets()) {
-                set.unwrapKey().map(ResourceKey::location)
+                set.unwrapKey().map(ResourceKey::identifier)
                         .filter(location -> location.getNamespace().equals(MaidSpellMod.MOD_ID))
                         .ifPresent(location -> actual.add(location.getPath()));
             }
@@ -459,7 +446,7 @@ class NaturalTest {
     private static void locateRejected(Stage ctx) {
         for (String dimension : List.of(OVERWORLD, NETHER, END)) {
             CommandSourceStack source = ctx.server().createCommandSourceStack()
-                    .withLevel(Worldgen.level(ctx, dimension)).withSuppressedOutput().withPermission(4);
+                    .withLevel(Worldgen.level(ctx, dimension)).withSuppressedOutput().withPermission(LevelBasedPermissionSet.OWNER);
             String key = "<成功执行>";
             try {
                 ctx.server().getCommands().getDispatcher().execute("locate structure " + NS + "hidden_retreat", source);
@@ -483,11 +470,11 @@ class NaturalTest {
             ctx.fail("归隐之地的生成器不是噪声生成器：" + retreat.getChunkSource().getGenerator());
             return;
         }
-        ctx.check(generator.generatorSettings().unwrapKey().map(key -> key.location().toString()).orElse(""))
+        ctx.check(generator.generatorSettings().unwrapKey().map(key -> key.identifier().toString()).orElse(""))
                 .as("归隐之地的噪声设置").isEqualTo(NS + "the_retreat");
 
         RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, retreat.registryAccess());
-        Registry<DensityFunction> functions = retreat.registryAccess().registryOrThrow(Registries.DENSITY_FUNCTION);
+        Registry<DensityFunction> functions = retreat.registryAccess().lookupOrThrow(Registries.DENSITY_FUNCTION);
         Set<String> referenced = new TreeSet<>();
         List<JsonElement> pending = new ArrayList<>();
         pending.add(NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, generator.generatorSettings().value()).getOrThrow());
@@ -498,9 +485,9 @@ class NaturalTest {
             } else if (element.isJsonArray()) {
                 element.getAsJsonArray().forEach(pending::add);
             } else if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
-                ResourceLocation id = ResourceLocation.tryParse(element.getAsString());
+                Identifier id = Identifier.tryParse(element.getAsString());
                 if (id != null && functions.containsKey(id) && referenced.add(id.toString())) {
-                    pending.add(DensityFunction.DIRECT_CODEC.encodeStart(ops, functions.get(id)).getOrThrow());
+                    pending.add(DensityFunction.DIRECT_CODEC.encodeStart(ops, functions.getValue(id)).getOrThrow());
                 }
             }
         }
@@ -554,7 +541,7 @@ class NaturalTest {
                 summary.add(where + " pieces=" + start.getPieces().size());
                 // 下界的高度由 fallenSanctumFitsNetherHeight 单独检查
                 if (!natural.dimension().equals(NETHER)) {
-                    ctx.check(box.minY() >= level.getMinBuildHeight() && box.maxY() < level.getMaxBuildHeight())
+                    ctx.check(box.minY() >= level.getMinY() && box.maxY() <= level.getMaxY())
                             .as(where + " 在建筑高度范围内").isTrue();
                 }
             }
@@ -593,8 +580,8 @@ class NaturalTest {
                 summary.add(where + " height=" + box.getYSpan());
                 ctx.check(box.maxY()).as(where + " 最高点（下界顶层基岩最低 y=" + NETHER_ROOF_MIN_Y + "）")
                         .isLessThan(NETHER_ROOF_MIN_Y);
-                ctx.check(box.minY()).as(where + " 最低点（世界底部 y=" + level.getMinBuildHeight() + "）")
-                        .isAtLeast(level.getMinBuildHeight());
+                ctx.check(box.minY()).as(where + " 最低点（世界底部 y=" + level.getMinY() + "）")
+                        .isAtLeast(level.getMinY());
             }
             ctx.record("starts", summary);
         });
@@ -630,7 +617,7 @@ class NaturalTest {
                 List<String> buried = buried(level, start);
                 List<String> subsurface = start.getStructure() instanceof OptionalModTemplateStructure
                         ? openBaseBelowGround(level, start) : List.of();
-                boolean checkFeatures = level.registryAccess().registryOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(TerrainFeatureGuard.TAG);
+                boolean checkFeatures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(TerrainFeatureGuard.TAG);
                 List<String> features = checkFeatures ? terrainFeatures(level, start) : List.of();
                 summary.add(where + " 悬空=" + footing.floating().size() + " 与其他结构重叠=" + footing.overlapped().size()
                         + " 埋入=" + buried.size()
@@ -663,7 +650,8 @@ class NaturalTest {
     private static Footing footing(ServerLevel level, StructureStart start) {
         List<String> floating = new ArrayList<>();
         List<String> overlapped = new ArrayList<>();
-        boolean everyCell = level.dimensionType().ultraWarm() && start.getStructure() instanceof OptionalModTemplateStructure;
+        boolean everyCell = level.dimensionType().attributes().applyModifier(EnvironmentAttributes.WATER_EVAPORATES, false)
+                && start.getStructure() instanceof OptionalModTemplateStructure;
         for (StructurePiece piece : start.getPieces()) {
             if (!(piece instanceof PoolElementStructurePiece pool)) {
                 continue;
@@ -699,7 +687,7 @@ class NaturalTest {
         if (!(pool.getElement() instanceof SinglePoolElement single)) {
             return out;
         }
-        StructureTemplate template = level.getStructureManager().getOrCreate(ResourceLocation.parse(Worldgen.templateId(single)));
+        StructureTemplate template = level.getStructureManager().getOrCreate(Identifier.parse(Worldgen.templateId(single)));
         List<StructureTemplate.Palette> palettes = Reflect.field(template, StructureTemplate.class, "palettes");
         StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(pool.getRotation());
         for (StructureTemplate.StructureBlockInfo info : palettes.getFirst().blocks()) {
@@ -744,7 +732,7 @@ class NaturalTest {
                 continue;
             }
             BoundingBox box = pool.getBoundingBox();
-            StructureTemplate template = level.getStructureManager().getOrCreate(ResourceLocation.parse(Worldgen.templateId(single)));
+            StructureTemplate template = level.getStructureManager().getOrCreate(Identifier.parse(Worldgen.templateId(single)));
             List<StructureTemplate.Palette> palettes = Reflect.field(template, StructureTemplate.class, "palettes");
             StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(pool.getRotation());
             java.util.Map<BlockPos, Block> templateBlocks = new java.util.HashMap<>();
@@ -836,7 +824,7 @@ class NaturalTest {
         for (BlockPos probe : List.of(pos, pos.below())) {
             StructureStart other = level.structureManager().getStructureWithPieceAt(probe, holder -> holder.value() != start.getStructure());
             if (other.isValid()) {
-                return Optional.of(level.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(other.getStructure()).toString());
+                return Optional.of(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(other.getStructure()).toString());
             }
         }
         return Optional.empty();
@@ -864,7 +852,7 @@ class NaturalTest {
             }
             return starts.size() >= count;
         }, 2300);
-        ctx.check(starts).as(level.dimension().location() + " 中 " + SAMPLE_RADIUS + " 格放置网格内找到的 " + id).isNotEmpty();
+        ctx.check(starts).as(level.dimension().identifier() + " 中 " + SAMPLE_RADIUS + " 格放置网格内找到的 " + id).isNotEmpty();
         ctx.check(validWithoutStart).as(id + " 满足生成条件却没有起点的区块").isEmpty();
         return starts;
     }
@@ -926,8 +914,8 @@ class NaturalTest {
             int total = 0;
             double sum = 0;
             double sumSquares = 0;
-            for (int x = (chunk.x - range) * 16; x < (chunk.x + range + 1) * 16; x += 8) {
-                for (int z = (chunk.z - range) * 16; z < (chunk.z + range + 1) * 16; z += 8) {
+            for (int x = (chunk.x() - range) * 16; x < (chunk.x() + range + 1) * 16; x += 8) {
+                for (int z = (chunk.z() - range) * 16; z < (chunk.z() + range + 1) * 16; z += 8) {
                     int floor = Worldgen.height(level, x, z, Heightmap.Types.OCEAN_FLOOR_WG);
                     if (Worldgen.height(level, x, z, Heightmap.Types.WORLD_SURFACE_WG) > floor) {
                         water++;
@@ -976,7 +964,7 @@ class NaturalTest {
                 if (start == null) {
                     continue;
                 }
-                String where = entry.structure().unwrapKey().map(k -> k.location().getPath()).orElse("?") + "@" + chunk;
+                String where = entry.structure().unwrapKey().map(k -> k.identifier().getPath()).orElse("?") + "@" + chunk;
                 sampled.add(where);
                 List<String> templates = Worldgen.templates(start);
                 if (templates.stream().anyMatch(t -> t.startsWith(VILLAGE_SUPPLEMENT) && t.endsWith("_street"))) {

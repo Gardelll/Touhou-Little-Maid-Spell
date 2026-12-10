@@ -10,7 +10,6 @@ import org.junit.jupiter.api.TestReporter;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.stagewright.support.Lang;
-import com.github.yimeng261.maidspell.stagewright.support.Logs;
 import com.github.yimeng261.maidspell.stagewright.support.StructureStage;
 import com.github.yimeng261.maidspell.stagewright.support.WorldExtract;
 import com.google.gson.JsonArray;
@@ -23,7 +22,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -48,7 +47,7 @@ import java.util.regex.Pattern;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 1.21 格式模板与结构内容：旗帜图案、没有写死的中文名、阴阳祭坛放置无日志报错、结构女仆步高；
+ * 1.21 格式模板与结构内容：旗帜图案、没有写死的中文名、结构女仆步高；
  * 《万法皆通》手册分类；月铃兰在不会有精灵秘境的维度里不拖慢服务器。
  */
 @Scene("tlms")
@@ -56,7 +55,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 class TemplateTest {
     private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]");
     private static final String BOOK = "/assets/touhou_little_maid/patchouli_books/memorizable_gensokyo/en_us/";
-    private static final ResourceLocation STEP_ID = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_step_height");
+    private static final Identifier STEP_ID = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_step_height");
 
     /** 冰屋与热带草原村庄房屋模板里的旗帜都带图案。 */
     @DisplayName("冰屋与热带草原村庄房屋模板里的旗帜都带图案")
@@ -72,24 +71,6 @@ class TemplateTest {
     void noHardcodedChineseNames(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> noChineseNames(ctx));
-    }
-
-    @DisplayName("放置阴阳祭坛后日志里没有空物品或无效流体的报错")
-    @Test
-    void yinYangAltarPlacesWithoutLogErrors(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot,
-                                            TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        List<String> before = Logs.lines();
-        int start = before == null ? 0 : before.size();
-        ctx.run(() -> StructureStage.place(ctx, NS + "yin_yang_altar"));
-        ctx.ticks(10);
-        List<String> lines = Logs.lines();
-        if (lines == null) {
-            throw ctx.fail("读不到 " + Logs.path());
-        }
-        List<String> bad = lines.subList(Math.min(start, lines.size()), lines.size()).stream()
-                .filter(line -> line.contains("Item must not be minecraft:air") || line.contains("invalid fluid")).toList();
-        ctx.check(bad).as("放置阴阳祭坛后日志里的报错").isEmpty();
     }
 
     @DisplayName("隐世之境里的女仆步高为 1.6 且只有本模组一个步高修饰符，其他生物步高不为 0")
@@ -120,13 +101,6 @@ class TemplateTest {
         stepHeight(Stage.wideFlat(game, plot, reporter), "elven_realm");
     }
 
-    @DisplayName("妖精女仆咖啡厅里的女仆步高为 1.6 且只有本模组一个步高修饰符，其他生物步高不为 0")
-    @Test
-    void fairyMaidCafeStepHeight(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot,
-                                 TestReporter reporter) {
-        stepHeight(Stage.wideFlat(game, plot, reporter), "fairy_maid_cafe");
-    }
-
     /** 分类图标是梦云水晶；三个条目的图标、配图存在；所有文本键两种语言都有。 */
     @DisplayName("《万法皆通》手册分类：图标为梦云水晶，条目图标与配图存在，文本键中英文都有")
     @Test
@@ -142,7 +116,7 @@ class TemplateTest {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> {
             ServerLevel level = ctx.level();
-            Block flower = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(NS + "yue_linglan"));
+            Block flower = BuiltInRegistries.BLOCK.getValue(Identifier.parse(NS + "yue_linglan"));
             for (int i = 0; i < 16; i++) {
                 BlockPos pos = ctx.rel((i % 4) * 3, 1, (i / 4) * 3);
                 level.setBlock(pos.below(), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
@@ -171,7 +145,7 @@ class TemplateTest {
                 AttributeInstance step = living.getAttribute(Attributes.STEP_HEIGHT);
                 if (entity instanceof EntityMaid) {
                     maids++;
-                    List<ResourceLocation> ids = step.getModifiers().stream().map(AttributeModifier::id).toList();
+                    List<Identifier> ids = step.getModifiers().stream().map(AttributeModifier::id).toList();
                     if (Math.abs(step.getValue() - 1.6) > 1e-6 || !ids.equals(List.of(STEP_ID))) {
                         wrong.add(where + " 步高 " + step.getValue() + " 修饰符 " + ids);
                     }
@@ -185,7 +159,7 @@ class TemplateTest {
     }
 
     /** 逐个本模组模板，把保存出的 NBT 交给 visitor。 */
-    private static void eachTemplate(Stage ctx, BiConsumer<ResourceLocation, CompoundTag> visitor) {
+    private static void eachTemplate(Stage ctx, BiConsumer<Identifier, CompoundTag> visitor) {
         StructureTemplateManager manager = ctx.level().getStructureManager();
         manager.listTemplates().filter(id -> id.getNamespace().equals(MaidSpellMod.MOD_ID)).sorted().forEach(id -> {
             StructureTemplate template = manager.get(id).orElse(null);
@@ -198,7 +172,7 @@ class TemplateTest {
     private static void walk(Tag tag, BiConsumer<String, Tag> visitor, String key) {
         visitor.accept(key, tag);
         if (tag instanceof CompoundTag compound) {
-            compound.getAllKeys().forEach(k -> walk(compound.get(k), visitor, k));
+            compound.keySet().forEach(k -> walk(compound.get(k), visitor, k));
         } else if (tag instanceof ListTag list) {
             list.forEach(child -> walk(child, visitor, key));
         }
@@ -212,10 +186,10 @@ class TemplateTest {
                 return;
             }
             walk(nbt, (key, tag) -> {
-                if (tag instanceof CompoundTag c && c.getString("id").endsWith("banner") ) {
+                if (tag instanceof CompoundTag c && c.getStringOr("id", "").endsWith("banner") ) {
                     seen[0]++;
-                    if (c.getList("patterns", Tag.TAG_COMPOUND).isEmpty()) {
-                        plain.add(id + " @" + c.getInt("x") + "," + c.getInt("y") + "," + c.getInt("z"));
+                    if (c.getListOrEmpty("patterns").isEmpty()) {
+                        plain.add(id + " @" + c.getIntOr("x", 0) + "," + c.getIntOr("y", 0) + "," + c.getIntOr("z", 0));
                     }
                 }
             }, "");
@@ -227,10 +201,12 @@ class TemplateTest {
     private static void noChineseNames(Stage ctx) {
         List<String> literal = new ArrayList<>();
         eachTemplate(ctx, (id, nbt) -> walk(nbt, (key, tag) -> {
-            if ((key.equals("CustomName") || key.equals("minecraft:custom_name") || key.equals("minecraft:item_name"))
-                    && tag instanceof StringTag string) {
-                String text = string.getAsString();
-                if (CJK.matcher(text).find() && !text.contains("\"translate\"")) {
+            if (key.equals("CustomName") || key.equals("minecraft:custom_name") || key.equals("minecraft:item_name")) {
+                // 经过数据升级的名字是 NBT 文本组件（纯字符串即字面文本）；模组实体身上没升级的仍是 JSON 字符串
+                String text = tag instanceof StringTag string ? string.value() : tag.toString();
+                boolean translatable = tag instanceof CompoundTag component ? component.contains("translate")
+                        : text.contains("\"translate\"");
+                if (CJK.matcher(text).find() && !translatable) {
                     literal.add(id + " " + key + " = " + text);
                 }
             }
@@ -279,7 +255,7 @@ class TemplateTest {
                 }
                 JsonArray images = p.has("images") ? p.getAsJsonArray("images") : new JsonArray();
                 for (JsonElement image : images) {
-                    ResourceLocation rl = ResourceLocation.parse(image.getAsString());
+                    Identifier rl = Identifier.parse(image.getAsString());
                     if (TemplateTest.class.getResource("/assets/" + rl.getNamespace() + "/" + rl.getPath()) == null) {
                         problems.add(entry + " 配图不存在：" + rl);
                     }

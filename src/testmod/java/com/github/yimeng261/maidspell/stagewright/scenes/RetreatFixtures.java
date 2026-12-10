@@ -114,7 +114,7 @@ final class RetreatFixtures {
             ServerLevel overworld = ctx.server().overworld();
             overworld.getChunk(NEAR_ORIGIN >> 4, NEAR_ORIGIN >> 4);
             int y = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, NEAR_ORIGIN, NEAR_ORIGIN);
-            player.teleportTo(overworld, NEAR_ORIGIN + 0.5, y, NEAR_ORIGIN + 0.5, Set.of(), 0, 0);
+            player.teleportTo(overworld, NEAR_ORIGIN + 0.5, y, NEAR_ORIGIN + 0.5, Set.of(), 0, 0, false);
         });
         Players.settled(ctx, player);
     }
@@ -125,8 +125,13 @@ final class RetreatFixtures {
      */
     static void whenReady(Stage ctx, ServerPlayer player) {
         ctx.await(BELL_COOLDOWN_WAIT, "寻风之铃冷却结束",
-                () -> !player.getCooldowns().isOnCooldown(MaidSpellItems.WIND_SEEKING_BELL.get()));
+                () -> !player.getCooldowns().isOnCooldown(bell(1)));
         ctx.await(ENTER_TICKS, "进入归隐之地的转场结束", () -> !RetreatTransition.isPending(player));
+    }
+
+    /** 清掉寻风之铃的冷却；冷却按物品的冷却组记录（服务端线程）。 */
+    static void clearBellCooldown(ServerPlayer player) {
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(bell(1)));
     }
 
     static Search search(Stage ctx, ServerPlayer player) {
@@ -139,7 +144,7 @@ final class RetreatFixtures {
      * 期间记下玩家附近飞出的铃。测试结束时取消本维度仍在进行的搜索（测试线程）。
      */
     static Search search(Stage ctx, ServerPlayer player, Runnable afterUse) {
-        ServerLevel level = ctx.get(player::serverLevel);
+        ServerLevel level = ctx.get(player::level);
         ctx.cleanup(() -> cancelSearches(level));
         Set<Integer> flyingBells = ConcurrentHashMap.newKeySet();
         Set<Integer> leftover = new HashSet<>();
@@ -183,7 +188,7 @@ final class RetreatFixtures {
     /** 放在 level 的 pos 处、手上拿着铃的 NeoForge 模拟玩家（服务端线程）。 */
     static FakePlayer walker(ServerLevel level, GameProfile profile, BlockPos pos) {
         FakePlayer walker = FakePlayerFactory.get(level, profile);
-        walker.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        walker.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         Players.hold(walker, bell(BELLS));
         return walker;
     }
@@ -191,7 +196,7 @@ final class RetreatFixtures {
     /** 取消本维度仍在进行的分帧搜索，免得超时的测试拖慢后面的测试（服务端线程）。 */
     static void cancelSearches(ServerLevel level) {
         Map<String, StructureSearchWorker> searches = Reflect.field(null, RetreatManager.class, "ongoingSearches");
-        String dimension = level.dimension().location().toString();
+        String dimension = level.dimension().identifier().toString();
         searches.forEach((key, search) -> {
             if (key.startsWith(dimension)) {
                 search.cancel();

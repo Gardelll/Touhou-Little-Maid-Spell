@@ -10,6 +10,7 @@ import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,7 +53,7 @@ class RetreatCacheTest {
         if (locate(ctx, host) == null) {
             return;
         }
-        ctx.check(ctx.get(() -> host.serverLevel().getForcedChunks().size())).as("摇铃找到结构后归隐之地的强加载区块数").isEqualTo(0);
+        ctx.check(ctx.get(() -> host.level().getForceLoadedChunks().size())).as("摇铃找到结构后归隐之地的强加载区块数").isEqualTo(0);
     }
 
     @DisplayName("maidspell retreat reset 命令清掉玩家的搜索缓存")
@@ -66,12 +67,12 @@ class RetreatCacheTest {
         if (locate(ctx, host) == null) {
             return;
         }
-        ServerLevel level = ctx.get(host::serverLevel);
+        ServerLevel level = ctx.get(host::level);
         ctx.check(ctx.get(() -> RetreatManager.checkCache(level, host.getUUID()).position != null)).as("找到后有缓存坐标").isTrue();
         String error = ctx.get(() -> {
             try {
                 ctx.server().getCommands().getDispatcher().execute("maidspell retreat reset " + host.getScoreboardName(),
-                        ctx.server().createCommandSourceStack().withSuppressedOutput().withPermission(4));
+                        ctx.server().createCommandSourceStack().withSuppressedOutput().withPermission(LevelBasedPermissionSet.OWNER));
                 return null;
             } catch (CommandSyntaxException e) {
                 return e.getMessage();
@@ -93,7 +94,7 @@ class RetreatCacheTest {
         holdBells(ctx, host, BELLS);
         enterRetreat(ctx, host);
         ctx.run(() -> {
-            ServerLevel level = host.serverLevel();
+            ServerLevel level = host.level();
             UUID probe = UUID.randomUUID();
             RetreatManager.updateCache(level, probe, null);
             ctx.check(RetreatManager.checkCache(level, probe).isNegative).as("刚记下的负缓存").isTrue();

@@ -14,8 +14,8 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Pig;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -67,7 +67,7 @@ class TemplatePassengerTest {
         template.load(ctx.level().holderLookup(Registries.BLOCK), templateTag());
         ((StructureTemplateAccessor) template).maidspell$setOwnTemplate(own);
         BlockPos origin = ctx.rel(0, 0, 0);
-        template.placeInWorld(ctx.level(), origin, origin, new StructurePlaceSettings(), ctx.level().random, Block.UPDATE_CLIENTS);
+        template.placeInWorld(ctx.level(), origin, origin, new StructurePlaceSettings(), ctx.level().getRandom(), Block.UPDATE_CLIENTS);
         AABB area = new AABB(origin).inflate(4);
         List<Pig> pigs = ctx.level().getEntitiesOfClass(Pig.class, area);
         List<Zombie> zombies = ctx.level().getEntitiesOfClass(Zombie.class, area);
@@ -110,7 +110,7 @@ class TemplatePassengerTest {
         tag.put("palette", palette);
         tag.put("blocks", blocks);
         tag.put("entities", entities);
-        tag.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        tag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
         return tag;
     }
 

@@ -2,12 +2,14 @@ package com.github.yimeng261.maidspell.stagewright.support;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -44,7 +46,7 @@ public final class Kills {
     public static Result drops(Stage ctx, String entityId, int kills) {
         ServerLevel level = ctx.level();
         MinecraftServer server = ctx.server();
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(entityId)).orElse(null);
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(entityId)).orElse(null);
         if (type == null) {
             ctx.fail(entityId + " 未注册");
             return null;
@@ -55,21 +57,22 @@ public final class Kills {
         Set<String> equipment = new TreeSet<>();
         int stillAlive = 0;
         for (int i = 0; i < kills; i++) {
-            Entity entity = type.create(level);
+            Entity entity = type.create(level, EntitySpawnReason.COMMAND);
             if (!(entity instanceof LivingEntity living)) {
                 ctx.fail(entityId + " 不是可击杀的生物");
                 return null;
             }
-            living.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0, 0);
+            living.snapTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0, 0);
             level.addFreshEntity(living);
-            living.getAllSlots().forEach(stack -> {
+            for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+                ItemStack stack = living.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     equipment.add(LootReach.keyOf(stack, server));
                 }
-            });
+            }
             DamageSource source = level.damageSources().playerAttack(killer);
-            living.setLastHurtByPlayer(killer);
-            living.hurt(source, Float.MAX_VALUE);
+            living.setLastHurtByPlayer(killer, 100);
+            living.hurtServer(level, source, Float.MAX_VALUE);
             if (living.isAlive()) {
                 stillAlive++;
                 living.setHealth(0);

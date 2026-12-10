@@ -5,9 +5,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -87,7 +90,7 @@ public final class Fidelity {
     }
 
     /**
-     * 模板里带 NBT 的方块：世界中要有方块实体，且模板 NBT 是其保存结果的子集；没装的可选装饰模组的方块实体不查。
+     * 模板里带 NBT 的方块：世界中要有方块实体，且模板 NBT 是其保存结果的子集；没装的可选装饰模组与旧联动模组的方块实体不查。
      * @param known 已知缺陷（模板, 键）不在这里报告，由对应的已知缺陷场景覆盖
      */
     public static void blockEntities(Stage ctx, ServerLevel level, StructureStage.Placed placed,
@@ -96,7 +99,7 @@ public final class Fidelity {
         int checked = 0;
         for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
             for (StructureTemplate.StructureBlockInfo info : piece.blocks()) {
-                if (info.nbt() == null || WorldExtract.absentOptional(info.nbt().getString("id"))) {
+                if (info.nbt() == null || WorldExtract.absentOptional(info.nbt().getStringOr("id", ""))) {
                     continue;
                 }
                 checked++;
@@ -107,7 +110,7 @@ public final class Fidelity {
                     continue;
                 }
                 CompoundTag actual = be.saveWithoutMetadata(level.registryAccess());
-                for (String key : info.nbt().getAllKeys()) {
+                for (String key : info.nbt().keySet()) {
                     if (IGNORED_BE_KEYS.contains(key) || known.test(piece.template(), block + "#" + key)) {
                         continue;
                     }
@@ -123,12 +126,16 @@ public final class Fidelity {
         ctx.check(mismatches.lines()).as("与模板不一致的方块实体数据").isEmpty();
     }
 
-    /** 模板里的每个实体在预期位置 1.5 格内有同类型实体。 */
+    /** 模板里的每个实体在预期位置 1.5 格内有同类型实体；类型未注册的实体放置时被跳过，不查。 */
     public static void entities(Stage ctx, ServerLevel level, StructureStage.Placed placed) {
         Grouped missing = new Grouped();
         for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
             for (StructureTemplate.StructureEntityInfo info : piece.entities()) {
-                String type = info.nbt.getString("id");
+                String type = info.nbt.getStringOr("id", "");
+                Identifier typeId = Identifier.tryParse(type);
+                if (typeId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(typeId)) {
+                    continue;
+                }
                 List<Entity> near = level.getEntities((Entity) null, new AABB(info.pos, info.pos).inflate(1.5),
                         e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(type));
                 if (near.isEmpty()) {
@@ -160,30 +167,31 @@ public final class Fidelity {
 
     private static boolean isEmpty(Tag tag) {
         if (tag instanceof ListTag list) {
-            return list.isEmpty() || list.stream().allMatch(e -> e instanceof StringTag s && s.getAsString().equals("minecraft:brick"));
+            return list.isEmpty() || list.stream().allMatch(e -> e instanceof StringTag s && s.value().equals("minecraft:brick"));
         }
         if (tag instanceof CompoundTag compound) {
-            return compound.isEmpty() || (compound.getString("id").equals("minecraft:air")
-                    || (compound.contains("Count") && compound.getByte("Count") == 0));
+            return compound.isEmpty() || (compound.getStringOr("id", "").equals("minecraft:air")
+                    || (compound.contains("Count") && compound.getByteOr("Count", (byte) 0) == 0));
         }
         return false;
     }
 
     private static Tag normalize(ServerLevel level, Tag tag) {
         if (tag instanceof CompoundTag compound) {
-            if (compound.contains("id", Tag.TAG_STRING) && !compound.contains("tag")
+            if (compound.getString("id").isPresent() && !compound.contains("tag")
                     && (compound.contains("count") || compound.contains("Count"))) {
                 CompoundTag stack = compound.copy();
                 if (stack.contains("Count")) {
-                    stack.putInt("count", stack.getByte("Count"));
+                    stack.putInt("count", stack.getByteOr("Count", (byte) 0));
                     stack.remove("Count");
                 }
-                return ItemStack.parse(level.registryAccess(), stack)
-                        .map(parsed -> parsed.save(level.registryAccess()))
+                RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+                return ItemStack.CODEC.parse(ops, stack).result()
+                        .flatMap(parsed -> ItemStack.CODEC.encodeStart(ops, parsed).result())
                         .orElse(compound);
             }
             CompoundTag copy = new CompoundTag();
-            for (String key : compound.getAllKeys()) {
+            for (String key : compound.keySet()) {
                 copy.put(key, key.equals("messages") && compound.get(key) instanceof ListTag lines
                         ? normalizeText(level, lines)
                         : normalize(level, compound.get(key)));
@@ -198,21 +206,14 @@ public final class Fidelity {
         return tag;
     }
 
-    /** 告示牌每行是 JSON 文本组件，解析后按规范形式重新序列化。 */
+    /** 告示牌每行是 NBT 形式的文本组件（纯字符串或复合标签），解析后按规范形式重新序列化；解析不了的按原样比较。 */
     private static ListTag normalizeText(ServerLevel level, ListTag lines) {
+        RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         ListTag copy = new ListTag();
         for (Tag line : lines) {
-            if (line instanceof StringTag string) {
-                try {
-                    Component component = Component.Serializer.fromJson(string.getAsString(), level.registryAccess());
-                    copy.add(StringTag.valueOf(component == null ? string.getAsString()
-                            : Component.Serializer.toJson(component, level.registryAccess())));
-                    continue;
-                } catch (RuntimeException ignored) {
-                    // 不是合法 JSON 文本组件，按原样比较
-                }
-            }
-            copy.add(line);
+            copy.add(ComponentSerialization.CODEC.parse(ops, line).result()
+                    .flatMap(component -> ComponentSerialization.CODEC.encodeStart(ops, component).result())
+                    .orElse(line));
         }
         return copy;
     }

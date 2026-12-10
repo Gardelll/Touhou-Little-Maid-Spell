@@ -1,6 +1,7 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.stagewright.support.Checks;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -34,11 +35,33 @@ import java.util.TreeSet;
 
 
 /**
- * 默认模组组合下作为缺模组拓扑对照的几项：可选物品条目对不存在物品的处理、模组信息声明的可选依赖与版本下限。
+ * 默认模组组合下作为缺模组拓扑对照的几项：数据加载没有报错、已取消登记的结构不加载、
+ * 可选物品条目对不存在物品的处理、模组信息声明的可选依赖与版本下限。
  */
 @Scene("tlms")
 @DisplayName("缺模组拓扑的默认组合对照")
 class MissingModTest {
+    @DisplayName("本模组的战利品表、标签、配方、结构数据包条目加载时没有解析报错")
+    @Test
+    void noDataLoadErrors(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> MissingModFixtures.noDataLoadErrors(ctx, Checks.NS));
+    }
+
+    @DisplayName("魔女足迹-墓园、阴阳祭坛、妖精女仆咖啡厅的结构、结构集与箱子战利品表都不加载")
+    @Test
+    void withdrawnStructuresNotRegistered(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> MissingModFixtures.withdrawnStructuresAbsent(ctx));
+    }
+
+    @DisplayName("原先带联动物品条目的战利品表照常加载，抽不出旧联动模组的物品")
+    @Test
+    void optionalItemTablesSkipAbsentItems(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> MissingModFixtures.optionalItemTables(ctx, Set.of("irons_spellbooks", "farmersdelight", "goety")));
+    }
+
     @DisplayName("可选物品条目指向不存在的物品时被跳过，战利品表照常加载并掉落其余条目")
     @Test
     void optionalModItemSkipsUnknownItem(Game game, Plot plot, TestReporter reporter) {

@@ -1,18 +1,18 @@
 package com.github.yimeng261.maidspell.stagewright.support;
 
 import com.mojang.datafixers.util.Either;
-import net.minecraft.Util;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.server.level.ChunkLevel;
-import net.minecraft.server.level.DistanceManager;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.Ticket;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -33,7 +33,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,15 +46,17 @@ import java.util.function.Predicate;
  * 按真实流程把区块推进到 STRUCTURE_STARTS 取起点或完整生成，以及只依赖噪声的高度采样（不生成区块）。
  */
 public final class Worldgen {
-    /** 测试加载区块到 STRUCTURE_STARTS 期间挂的票据。 */
-    private static final TicketType<ChunkPos> TICKET =
-            TicketType.create("touhou_little_maid_spell_test", Comparator.comparingLong(ChunkPos::toLong));
+    /**
+     * 测试加载区块期间挂的票据类型。票据类型是注册表项，测试不另行注册；末影龙战斗的这一种不限时、
+     * 不写入存档，也不计入强加载区块，主世界与归隐之地里没有别的来源会用到它。
+     */
+    private static final TicketType TICKET = TicketType.DRAGON;
 
     private Worldgen() {
     }
 
     public static ServerLevel level(Stage ctx, String dimension) {
-        ServerLevel level = ctx.server().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension)));
+        ServerLevel level = ctx.server().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)));
         if (level == null) {
             throw new IllegalStateException("维度未加载：" + dimension);
         }
@@ -63,13 +64,13 @@ public final class Worldgen {
     }
 
     public static Holder<Structure> structure(ServerLevel level, String id) {
-        return level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(id)));
+        return level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(id)));
     }
 
     public static Holder<StructureSet> structureSet(ServerLevel level, String id) {
-        return level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
-                .getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, ResourceLocation.parse(id)));
+        return level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, Identifier.parse(id)));
     }
 
     /**
@@ -93,8 +94,8 @@ public final class Worldgen {
                     }
                     // 参数是区块坐标，内部按 spacing 换算成网格
                     ChunkPos chunk = placement.getPotentialStructureChunk(state.getLevelSeed(),
-                            center.x + rx * placement.spacing(), center.z + rz * placement.spacing());
-                    if (placement.isStructureChunk(state, chunk.x, chunk.z)) {
+                            center.x() + rx * placement.spacing(), center.z() + rz * placement.spacing());
+                    if (placement.isStructureChunk(state, chunk.x(), chunk.z())) {
                         out.add(chunk);
                     }
                 }
@@ -140,15 +141,15 @@ public final class Worldgen {
     public static CompletableFuture<Map<Structure, StructureStart>> startsAt(ServerLevel level, ChunkPos chunk) {
         // 原版 getChunkFuture 只加 1 tick 的临时票据，主线程不阻塞时区块会在到达目标状态前被降级；
         // 这里自己在 STRUCTURE_STARTS 级别挂票据，完成后移除
-        DistanceManager tickets = Reflect.field(level.getChunkSource(), ServerChunkCache.class, "distanceManager");
+        TicketStorage tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
         int ticketLevel = ChunkLevel.byStatus(ChunkStatus.STRUCTURE_STARTS);
-        tickets.addTicket(TICKET, chunk, ticketLevel, chunk);
+        tickets.addTicket(new Ticket(TICKET, ticketLevel), chunk);
         // 主线程上调用 getChunkFuture 会就地阻塞等待；从后台线程调用时原版把请求投递给主线程执行器并立即返回
         return CompletableFuture.supplyAsync(() -> level.getChunkSource()
-                        .getChunkFuture(chunk.x, chunk.z, ChunkStatus.STRUCTURE_STARTS, true), Util.backgroundExecutor())
+                        .getChunkFuture(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS, true), Util.backgroundExecutor())
                 .thenCompose(future -> future)
                 .whenComplete((result, error) -> level.getServer().execute(
-                        () -> tickets.removeTicket(TICKET, chunk, ticketLevel, chunk)))
+                        () -> tickets.removeTicket(new Ticket(TICKET, ticketLevel), chunk)))
                 .thenApply(result -> {
                     ChunkAccess access = result.orElseThrow(() -> new IllegalStateException("区块 " + chunk + " 生成失败"));
                     Map<Structure, StructureStart> valid = new HashMap<>();
@@ -165,14 +166,14 @@ public final class Worldgen {
      * 把区块按真实流程完整生成（含结构放置与地形适配），票据挂到场景结束才移除；不在主线程阻塞等待。
      */
     public static CompletableFuture<Void> loadFull(Stage ctx, ServerLevel level, Collection<ChunkPos> chunks) {
-        DistanceManager tickets = Reflect.field(level.getChunkSource(), ServerChunkCache.class, "distanceManager");
+        TicketStorage tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
         int ticketLevel = ChunkLevel.byStatus(ChunkStatus.FULL);
         List<CompletableFuture<?>> loading = new ArrayList<>();
         for (ChunkPos chunk : chunks) {
-            tickets.addTicket(TICKET, chunk, ticketLevel, chunk);
-            ctx.cleanup(() -> tickets.removeTicket(TICKET, chunk, ticketLevel, chunk));
+            tickets.addTicket(new Ticket(TICKET, ticketLevel), chunk);
+            ctx.cleanup(() -> tickets.removeTicket(new Ticket(TICKET, ticketLevel), chunk));
             loading.add(CompletableFuture.supplyAsync(() -> level.getChunkSource()
-                            .getChunkFuture(chunk.x, chunk.z, ChunkStatus.FULL, true), Util.backgroundExecutor())
+                            .getChunkFuture(chunk.x(), chunk.z(), ChunkStatus.FULL, true), Util.backgroundExecutor())
                     .thenCompose(future -> future)
                     .thenApply(result -> result.orElseThrow(() -> new IllegalStateException("区块 " + chunk + " 生成失败"))));
         }
@@ -191,14 +192,14 @@ public final class Worldgen {
 
     /** 拼图元素引用的模板 ID；内联模板为 {@code <inline>}。 */
     public static String templateId(SinglePoolElement element) {
-        Either<ResourceLocation, StructureTemplate> template = Reflect.field(element, SinglePoolElement.class, "template");
-        return template.left().map(ResourceLocation::toString).orElse("<inline>");
+        Either<Identifier, StructureTemplate> template = Reflect.field(element, SinglePoolElement.class, "template");
+        return template.left().map(Identifier::toString).orElse("<inline>");
     }
 
     /** 已注册模板池里引用各模板的拼图元素（模板 ID → 第一个引用它的元素，不含内联模板）。 */
     public static Map<String, SinglePoolElement> poolElements(ServerLevel level) {
         Map<String, SinglePoolElement> out = new LinkedHashMap<>();
-        for (StructureTemplatePool pool : level.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL)) {
+        for (StructureTemplatePool pool : level.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL)) {
             for (StructurePoolElement element : pool.templates) {
                 if (element instanceof SinglePoolElement single) {
                     String id = templateId(single);

@@ -32,12 +32,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.decoration.Painting;
-import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
@@ -47,7 +47,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -74,11 +73,8 @@ class StructureTest {
 
     private static final String VILLAGE = Checks.NS + "enchantress_footsteps/village/";
 
-    /** 不逐键比对的（模板, "方块#键"）：格式变化由语义场景覆盖，已知缺陷由 required=false 的场景单独断言。 */
-    private static final BiPredicate<String, String> KNOWN_BE_DEFECTS = (template, key) ->
-            // Goety 的缠魂水槽固定是无限水，不读模板里的 FluidName/Amount
-            template.equals("touhou_little_maid_spell:yin_yang_altar/yin_yang_altar")
-                    && (key.equals("goety:haunted_jug#FluidName") || key.equals("goety:haunted_jug#Amount"));
+    /** 不逐键比对的（模板, "方块#键"）；目前没有这样的已知缺陷，全部逐键比对。 */
+    private static final BiPredicate<String, String> KNOWN_BE_DEFECTS = (template, key) -> false;
 
     /** 平原房屋的椅子，由 village.plains.house.chairsNotInBlocks 单独检查。 */
     private static final String CHAIR = "touhou_little_maid:chair";
@@ -96,9 +92,6 @@ class StructureTest {
             new PaintingTemplate("starwatch_tower/starwatch_tower_2", Checks.NS + "starwatch_tower", 3),
             new PaintingTemplate("starfall_garden_5", Checks.NS + "starfall_garden", 3),
             new PaintingTemplate("hidden_retreat/hidden_retreat_building", Checks.NS + "hidden_retreat", 2),
-            new PaintingTemplate("fairy_maid_cafe/fairy_maid_cafe", Checks.NS + "fairy_maid_cafe", 2),
-            new PaintingTemplate("fairy_maid_cafe/fairy_maid_cafe_yh_port", Checks.NS + "fairy_maid_cafe", 2),
-            new PaintingTemplate("fairy_maid_cafe/fairy_maid_cafe_youkaisfeasts", Checks.NS + "fairy_maid_cafe", 2),
             new PaintingTemplate("enchantress_footsteps/village/snowy_house", "minecraft:village_snowy", 2));
 
     /**
@@ -123,20 +116,6 @@ class StructureTest {
     void hiddenCherryTree(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
         structure(ctx, "hidden_cherry_tree", false, Set.of("minecraft:fox"));
-    }
-
-    @DisplayName("妖精女仆咖啡厅：放置后内容与模板一致，结构女仆数据正确")
-    @Test
-    void fairyMaidCafe(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        structure(ctx, "fairy_maid_cafe", true, Set.of());
-    }
-
-    @DisplayName("阴阳祭坛：放置后内容与模板一致")
-    @Test
-    void yinYangAltar(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        structure(ctx, "yin_yang_altar", false, Set.of());
     }
 
     @DisplayName("圣遗礼拜堂：放置后内容与模板一致，结构女仆数据正确")
@@ -186,13 +165,6 @@ class StructureTest {
     void enchantressFootstepsOutpost(Game game, @Plot.Size(x = 144, y = 256, z = 144) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
         structure(ctx, "enchantress_footsteps_outpost", false, Set.of());
-    }
-
-    @DisplayName("魔女足迹-墓园：放置后内容与模板一致")
-    @Test
-    void enchantressFootstepsGraveyard(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        structure(ctx, "enchantress_footsteps_graveyard", false, Set.of());
     }
 
     @DisplayName("魔女足迹-绿洲：放置后内容与模板一致")
@@ -440,60 +412,18 @@ class StructureTest {
         paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(3), Rotation.CLOCKWISE_180);
     }
 
-    @DisplayName("妖精女仆咖啡厅（妖怪们的归家官方版模板）不旋转：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeNone(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(4), Rotation.NONE);
-    }
-
-    @DisplayName("妖精女仆咖啡厅（妖怪们的归家官方版模板）旋转 180°：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeClockwise180(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(4), Rotation.CLOCKWISE_180);
-    }
-
-    @DisplayName("妖精女仆咖啡厅（妖怪们的归家移植版模板）不旋转：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeYhPortNone(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(5), Rotation.NONE);
-    }
-
-    @DisplayName("妖精女仆咖啡厅（妖怪们的归家移植版模板）旋转 180°：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeYhPortClockwise180(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(5), Rotation.CLOCKWISE_180);
-    }
-
-    @DisplayName("妖精女仆咖啡厅（Youkais' Feasts 模板）不旋转：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeYoukaisfeastsNone(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(6), Rotation.NONE);
-    }
-
-    @DisplayName("妖精女仆咖啡厅（Youkais' Feasts 模板）旋转 180°：挂画的变体、挂靠格、朝向与模板一致且挂得住")
-    @Test
-    void paintingsFairyMaidCafeFairyMaidCafeYoukaisfeastsClockwise180(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(6), Rotation.CLOCKWISE_180);
-    }
-
     @DisplayName("雪原村庄补充房屋模板不旋转：挂画的变体、挂靠格、朝向与模板一致且挂得住")
     @Test
     void paintingsEnchantressFootstepsVillageSnowyHouseNone(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(7), Rotation.NONE);
+        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(4), Rotation.NONE);
     }
 
     @DisplayName("雪原村庄补充房屋模板旋转 180°：挂画的变体、挂靠格、朝向与模板一致且挂得住")
     @Test
     void paintingsEnchantressFootstepsVillageSnowyHouseClockwise180(Game game, @Plot.Size(x = 80, y = 128, z = 80) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.wideFlat(game, plot, reporter);
-        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(7), Rotation.CLOCKWISE_180);
+        paintingsStayAnchored(ctx, PAINTING_TEMPLATES.get(4), Rotation.CLOCKWISE_180);
     }
 
     @DisplayName("画的挂靠格经模板四种旋转变换后仍等于模板记录的 blockPos")
@@ -531,7 +461,7 @@ class StructureTest {
         ctx.run(() -> chairsNotInBlocks(ctx));
     }
 
-    @DisplayName("模板里的方块都来自已注册的方块，可选装饰模组没装时除外")
+    @DisplayName("模板里的方块都来自已注册的方块，可选装饰模组与旧联动模组没装时除外")
     @Test
     void templatesUseOnlyRegisteredBlocks(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
@@ -713,10 +643,6 @@ class StructureTest {
      * 预期挂靠格是模板 blockPos 经原版变换后的位置，偏一格也算错。
      */
     private static void paintingsStayAnchored(Stage ctx, PaintingTemplate painting, Rotation rotation) {
-        String unused = unusedTemplateReason(Checks.NS + painting.path());
-        if (unused != null) {
-            throw ctx.skip(unused);
-        }
         ctx.run(() -> {
             ServerLevel level = ctx.level();
             StructureStage.Placed placed = StructureStage.placeElement(ctx, painting.structure(),
@@ -724,14 +650,14 @@ class StructureTest {
             StructureStage.Piece piece = placed.pieces().getFirst();
             List<String> expected = piece.entities().stream()
                     .filter(StructureTest::isPainting)
-                    .map(info -> paintingKey(info.nbt.getString("variant"), info.blockPos,
-                            rotation.rotate(Direction.from2DDataValue(info.nbt.getByte("facing")))))
+                    .map(info -> paintingKey(info.nbt.getStringOr("variant", ""), info.blockPos,
+                            rotation.rotate(Direction.from2DDataValue(info.nbt.getByteOr("facing", (byte) 0)))))
                     .toList();
             ctx.check(expected).as(piece.template() + " 里的画").isNotEmpty();
 
             List<Painting> paintings = level.getEntitiesOfClass(Painting.class, AABB.of(piece.box()).inflate(2), Entity::isAlive);
             List<String> actual = paintings.stream()
-                    .map(p -> paintingKey(p.getVariant().unwrapKey().map(key -> key.location().toString()).orElse("?"),
+                    .map(p -> paintingKey(p.getVariant().unwrapKey().map(key -> key.identifier().toString()).orElse("?"),
                             p.getPos(), p.getDirection()))
                     .toList();
             ctx.record("paintings", actual);
@@ -742,7 +668,7 @@ class StructureTest {
     }
 
     private static boolean isPainting(StructureTemplate.StructureEntityInfo info) {
-        return info.nbt.getString("id").equals(PAINTING);
+        return info.nbt.getStringOr("id", "").equals(PAINTING);
     }
 
     private static String paintingKey(String variant, BlockPos anchor, Direction facing) {
@@ -756,7 +682,7 @@ class StructureTest {
     private static void paintingAnchorMechanism(Stage ctx) {
         ServerLevel level = ctx.level();
         Map<String, Holder<PaintingVariant>> bySize = new TreeMap<>();
-        level.registryAccess().registryOrThrow(Registries.PAINTING_VARIANT).holders()
+        level.registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT).listElements()
                 .forEach(variant -> bySize.putIfAbsent(variant.value().width() + "x" + variant.value().height(), variant));
         BlockPos anchor = new BlockPos(8, 8, 8);
         List<StructureTemplate.StructureEntityInfo> raw = new ArrayList<>();
@@ -764,8 +690,7 @@ class StructureTest {
         bySize.forEach((size, variant) -> {
             for (Direction facing : Direction.Plane.HORIZONTAL) {
                 Painting painting = new Painting(level, anchor, facing, variant);
-                CompoundTag nbt = new CompoundTag();
-                painting.save(nbt);
+                CompoundTag nbt = WorldExtract.nbtOf(painting);
                 raw.add(new StructureTemplate.StructureEntityInfo(painting.position(), anchor, nbt));
                 labels.add(size + " " + facing);
             }
@@ -803,7 +728,7 @@ class StructureTest {
         List<String> withPaintings = new ArrayList<>();
         Worldgen.poolElements(ctx.level()).keySet().stream().filter(id -> id.startsWith(Checks.NS)).forEach(id -> {
             List<StructureTemplate.StructureEntityInfo> entities =
-                    Reflect.field(manager.getOrCreate(ResourceLocation.parse(id)), StructureTemplate.class, "entityInfoList");
+                    Reflect.field(manager.getOrCreate(Identifier.parse(id)), StructureTemplate.class, "entityInfoList");
             if (entities.stream().anyMatch(StructureTest::isPainting)) {
                 withPaintings.add(id);
             }
@@ -829,23 +754,23 @@ class StructureTest {
     /** 街道的 minecraft:street 接口应指向本生物群系的原版街道池。 */
     private static void streetLinksOwnBiome(Stage ctx, String biome) {
         for (StructureTemplate.StructureBlockInfo jigsaw : jigsaws(ctx, VILLAGE + biome + "_street")) {
-            if (jigsaw.nbt().getString("name").equals("minecraft:street")) {
-                ctx.check(jigsaw.nbt().getString("pool")).as(biome + "_street 的街道接口 @" + jigsaw.pos())
+            if (jigsaw.nbt().getStringOr("name", "").equals("minecraft:street")) {
+                ctx.check(jigsaw.nbt().getStringOr("pool", "")).as(biome + "_street 的街道接口 @" + jigsaw.pos())
                         .isEqualTo("minecraft:village/" + biome + "/streets");
             }
         }
     }
 
     private static List<StructureTemplate.StructureBlockInfo> jigsaws(Stage ctx, String template) {
-        return ctx.level().getStructureManager().getOrCreate(ResourceLocation.parse(template))
+        return ctx.level().getStructureManager().getOrCreate(Identifier.parse(template))
                 .filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), Blocks.JIGSAW);
     }
 
     /** 服务器启动后五个原版村庄街道池里都注入了补充街道（权重 1）。 */
     private static void poolInjection(Stage ctx) {
-        var pools = ctx.level().registryAccess().registryOrThrow(Registries.TEMPLATE_POOL);
+        var pools = ctx.level().registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
         for (String biome : VILLAGE_BIOMES) {
-            StructureTemplatePool pool = pools.get(ResourceLocation.parse("minecraft:village/" + biome + "/streets"));
+            StructureTemplatePool pool = pools.getValue(Identifier.parse("minecraft:village/" + biome + "/streets"));
             String street = VILLAGE + biome + "_street";
             List<Integer> weights = pool.rawTemplates.stream()
                     .filter(pair -> templateOf(pair.getFirst()).equals(street))
@@ -867,7 +792,7 @@ class StructureTest {
         List<String> positions = new ArrayList<>();
         for (StructureStage.Piece piece : WorldExtract.ownPieces(placed)) {
             for (StructureTemplate.StructureEntityInfo info : piece.entities()) {
-                if (!info.nbt.getString("id").equals(CHAIR)) {
+                if (!info.nbt.getStringOr("id", "").equals(CHAIR)) {
                     continue;
                 }
                 BlockPos pos = BlockPos.containing(info.pos);
@@ -882,47 +807,32 @@ class StructureTest {
                 .isEqualTo((long) positions.size());
     }
 
-    /** 只在对应联动模组在场时才会被选用的模板（几个模组互斥，不在场时它的方块本就未注册）；移植版的方块只有移植版有，以它内嵌的 danmaku_api 为准。 */
-    private static final Map<String, String> TEMPLATE_REQUIRED_MOD = Map.of(
-            Checks.NS + "fairy_maid_cafe/fairy_maid_cafe", "youkaishomecoming",
-            Checks.NS + "fairy_maid_cafe/fairy_maid_cafe_yh_port", "danmaku_api",
-            Checks.NS + "fairy_maid_cafe/fairy_maid_cafe_youkaisfeasts", "youkaisfeasts");
+    /** 结构已取消登记、模板文件还在的模板（按本模组命名空间下的路径前缀）：不会被选用，不检查内容。 */
+    private static final List<String> WITHDRAWN_TEMPLATE_PREFIXES = List.of(Checks.NS + "fairy_maid_cafe/",
+            Checks.NS + "yin_yang_altar/", Checks.NS + "enchantress_footsteps/graveyard");
 
-    /** 装了对应模组时改用别的模板：装了妖怪们的归家移植版就不用官方版的模板（其中有移植版没有的方块）。 */
-    private static final Map<String, String> TEMPLATE_REPLACED_BY_MOD = Map.of(
-            Checks.NS + "fairy_maid_cafe/fairy_maid_cafe", "danmaku_api");
-
-    /** 当前模组组合下不会选用该模板的原因；会选用时为 null。 */
-    private static String unusedTemplateReason(String template) {
-        String requiredMod = TEMPLATE_REQUIRED_MOD.get(template);
-        if (requiredMod != null && !ModList.get().isLoaded(requiredMod)) {
-            return "没装 " + requiredMod + "，不会选用这个模板";
-        }
-        String replacedBy = TEMPLATE_REPLACED_BY_MOD.get(template);
-        if (replacedBy != null && ModList.get().isLoaded(replacedBy)) {
-            return "装了 " + replacedBy + "，改用别的模板";
-        }
-        return null;
+    private static boolean withdrawnTemplate(String template) {
+        return WITHDRAWN_TEMPLATE_PREFIXES.stream().anyMatch(template::startsWith);
     }
 
-    /** 模板里的方块都来自已注册的方块（没有声明依赖的模组方块会变成空气）；列为可选装饰的模组没装时除外。 */
+    /** 模板里的方块都来自已注册的方块（没有声明依赖的模组方块会变成空气）；可选装饰模组与旧联动模组没装时除外。 */
     private static void onlyRegisteredBlocks(Stage ctx) {
         List<String> missing = new ArrayList<>();
         for (String template : StructureSnapshots.TEMPLATES.keySet()) {
-            if (unusedTemplateReason(template) != null) {
+            if (withdrawnTemplate(template)) {
                 continue;
             }
-            ResourceLocation id = ResourceLocation.parse(template);
-            ResourceLocation file = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "structure/" + id.getPath() + ".nbt");
+            Identifier id = Identifier.parse(template);
+            Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "structure/" + id.getPath() + ".nbt");
             try (var stream = ctx.server().getResourceManager().getResourceOrThrow(file).open()) {
                 CompoundTag nbt = net.minecraft.nbt.NbtIo.readCompressed(stream, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
                 List<ListTag> palettes = new ArrayList<>();
-                palettes.add(nbt.getList("palette", Tag.TAG_COMPOUND));
-                for (Tag alternative : nbt.getList("palettes", Tag.TAG_LIST)) palettes.add((ListTag) alternative);
+                palettes.add(nbt.getListOrEmpty("palette"));
+                for (Tag alternative : nbt.getListOrEmpty("palettes")) palettes.add((ListTag) alternative);
                 for (ListTag palette : palettes) {
                     for (Tag entry : palette) {
-                        String block = ((CompoundTag) entry).getString("Name");
-                        if (!BuiltInRegistries.BLOCK.containsKey(ResourceLocation.parse(block)) && !WorldExtract.absentOptional(block)) {
+                        String block = ((CompoundTag) entry).getStringOr("Name", "");
+                        if (!BuiltInRegistries.BLOCK.containsKey(Identifier.parse(block)) && !WorldExtract.absentOptional(block)) {
                             missing.add(template + ": " + block);
                         }
                     }
@@ -935,12 +845,8 @@ class StructureTest {
     }
 
     /** 必须出现在模板女仆来源标记里的结构。 */
-    private static final Set<String> REQUIRED_MAID_SOURCES = Set.of(Checks.NS + "elven_realm", Checks.NS + "fairy_maid_cafe",
+    private static final Set<String> REQUIRED_MAID_SOURCES = Set.of(Checks.NS + "elven_realm",
             Checks.NS + "fallen_sanctum", Checks.NS + "relic_sanctum", MaidOriginData.HIDDEN_RETREAT_SOURCE);
-
-    /** 各版咖啡厅模板都要带咖啡厅来源的女仆。 */
-    private static final List<String> CAFE_TEMPLATES = List.of("structure/fairy_maid_cafe/fairy_maid_cafe.nbt",
-            "structure/fairy_maid_cafe/fairy_maid_cafe_yh_port.nbt", "structure/fairy_maid_cafe/fairy_maid_cafe_youkaisfeasts.nbt");
 
     /**
      * 本模组每个模板里的女仆都带来源标记和预设效果快照；带永久效果的声明保留永久效果；
@@ -949,7 +855,6 @@ class StructureTest {
     private static void templateMaidsDeclareOrigin(Stage ctx) {
         List<String> problems = new ArrayList<>();
         Set<String> sources = new TreeSet<>();
-        Map<String, Set<String>> sourcesByFile = new TreeMap<>();
         var files = ctx.server().getResourceManager().listResources("structure",
                 rl -> rl.getNamespace().equals(MaidSpellMod.MOD_ID) && rl.getPath().endsWith(".nbt"));
         for (var file : files.entrySet()) {
@@ -961,33 +866,32 @@ class StructureTest {
                 throw new java.io.UncheckedIOException(e);
             }
             int index = 0;
-            for (Tag element : template.getList("entities", Tag.TAG_COMPOUND)) {
-                CompoundTag maid = ((CompoundTag) element).getCompound("nbt");
-                if (!"touhou_little_maid:maid".equals(maid.getString("id"))) {
+            for (Tag element : template.getListOrEmpty("entities")) {
+                CompoundTag maid = ((CompoundTag) element).getCompoundOrEmpty("nbt");
+                if (!"touhou_little_maid:maid".equals(maid.getStringOr("id", ""))) {
                     continue;
                 }
                 String where = label + " 第 " + index++ + " 个女仆";
                 CompoundTag origin = MaidOriginData.getOrigin(maid);
-                String source = origin.getString("Source");
-                if (origin.getInt("Version") != MaidOriginData.ORIGIN_VERSION || source.isEmpty()) {
+                String source = origin.getStringOr("Source", "");
+                if (origin.getIntOr("Version", 0) != MaidOriginData.ORIGIN_VERSION || source.isEmpty()) {
                     problems.add(where + " 来源标记不完整: " + origin);
                     continue;
                 }
                 sources.add(source);
-                sourcesByFile.computeIfAbsent(label, key -> new TreeSet<>()).add(source);
-                boolean permanent = maid.getList("active_effects", Tag.TAG_COMPOUND).stream()
-                        .anyMatch(effect -> ((CompoundTag) effect).getInt("duration") == -1);
+                boolean permanent = maid.getListOrEmpty("active_effects").stream()
+                        .anyMatch(effect -> ((CompoundTag) effect).getIntOr("duration", 0) == -1);
                 if (permanent && !MaidOriginData.preservesPermanentEffects(maid)) {
                     problems.add(where + " 带永久效果却没声明保留");
                 }
-                if (!origin.contains(MaidOriginData.PRESET_EFFECTS, Tag.TAG_LIST)) {
+                if (!origin.getList(MaidOriginData.PRESET_EFFECTS).isPresent()) {
                     problems.add(where + " 缺预设效果快照");
                 } else if (!Reflect.<ListTag>call(null, MaidOriginData.class, "collectPresetEffects", new Class<?>[]{ListTag.class},
-                        maid.getList("active_effects", Tag.TAG_COMPOUND)).equals(origin.get(MaidOriginData.PRESET_EFFECTS))) {
+                        maid.getListOrEmpty("active_effects")).equals(origin.get(MaidOriginData.PRESET_EFFECTS))) {
                     problems.add(where + " 预设效果快照与初始无限效果不一致");
                 }
                 if (MaidOriginData.HIDDEN_RETREAT_SOURCE.equals(source)) {
-                    if (!maid.getCompound("NeoForgeData").getBoolean(MaidOriginData.HIDDEN_RETREAT_MAID)) {
+                    if (!maid.getCompoundOrEmpty("NeoForgeData").getBooleanOr(MaidOriginData.HIDDEN_RETREAT_MAID, false)) {
                         problems.add(where + " 缺隐世女仆标记");
                     }
                     if (maid.contains("Owner")) {
@@ -999,12 +903,9 @@ class StructureTest {
         ctx.record("来源", sources);
         ctx.check(problems).as("模板女仆的来源标记问题").isEmpty();
         ctx.check(sources.containsAll(REQUIRED_MAID_SOURCES)).as("来源覆盖 " + REQUIRED_MAID_SOURCES + "，实际 " + sources).isTrue();
-        for (String cafe : CAFE_TEMPLATES) {
-            ctx.check(sourcesByFile.getOrDefault(cafe, Set.of())).as(cafe + " 里女仆的来源").isEqualTo(Set.of(Checks.NS + "fairy_maid_cafe"));
-        }
     }
 
-    /** 本模组的全部结构模板，跳过所需联动模组不在场的替代模板。 */
+    /** 本模组的全部结构模板，跳过结构已取消登记的模板。 */
     private static Map<String, CompoundTag> loadedTemplates(Stage ctx) {
         Map<String, CompoundTag> templates = new TreeMap<>();
         var files = ctx.server().getResourceManager().listResources("structure",
@@ -1012,7 +913,7 @@ class StructureTest {
         for (var file : files.entrySet()) {
             String path = file.getKey().getPath();
             String id = Checks.NS + path.substring("structure/".length(), path.length() - ".nbt".length());
-            if (unusedTemplateReason(id) != null) {
+            if (withdrawnTemplate(id)) {
                 continue;
             }
             try (var stream = file.getValue().open()) {
@@ -1029,8 +930,8 @@ class StructureTest {
         Set<String> missing = new TreeSet<>();
         loadedTemplates(ctx).forEach((id, template) -> {
             for (String list : List.of("entities", "blocks")) {
-                for (Tag element : template.getList(list, Tag.TAG_COMPOUND)) {
-                    collectUnknownItems(id, ((CompoundTag) element).getCompound("nbt"), missing);
+                for (Tag element : template.getListOrEmpty(list)) {
+                    collectUnknownItems(id, ((CompoundTag) element).getCompoundOrEmpty("nbt"), missing);
                 }
             }
         });
@@ -1040,14 +941,14 @@ class StructureTest {
     /** 带字符串 id 和数量的复合标签按物品堆叠处理（1.21 的 count 或旧格式的 Count）。 */
     private static void collectUnknownItems(String template, Tag tag, Set<String> missing) {
         if (tag instanceof CompoundTag compound) {
-            if (compound.contains("id", Tag.TAG_STRING)
-                    && (compound.contains("count", Tag.TAG_ANY_NUMERIC) || compound.contains("Count", Tag.TAG_ANY_NUMERIC))) {
-                ResourceLocation item = ResourceLocation.tryParse(compound.getString("id"));
+            if (compound.getString("id").isPresent()
+                    && (compound.contains("count") || compound.contains("Count"))) {
+                Identifier item = Identifier.tryParse(compound.getStringOr("id", ""));
                 if (item == null || !BuiltInRegistries.ITEM.containsKey(item)) {
-                    missing.add(template + ": " + compound.getString("id"));
+                    missing.add(template + ": " + compound.getStringOr("id", ""));
                 }
             }
-            for (String key : compound.getAllKeys()) {
+            for (String key : compound.keySet()) {
                 collectUnknownItems(template, compound.get(key), missing);
             }
         } else if (tag instanceof ListTag list) {

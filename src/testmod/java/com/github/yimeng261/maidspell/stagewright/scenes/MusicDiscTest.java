@@ -15,7 +15,7 @@ import org.junit.jupiter.api.TestReporter;
 @Scene("tlms")
 @DisplayName("音乐唱片：星海与 Vivaldi")
 class MusicDiscTest {
-    @DisplayName("唱片物品属性、曲目数据、唱片标签、创造栏与三种语言文本都正确")
+    @DisplayName("唱片物品属性、曲目数据、唱片标签与三种语言文本都正确")
     @Test
     void itemsAndSongs(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);

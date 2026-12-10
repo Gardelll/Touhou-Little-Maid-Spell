@@ -1,36 +1,4 @@
 # 尚未移植到 26.1 的 StageWright 场景测试，路径相对 src/testmod/java。移植完就删掉对应的行。
 
-# 世界
-com/github/yimeng261/maidspell/stagewright/data/**
-com/github/yimeng261/maidspell/stagewright/scenes/HiddenRetreatMaidTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/LootTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MissingModFixtures.java
-com/github/yimeng261/maidspell/stagewright/scenes/MissingModMinimalTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MissingModNoFarmersDelightTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MissingModTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MusicDiscFixtures.java
-com/github/yimeng261/maidspell/stagewright/scenes/MusicDiscMinimalTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MusicDiscTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/NaturalTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/OptionalWorldgenTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/PresetEffectLiveTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/RetreatCacheTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/RetreatFixtures.java
-com/github/yimeng261/maidspell/stagewright/scenes/RetreatTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/SharedRetreatTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/StellarStructureTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/StructureEffectTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/StructureTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/TemplatePassengerTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/TemplateTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/UpstreamSyncTest.java
-com/github/yimeng261/maidspell/stagewright/support/Fidelity.java
-com/github/yimeng261/maidspell/stagewright/support/Kills.java
-com/github/yimeng261/maidspell/stagewright/support/LootReach.java
-com/github/yimeng261/maidspell/stagewright/support/StructureStage.java
-com/github/yimeng261/maidspell/stagewright/support/WorldExtract.java
-com/github/yimeng261/maidspell/stagewright/support/Worldgen.java
-com/github/yimeng261/maidspell/worldgen/WorldgenTestAccess.java
-
 # 客户端：已改到 26.1 接口，依赖世界块的归隐之地与寻风之铃，世界块可用后删掉这一行
 com/github/yimeng261/maidspell/stagewright/client/CrossSaveClientTest.java

@@ -12,6 +12,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -92,7 +93,7 @@ class PresetEffectLiveTest {
     private static EntityMaid withPreset(EntityMaid maid, boolean preservePermanent) {
         MobEffectInstance effect = new MobEffectInstance(PRESET, MobEffectInstance.INFINITE_DURATION, PRESET_AMPLIFIER);
         ListTag initial = new ListTag();
-        initial.add(effect.save());
+        initial.add(MobEffectInstance.CODEC.encodeStart(NbtOps.INSTANCE, effect).getOrThrow());
         maid.getPersistentData().put(MaidOriginData.ORIGIN, MaidOriginData.createOrigin(SOURCE, preservePermanent, initial));
         maid.addEffect(new MobEffectInstance(effect));
         return maid;

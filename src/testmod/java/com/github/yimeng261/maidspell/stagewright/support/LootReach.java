@@ -10,7 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -32,7 +32,7 @@ public final class LootReach {
     }
 
     public static ResourceKey<LootTable> key(String id) {
-        return ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(id));
+        return ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(id));
     }
 
     public static Set<String> reachable(MinecraftServer server, String id) {
@@ -85,7 +85,7 @@ public final class LootReach {
     private static void walkEntry(MinecraftServer server, JsonObject entry, Set<String> out, Set<String> visiting) {
         String type = strip(entry.get("type").getAsString());
         switch (type) {
-            case "item", "touhou_little_maid_spell:optional_mod_item" -> out.add(ResourceLocation.parse(entry.get("name").getAsString()) + qualifier(entry));
+            case "item", "touhou_little_maid_spell:optional_mod_item" -> out.add(Identifier.parse(entry.get("name").getAsString()) + qualifier(entry));
             case "tag" -> out.add("#" + entry.get("name").getAsString());
             case "loot_table" -> {
                 JsonElement value = entry.get("value");
@@ -156,7 +156,9 @@ public final class LootReach {
 
     /** 战利品表是否已加载（服务端线程）。 */
     public static boolean lootExists(net.minecraft.server.MinecraftServer server, String id) {
-        return server.reloadableRegistries().getKeys(net.minecraft.core.registries.Registries.LOOT_TABLE)
-                .contains(net.minecraft.resources.ResourceLocation.parse(id));
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                net.minecraft.resources.Identifier.parse(id));
+        return server.reloadableRegistries().lookup().lookup(net.minecraft.core.registries.Registries.LOOT_TABLE)
+                .flatMap(tables -> tables.get(key)).isPresent();
     }
 }

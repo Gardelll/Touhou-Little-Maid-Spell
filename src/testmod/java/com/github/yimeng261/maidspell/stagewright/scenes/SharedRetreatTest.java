@@ -21,7 +21,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -53,6 +53,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.SEARCH_TICKS;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.WAITING;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.cancelSearches;
+import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.clearBellCooldown;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.enterFromOverworld;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.enterRetreat;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.found;
@@ -77,7 +78,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.
 class SharedRetreatTest {
     private static final String FIRST_ENTRY = BELL_KEY + "first_entry_shared";
     private static final String NO_QUOTA = BELL_KEY + "no_quota";
-    private static final ResourceLocation SHARED = ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
+    private static final Identifier SHARED = Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "the_retreat");
     /** 动作栏提示在客户端停留约 60 tick；首次进入提示至少要这么久不被别的动作栏消息顶掉才看得到。 */
     private static final int OVERLAY_VISIBLE_TICKS = 40;
 
@@ -129,7 +130,7 @@ class SharedRetreatTest {
         ctx.await(ENTER_TICKS, "进入归隐之地的转场结束", () -> !RetreatTransition.isPending(host));
         ctx.await(NOTICE_TICKS, "收到进入提示", () -> ChatTap.find(mark, ENTERED, true).isPresent());
         ctx.run(() -> {
-            ctx.check(host.level().dimension().location()).as("进入的维度").isEqualTo(SHARED);
+            ctx.check(host.level().dimension().identifier()).as("进入的维度").isEqualTo(SHARED);
             List<String> overlays = ChatTap.keys(mark, true);
             ctx.check(overlays.contains(FIRST_ENTRY)).as("收到首次进入提示（动作栏：" + overlays + "）").isTrue();
             ctx.check(overlays.indexOf(FIRST_ENTRY) < overlays.indexOf(ENTERED))
@@ -154,7 +155,7 @@ class SharedRetreatTest {
         Search result = search(ctx, host, () -> {
             ItemStack bells = host.getMainHandItem().copy();
             Players.hold(host, new ItemStack(Items.STICK));
-            host.getInventory().setItem(host.getInventory().selected == 8 ? 7 : 8, bells);
+            host.getInventory().setItem(host.getInventory().getSelectedSlot() == 8 ? 7 : 8, bells);
         });
         Found found = found(ctx, result.mark());
         ctx.run(() -> {
@@ -259,7 +260,7 @@ class SharedRetreatTest {
             RetreatManager.clearPlayerCache(host.getUUID());
         });
         Search result = search(ctx, host, () -> {
-            host.getCooldowns().removeCooldown(MaidSpellItems.WIND_SEEKING_BELL.get());
+            clearBellCooldown(host);
             Players.use(host);
         });
         found(ctx, result.mark());
@@ -309,12 +310,12 @@ class SharedRetreatTest {
             ctx.check(positions.contains(hostFound)).as("模拟玩家找到了宿主玩家的隐世之境").isFalse();
         }
         for (ServerPlayer walker : walkers) {
-            ctx.check(ctx.get(() -> walker.getMainHandItem().getCount())).as(walker.getGameProfile().getName() + " 搜索后手上铃的数量")
+            ctx.check(ctx.get(() -> walker.getMainHandItem().getCount())).as(walker.getGameProfile().name() + " 搜索后手上铃的数量")
                     .isEqualTo(BELLS - 1);
         }
         Structure structure = ctx.get(() -> Worldgen.structure(level, HIDDEN_RETREAT).value());
         Map<String, Boolean> hasStart = Collections.synchronizedMap(new LinkedHashMap<>());
-        Batch.runAsync(ctx, List.copyOf(found.entrySet()), entry -> Worldgen.startAt(level, structure, new ChunkPos(entry.getValue()))
+        Batch.runAsync(ctx, List.copyOf(found.entrySet()), entry -> Worldgen.startAt(level, structure, ChunkPos.containing(entry.getValue()))
                 .thenApply(start -> {
                     hasStart.put(entry.getKey(), start != null);
                     return false;
@@ -323,9 +324,9 @@ class SharedRetreatTest {
                 .isEqualTo(Map.of("TlmsWalkerA", true, "TlmsWalkerB", true));
         // 同一玩家再次搜索：不会得到新的隐世之境
         ServerPlayer again = walkers.getFirst();
-        BlockPos first = found.get(again.getGameProfile().getName());
+        BlockPos first = found.get(again.getGameProfile().name());
         ctx.run(() -> {
-            again.getCooldowns().removeCooldown(MaidSpellItems.WIND_SEEKING_BELL.get());
+            clearBellCooldown(again);
             RetreatManager.clearPlayerCache(again.getUUID());
             Players.use(again);
         });
@@ -363,7 +364,7 @@ class SharedRetreatTest {
     private static void searchInTurn(Stage ctx, List<ServerPlayer> walkers, Map<String, BlockPos> found) {
         RetreatDimensionData data = ctx.get(() -> RetreatDimensionData.get(ctx.server()));
         for (ServerPlayer walker : walkers) {
-            String name = walker.getGameProfile().getName();
+            String name = walker.getGameProfile().name();
             ctx.run(() -> {
                 Players.use(walker);
                 ctx.record(name + ".quotaAfterFirstUse", quota(walker));
@@ -376,7 +377,7 @@ class SharedRetreatTest {
     }
 
     private static RetreatDimensionData.DimensionInfo info(ServerPlayer player) {
-        return RetreatDimensionData.get(player.server).getDimensionInfo(player.getUUID());
+        return RetreatDimensionData.get(player.level().getServer()).getDimensionInfo(player.getUUID());
     }
 
     /** 剩余搜索配额；没有登记时为 -1（服务端线程）。 */

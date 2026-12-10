@@ -151,7 +151,7 @@ class RetreatTest {
         int distance = (int) Math.sqrt(Math.pow(found.x() - from.getX(), 2) + Math.pow(found.z() - from.getZ(), 2));
         ctx.check(found.distance()).as("消息里的距离").isEqualTo(distance);
         checkTpCommand(ctx, found);
-        checkOnlyOne(ctx, ctx.get(host::serverLevel), found);
+        checkOnlyOne(ctx, ctx.get(host::level), found);
     }
 
     /** 已找到后再次右键：直接给出同一坐标。 */
@@ -227,8 +227,8 @@ class RetreatTest {
         if (found == null) {
             return;
         }
-        ServerLevel level = ctx.get(host::serverLevel);
-        ChunkPos chunk = new ChunkPos(new BlockPos(found.x(), 0, found.z()));
+        ServerLevel level = ctx.get(host::level);
+        ChunkPos chunk = new ChunkPos(found.x() >> 4, found.z() >> 4);
         CompletableFuture<StructureStart> pending = ctx.get(() -> {
             Structure structure = Worldgen.structure(level, HIDDEN_RETREAT).value();
             return Worldgen.startAt(level, structure, chunk);
@@ -253,7 +253,7 @@ class RetreatTest {
             host.getAbilities().mayfly = true;
             host.getAbilities().flying = true;
             host.onUpdateAbilities();
-            host.teleportTo(level, box.getCenter().getX() + 0.5, box.maxY() + 2, box.getCenter().getZ() + 0.5, Set.of(), 0, 0);
+            host.teleportTo(level, box.getCenter().getX() + 0.5, box.maxY() + 2, box.getCenter().getZ() + 0.5, Set.of(), 0, 0, false);
         });
         ctx.await(1200, "结构女仆生成", () -> !structureMaids(level, area).isEmpty());
         EntityMaid maid = ctx.get(() -> structureMaids(level, area).getFirst());
@@ -283,13 +283,13 @@ class RetreatTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         GameProfile profile = profile("TlmsFarEntry");
         CompletableFuture<ServerLevel> created = ctx.get(
-                () -> PlayerRetreatManager.getOrCreatePlayerRetreatAsync(ctx.server(), profile.getId()));
+                () -> PlayerRetreatManager.getOrCreatePlayerRetreatAsync(ctx.server(), profile.id()));
         ctx.await(ENTER_TICKS, "私人归隐之地创建完成", created::isDone);
         ServerLevel level = created.join();
         ctx.cleanup(() -> cancelSearches(level));
         // 落点与主世界场地同坐标
         BlockPos entryPos = new BlockPos(ctx.originX(), 100, ctx.originZ());
-        ChunkPos entry = new ChunkPos(entryPos);
+        ChunkPos entry = ChunkPos.containing(entryPos);
         ctx.record("entry", entryPos.toShortString());
         Structure structure = ctx.get(() -> Worldgen.structure(level, HIDDEN_RETREAT).value());
         // 与真实玩家到达时一样：落点周围的候选区块推进到 STRUCTURE_STARTS，第一个成功的就是本维度唯一的隐世之境
@@ -309,17 +309,17 @@ class RetreatTest {
         }
         ctx.run(() -> {
             FakePlayer walker = walker(level, profile, entryPos);
-            RetreatManager.clearPlayerCache(profile.getId());
+            RetreatManager.clearPlayerCache(profile.id());
             Players.use(walker);
         });
         int started = ctx.tick();
         ctx.await(FAR_SEARCH_TICKS + 10, "搜索出结果",
-                () -> RetreatManager.checkCache(level, profile.getId()).hasCache || ctx.tick() >= started + FAR_SEARCH_TICKS);
+                () -> RetreatManager.checkCache(level, profile.id()).hasCache || ctx.tick() >= started + FAR_SEARCH_TICKS);
         ctx.run(() -> {
-            RetreatManager.CacheResult result = RetreatManager.checkCache(level, profile.getId());
+            RetreatManager.CacheResult result = RetreatManager.checkCache(level, profile.id());
             ctx.record("searchTicks", ctx.tick() - started);
             String got = !result.hasCache ? "<" + FAR_SEARCH_TICKS + " tick 内没有结果>"
-                    : result.position == null ? "<没有找到>" : new ChunkPos(result.position).toString();
+                    : result.position == null ? "<没有找到>" : ChunkPos.containing(result.position).toString();
             ctx.check(got).as("搜索结果所在区块").isEqualTo(generated.getFirst().toString());
         });
     }
@@ -331,13 +331,14 @@ class RetreatTest {
         ClickEvent click = found.message().message().getStyle().getClickEvent();
         HoverEvent hover = found.message().message().getStyle().getHoverEvent();
         ctx.check(hover != null).as("坐标消息有悬停提示").isTrue();
-        ctx.check(click != null && click.getAction() == ClickEvent.Action.SUGGEST_COMMAND).as("坐标消息点击后填入命令").isTrue();
-        if (click == null) {
+        ctx.check(click instanceof ClickEvent.SuggestCommand).as("坐标消息点击后填入命令").isTrue();
+        if (!(click instanceof ClickEvent.SuggestCommand suggest)) {
             return;
         }
-        ctx.record("tpCommand", click.getValue());
-        String[] parts = click.getValue().split(" ");
-        ctx.check(parts.length).as("填入命令的段数（" + click.getValue() + "）").isEqualTo(4);
+        String command = suggest.command();
+        ctx.record("tpCommand", command);
+        String[] parts = command.split(" ");
+        ctx.check(parts.length).as("填入命令的段数（" + command + "）").isEqualTo(4);
         if (parts.length != 4) {
             return;
         }
@@ -347,13 +348,13 @@ class RetreatTest {
             ctx.check(Double.parseDouble(parts[2])).as("/tp 的 y").isCloseTo(found.height() + 3, 1e-6);
             ctx.check(Double.parseDouble(parts[3])).as("/tp 的 z").isCloseTo(found.z() + 0.5, 1e-6);
         } catch (NumberFormatException e) {
-            ctx.check(click.getValue()).as("/tp 命令里的坐标不是合法数字").isEqualTo("<合法坐标>");
+            ctx.check(command).as("/tp 命令里的坐标不是合法数字").isEqualTo("<合法坐标>");
         }
     }
 
     /** 坐标所在区块有隐世之境起点；周围几圈放置网格的其它候选区块没有第二个（测试线程）。 */
     private static void checkOnlyOne(Stage ctx, ServerLevel level, Found found) {
-        ChunkPos foundChunk = new ChunkPos(new BlockPos(found.x(), 0, found.z()));
+        ChunkPos foundChunk = new ChunkPos(found.x() >> 4, found.z() >> 4);
         Structure structure = ctx.get(() -> Worldgen.structure(level, HIDDEN_RETREAT).value());
         List<ChunkPos> chunks = new ArrayList<>();
         chunks.add(foundChunk);
@@ -375,6 +376,6 @@ class RetreatTest {
     }
 
     private static List<EntityMaid> structureMaids(ServerLevel level, AABB area) {
-        return level.getEntitiesOfClass(EntityMaid.class, area, maid -> maid.getOwnerUUID() == null);
+        return level.getEntitiesOfClass(EntityMaid.class, area, maid -> maid.getOwnerReference() == null);
     }
 }

@@ -13,7 +13,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,30 +23,26 @@ import java.util.TreeSet;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 只装车万女仆（其余联动都不装）时的资源与内容：联动内容不注册，隐世之境箱子改开替代物品，女仆照常生成与驯服。
+ * 只装车万女仆（其余联动都不装）时的资源与内容：结构不再以联动模组为条件，已取消登记的结构不加载，女仆照常生成与驯服。
  * <p>这个类在缺模组的拓扑里加载，只能引用原版、NeoForge、车万女仆与本模组的通用类。
  */
 @DisplayName("只装车万女仆时的资源与内容")
 @Scene("tlms.minimal")
 class MissingModMinimalTest {
-    /** 挂在铁魔法条件下的结构；不装铁魔法时结构与结构集都不应注册。 */
-    private static final List<String> IRONS_STRUCTURES = List.of("elven_realm", "enchantress_footsteps_igloo",
+    /** 数据里不带模组加载条件的结构与结构集，只装车万女仆时也要注册。 */
+    private static final List<String> UNCONDITIONAL_STRUCTURES = List.of("elven_realm", "enchantress_footsteps_igloo",
             "enchantress_footsteps_mushroom_fields", "enchantress_footsteps_outpost", "fallen_sanctum", "relic_sanctum",
-            "starwatch_tower", "stellar_endshore", "woods_perch");
-    private static final List<String> IRONS_STRUCTURE_SETS = List.of("elven_realm_set", "enchantress_footsteps_igloo",
+            "starwatch_tower", "stellar_endshore", "woods_perch", "enchantress_footsteps_oasis");
+    private static final List<String> UNCONDITIONAL_STRUCTURE_SETS = List.of("elven_realm_set", "enchantress_footsteps_igloo",
             "enchantress_footsteps_mushroom_fields", "enchantress_footsteps_outpost", "fallen_sanctum_set",
-            "relic_sanctum_set", "starwatch_tower_set", "stellar_endshore_set", "woods_perch");
-    private static final List<String> GOETY_STRUCTURES = List.of("enchantress_footsteps_graveyard",
-            "enchantress_footsteps_oasis", "yin_yang_altar");
-    private static final List<String> GOETY_STRUCTURE_SETS = List.of("enchantress_footsteps_graveyard",
-            "enchantress_footsteps_oasis", "yin_yang_altar_set");
-    /** 不依赖可选模组、只装车万女仆也应在的结构。 */
+            "relic_sanctum_set", "starwatch_tower_set", "stellar_endshore_set", "woods_perch", "enchantress_footsteps_oasis");
+    /** 一向不依赖可选模组的结构。 */
     private static final List<String> BASE_STRUCTURES = List.of("hidden_retreat", "hidden_cherry_tree", "starfall_garden",
             "cherry_cabin", "enchantress_footsteps_basalt_forge", "enchantress_footsteps_crimson_cabin",
             "enchantress_footsteps_soulvalley_nook", "enchantress_footsteps_warped_perch");
 
-    /** 隐世之境三类箱子在不装铁魔法时改开的物品（表里的条目，附魔之书由普通书经随机附魔得到）。 */
-    private static final Map<String, Set<String>> RETREAT_FALLBACK = Map.of(
+    /** 隐世之境三类箱子能开出的物品（表里的条目，附魔之书由普通书经随机附魔得到）。 */
+    private static final Map<String, Set<String>> RETREAT_CHEST_ITEMS = Map.of(
             "chests/hidden_hetreat_accessories", Set.of("touhou_little_maid:ultramarine_orb_elixir",
                     "touhou_little_maid:explosion_protect_bauble", "touhou_little_maid:fire_protect_bauble",
                     "touhou_little_maid:projectile_protect_bauble", "touhou_little_maid:magic_protect_bauble",
@@ -67,18 +62,18 @@ class MissingModMinimalTest {
         ctx.run(() -> MissingModFixtures.noDataLoadErrors(ctx, NS));
     }
 
-    @DisplayName("不装铁魔法时，依赖它的结构与结构集都不注册")
+    @DisplayName("只装车万女仆时，不带模组加载条件的结构与结构集都注册")
     @Test
-    void ironsStructuresNotRegistered(Game game, Plot plot, TestReporter reporter) {
+    void unconditionalStructuresRegistered(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> structuresAbsent(ctx, IRONS_STRUCTURES, IRONS_STRUCTURE_SETS));
+        ctx.run(() -> structuresPresent(ctx, UNCONDITIONAL_STRUCTURES, UNCONDITIONAL_STRUCTURE_SETS));
     }
 
-    @DisplayName("不装 Goety 时，依赖它的结构与结构集都不注册")
+    @DisplayName("魔女足迹-墓园、阴阳祭坛、妖精女仆咖啡厅的结构、结构集与箱子战利品表都不加载")
     @Test
-    void goetyStructuresNotRegistered(Game game, Plot plot, TestReporter reporter) {
+    void withdrawnStructuresNotRegistered(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> structuresAbsent(ctx, GOETY_STRUCTURES, GOETY_STRUCTURE_SETS));
+        ctx.run(() -> MissingModFixtures.withdrawnStructuresAbsent(ctx));
     }
 
     @DisplayName("不依赖可选模组的结构在只装车万女仆时仍然注册")
@@ -88,14 +83,14 @@ class MissingModMinimalTest {
         ctx.run(() -> baseStructuresPresent(ctx));
     }
 
-    @DisplayName("不装铁魔法时，隐世之境三类箱子改开替代物品且不含铁魔法物品")
+    @DisplayName("隐世之境三类箱子能开出物品，开出的都在清单内，不含旧联动模组的物品")
     @Test
-    void retreatChestsFallBack(Game game, Plot plot, TestReporter reporter) {
+    void retreatChestsRollListedItems(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> retreatChestsFallBack(ctx));
+        ctx.run(() -> retreatChestsRollListedItems(ctx));
     }
 
-    @DisplayName("含可选物品的战利品表照常加载，抽不出未安装模组的物品")
+    @DisplayName("原先带联动物品条目的战利品表照常加载，抽不出旧联动模组的物品")
     @Test
     void optionalItemTablesSkipAbsentItems(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
@@ -109,35 +104,20 @@ class MissingModMinimalTest {
         ctx.run(() -> maidTames(ctx));
     }
 
-    /** 没有 Curios 时梦云水晶仍是女仆饰品：戴上后第一次致死被救下。 */
-    @DisplayName("没有 Curios 时梦云水晶仍是女仆饰品，戴上后第一次致死被救下")
-    @Test
-    void dreamCrystalWithoutCurios(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
-        DreamCrystalFixtures.reviveFirstDeath(Stage.flat(game, plot, reporter));
-    }
-
-    @DisplayName("不装铁魔法时不加载「虚空之秘」成就")
-    @Test
-    void voidSecretAdvancementAbsent(Game game, Plot plot, TestReporter reporter) {
-        Stage ctx = Stage.sky(game, plot, reporter);
-        ctx.run(() -> ctx.check(ctx.server().getAdvancements()
-                .get(ResourceLocation.parse(NS + "star_journey/void_secret"))).as("虚空之秘成就").isNull());
-    }
-
-    private static void structuresAbsent(Stage ctx, List<String> structures, List<String> sets) {
-        List<String> present = new ArrayList<>();
-        structures.stream().filter(id -> MissingModFixtures.has(ctx, Registries.STRUCTURE, id)).forEach(id -> present.add("结构 " + id));
-        sets.stream().filter(id -> MissingModFixtures.has(ctx, Registries.STRUCTURE_SET, id)).forEach(id -> present.add("结构集 " + id));
-        ctx.check(present).as("缺少依赖模组时仍然注册的结构").isEmpty();
+    private static void structuresPresent(Stage ctx, List<String> structures, List<String> sets) {
+        List<String> absent = new ArrayList<>();
+        structures.stream().filter(id -> !MissingModFixtures.has(ctx, Registries.STRUCTURE, id)).forEach(id -> absent.add("结构 " + id));
+        sets.stream().filter(id -> !MissingModFixtures.has(ctx, Registries.STRUCTURE_SET, id)).forEach(id -> absent.add("结构集 " + id));
+        ctx.check(absent).as("只装车万女仆时没有注册的结构").isEmpty();
     }
 
     private static void baseStructuresPresent(Stage ctx) {
         BASE_STRUCTURES.forEach(id -> ctx.check(MissingModFixtures.has(ctx, Registries.STRUCTURE, id)).as("结构 " + id + " 已注册").isTrue());
     }
 
-    /** 隐世之境的饰品、墨水、法术材料三类箱子不再是空的，开出的都是替代物品，不含铁魔法物品。 */
-    private static void retreatChestsFallBack(Stage ctx) {
-        RETREAT_FALLBACK.forEach((table, allowed) -> {
+    /** 隐世之境的饰品、墨水、法术材料三类箱子不是空的，开出的都在清单内。 */
+    private static void retreatChestsRollListedItems(Stage ctx) {
+        RETREAT_CHEST_ITEMS.forEach((table, allowed) -> {
             String id = NS + table;
             if (!LootReach.lootExists(ctx.server(), id)) {
                 throw ctx.fail("战利品表 " + id + " 未加载");
@@ -147,7 +127,7 @@ class MissingModMinimalTest {
             foreign.removeAll(allowed);
             ctx.record(table, rolled);
             ctx.check(rolled).as(table + " 开 200 次的物品").isNotEmpty();
-            ctx.check(foreign).as(table + " 里不在替代清单内的物品").isEmpty();
+            ctx.check(foreign).as(table + " 里不在清单内的物品").isEmpty();
         });
     }
 

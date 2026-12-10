@@ -7,12 +7,11 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,10 +59,9 @@ class StructureEffectTest {
     /** 实体所有属性上的修饰符 ID。 */
     private static List<String> modifierIds(LivingEntity living) {
         List<String> ids = new ArrayList<>();
-        for (Tag attribute : living.getAttributes().save()) {
-            ListTag modifiers = ((CompoundTag) attribute).getList("modifiers", Tag.TAG_COMPOUND);
-            for (Tag modifier : modifiers) {
-                ids.add(((CompoundTag) modifier).getString("id"));
+        for (AttributeInstance.Packed attribute : living.getAttributes().pack()) {
+            for (AttributeModifier modifier : attribute.modifiers()) {
+                ids.add(modifier.id().toString());
             }
         }
         return ids;
@@ -83,13 +81,13 @@ class StructureEffectTest {
             List<String> leftover = new ArrayList<>();
             List<String> zeroAttack = new ArrayList<>();
             for (LivingEntity entity : living) {
-                modifierIds(entity).stream().filter(id -> ResourceLocation.parse(id).getPath().startsWith("legacy_effect_"))
+                modifierIds(entity).stream().filter(id -> Identifier.parse(id).getPath().startsWith("legacy_effect_"))
                         .forEach(id -> legacy.add(describe(entity) + " " + id));
                 if (entity.getActiveEffects().isEmpty()) {
                     continue;
                 }
                 entity.removeAllEffects();
-                modifierIds(entity).stream().filter(id -> ResourceLocation.parse(id).getPath().startsWith("effect."))
+                modifierIds(entity).stream().filter(id -> Identifier.parse(id).getPath().startsWith("effect."))
                         .forEach(id -> leftover.add(describe(entity) + " " + id));
                 if (entity.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
                         && entity.getAttributeValue(Attributes.ATTACK_DAMAGE) <= 0) {

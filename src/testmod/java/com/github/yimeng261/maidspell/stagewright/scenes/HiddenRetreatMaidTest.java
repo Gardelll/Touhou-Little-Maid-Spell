@@ -22,12 +22,15 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -53,9 +56,9 @@ import java.util.concurrent.Executor;
 class HiddenRetreatMaidTest {
     private static final UUID FIRST = UUID.fromString("12345678-1234-5678-9abc-123456789abc");
     private static final UUID SECOND = UUID.fromString("87654321-4321-8765-cba9-cba987654321");
-    private static final ResourceLocation SHARED = id("the_retreat");
-    private static final ResourceLocation FIRST_PRIVATE = id("the_retreat_12345678_1234_5678_9abc_123456789abc");
-    private static final ResourceLocation SECOND_PRIVATE = id("the_retreat_87654321_4321_8765_cba9_cba987654321");
+    private static final Identifier SHARED = id("the_retreat");
+    private static final Identifier FIRST_PRIVATE = id("the_retreat_12345678_1234_5678_9abc_123456789abc");
+    private static final Identifier SECOND_PRIVATE = id("the_retreat_87654321_4321_8765_cba9_cba987654321");
     private static final String QUEUE = TheRetreatDimension.class.getPackageName() + ".SharedRetreatSearchQueue";
 
     /** 转运只覆盖自己的字段，不动持久数据里其他模组的内容，来源标记里将来新增的字段也原样带过去。 */
@@ -222,8 +225,8 @@ class HiddenRetreatMaidTest {
         ctx.run(() -> failureDoesNotBlock(ctx));
     }
 
-    private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
     }
 
     // ---- 来源标记 ----
@@ -251,20 +254,20 @@ class HiddenRetreatMaidTest {
 
     private static void transportKeepsOtherData(Stage ctx) {
         CompoundTag persistent = persistent(true);
-        persistent.getCompound(MaidOriginData.ORIGIN).putString("FutureField", "retained");
+        persistent.getCompoundOrEmpty(MaidOriginData.ORIGIN).putString("FutureField", "retained");
         CompoundTag data = new CompoundTag();
         CompoundTag persistentData = new CompoundTag();
         persistentData.putString("OtherMod", "keep");
         data.put("NeoForgeData", persistentData);
         copyToTransport(persistent, data);
-        ctx.check(data.getCompound("NeoForgeData").getString("OtherMod")).as("其他模组的数据").isEqualTo("keep");
-        ctx.check(MaidOriginData.getOrigin(data).getString("FutureField")).as("新增字段随转运带过去").isEqualTo("retained");
-        persistent.getCompound(MaidOriginData.ORIGIN).putString("FutureField", "changed");
-        ctx.check(MaidOriginData.getOrigin(data).getString("FutureField")).as("转运数据是副本").isEqualTo("retained");
+        ctx.check(data.getCompoundOrEmpty("NeoForgeData").getStringOr("OtherMod", "")).as("其他模组的数据").isEqualTo("keep");
+        ctx.check(MaidOriginData.getOrigin(data).getStringOr("FutureField", "")).as("新增字段随转运带过去").isEqualTo("retained");
+        persistent.getCompoundOrEmpty(MaidOriginData.ORIGIN).putString("FutureField", "changed");
+        ctx.check(MaidOriginData.getOrigin(data).getStringOr("FutureField", "")).as("转运数据是副本").isEqualTo("retained");
         CompoundTag restored = new CompoundTag();
         restoreTransport(data, restored);
         ctx.check(MaidOriginData.preservesPermanentEffects(restored)).as("恢复后仍声明保留永久效果").isTrue();
-        ctx.check(restored.getCompound(MaidOriginData.ORIGIN).equals(data.getCompound(MaidOriginData.ORIGIN)))
+        ctx.check(restored.getCompoundOrEmpty(MaidOriginData.ORIGIN).equals(data.getCompoundOrEmpty(MaidOriginData.ORIGIN)))
                 .as("恢复出的来源标记与转运数据一致").isTrue();
     }
 
@@ -273,11 +276,11 @@ class HiddenRetreatMaidTest {
         data.putBoolean(MaidOriginData.HIDDEN_RETREAT_MAID, true);
         data.putBoolean(MaidOriginData.STAR_WITCH_VICTORY_TAMED, true);
         restoreTransport(data, new CompoundTag());
-        CompoundTag loadedPersistent = data.getCompound("NeoForgeData");
-        ctx.check(loadedPersistent.getBoolean(MaidOriginData.HIDDEN_RETREAT_MAID)).as("隐世女仆标记").isTrue();
-        ctx.check(loadedPersistent.getBoolean(MaidOriginData.STAR_WITCH_VICTORY_TAMED)).as("星之魔女标记").isTrue();
+        CompoundTag loadedPersistent = data.getCompoundOrEmpty("NeoForgeData");
+        ctx.check(loadedPersistent.getBooleanOr(MaidOriginData.HIDDEN_RETREAT_MAID, false)).as("隐世女仆标记").isTrue();
+        ctx.check(loadedPersistent.getBooleanOr(MaidOriginData.STAR_WITCH_VICTORY_TAMED, false)).as("星之魔女标记").isTrue();
         ctx.check(MaidOriginData.isHiddenRetreatMaid(loadedPersistent)).as("按持久数据判定为隐世女仆").isTrue();
-        ctx.check(MaidOriginData.getOrigin(data).getString("Source")).as("补上的来源")
+        ctx.check(MaidOriginData.getOrigin(data).getStringOr("Source", "")).as("补上的来源")
                 .isEqualTo(MaidOriginData.HIDDEN_RETREAT_SOURCE);
         ctx.check(MaidOriginData.preservesPermanentEffects(data)).as("旧数据不声明保留永久效果").isFalse();
     }
@@ -295,9 +298,9 @@ class HiddenRetreatMaidTest {
 
         CompoundTag film = new CompoundTag();
         restorePermanentEffects(persistent(true), effects, film);
-        ListTag restored = film.getList("active_effects", Tag.TAG_COMPOUND);
+        ListTag restored = film.getListOrEmpty("active_effects");
         ctx.check(restored.size()).as("胶片补回的效果数").isEqualTo(1);
-        ctx.check(restored.getCompound(0).equals(permanent)).as("补回的是无限时长那条").isTrue();
+        ctx.check(restored.getCompoundOrEmpty(0).equals(permanent)).as("补回的是无限时长那条").isTrue();
 
         CompoundTag ordinaryFilm = new CompoundTag();
         restorePermanentEffects(new CompoundTag(), effects, ordinaryFilm);
@@ -313,7 +316,7 @@ class HiddenRetreatMaidTest {
         ctx.check(MaidOriginData.preservesPermanentEffects(persistent(false))).as("未声明保留").isFalse();
         ctx.check(MaidOriginData.isHiddenRetreatMaid(persistent(true))).as("别的来源不是隐世女仆").isFalse();
         CompoundTag invalid = persistent(true);
-        invalid.getCompound(MaidOriginData.ORIGIN).putString("Source", "invalid source");
+        invalid.getCompoundOrEmpty(MaidOriginData.ORIGIN).putString("Source", "invalid source");
         ctx.check(MaidOriginData.preservesPermanentEffects(invalid)).as("来源不是合法注册名").isFalse();
     }
 
@@ -340,7 +343,7 @@ class HiddenRetreatMaidTest {
     }
 
     private static ListTag presetOf(CompoundTag data) {
-        return MaidOriginData.getOrigin(data).getList(MaidOriginData.PRESET_EFFECTS, Tag.TAG_COMPOUND);
+        return MaidOriginData.getOrigin(data).getListOrEmpty(MaidOriginData.PRESET_EFFECTS);
     }
 
     private static void initializeLegacyPresets(CompoundTag persistent, ListTag templatePresets) {
@@ -371,10 +374,10 @@ class HiddenRetreatMaidTest {
         MaidOriginData.captureTemplatePresetEffects(template);
         ListTag preset = presetOf(template);
         ctx.check(preset.size()).as("快照里的效果数").isEqualTo(2);
-        ctx.check(preset.getCompound(0).getString("id")).as("第一条").isEqualTo("minecraft:regeneration");
-        ctx.check((int) preset.getCompound(0).getByte("amplifier")).as("第一条等级").isEqualTo(1);
-        ctx.check(preset.getCompound(0).contains("hidden_effect")).as("隐藏效果不进快照").isFalse();
-        ctx.check(preset.getCompound(1).getString("id")).as("缺失模组的效果也保留名字").isEqualTo("absent_mod:blessing");
+        ctx.check(preset.getCompoundOrEmpty(0).getStringOr("id", "")).as("第一条").isEqualTo("minecraft:regeneration");
+        ctx.check((int) preset.getCompoundOrEmpty(0).getByteOr("amplifier", (byte) 0)).as("第一条等级").isEqualTo(1);
+        ctx.check(preset.getCompoundOrEmpty(0).contains("hidden_effect")).as("隐藏效果不进快照").isFalse();
+        ctx.check(preset.getCompoundOrEmpty(1).getStringOr("id", "")).as("缺失模组的效果也保留名字").isEqualTo("absent_mod:blessing");
 
         permanent.putByte("amplifier", (byte) 8);
         active.add(effect("minecraft:strength", -1, 5));
@@ -388,7 +391,7 @@ class HiddenRetreatMaidTest {
         CompoundTag template = templateMaid();
         ListTag original = new ListTag();
         original.add(effect("minecraft:regeneration", -1, 1));
-        template.getCompound("NeoForgeData").getCompound(MaidOriginData.ORIGIN).put(MaidOriginData.PRESET_EFFECTS, original);
+        template.getCompoundOrEmpty("NeoForgeData").getCompoundOrEmpty(MaidOriginData.ORIGIN).put(MaidOriginData.PRESET_EFFECTS, original);
         ListTag replacement = new ListTag();
         replacement.add(effect("minecraft:strength", -1, 2));
         template.put("active_effects", replacement);
@@ -419,10 +422,10 @@ class HiddenRetreatMaidTest {
         initializeLegacyPresets(persistent, templateEffects);
         templateEffects.add(effect("minecraft:strength", -1, 5));
         initializeLegacyPresets(persistent, templateEffects);
-        ctx.check(origin.getList(MaidOriginData.PRESET_EFFECTS, Tag.TAG_COMPOUND).size()).as("只升级一次").isEqualTo(1);
+        ctx.check(origin.getListOrEmpty(MaidOriginData.PRESET_EFFECTS).size()).as("只升级一次").isEqualTo(1);
         origin.put(MaidOriginData.PRESET_EFFECTS, new ListTag());
         initializeLegacyPresets(persistent, templateEffects);
-        ctx.check(origin.getList(MaidOriginData.PRESET_EFFECTS, Tag.TAG_COMPOUND).isEmpty()).as("显式空快照不被覆盖").isTrue();
+        ctx.check(origin.getListOrEmpty(MaidOriginData.PRESET_EFFECTS).isEmpty()).as("显式空快照不被覆盖").isTrue();
     }
 
     private static void transportRestoresPresets(Stage ctx) {
@@ -436,11 +439,11 @@ class HiddenRetreatMaidTest {
         current.add(effect("minecraft:strength", 100, 5));
         data.put("active_effects", current);
         mergePresetEffects(persistent, data);
-        ListTag merged = data.getList("active_effects", Tag.TAG_COMPOUND);
+        ListTag merged = data.getListOrEmpty("active_effects");
         ctx.check(merged.size()).as("补回后的效果数").isEqualTo(3);
-        ctx.check(merged.getCompound(0).equals(current.getCompound(0))).as("无关效果原样保留").isTrue();
+        ctx.check(merged.getCompoundOrEmpty(0).equals(current.getCompoundOrEmpty(0))).as("无关效果原样保留").isTrue();
         mergePresetEffects(persistent, data);
-        ctx.check(data.getList("active_effects", Tag.TAG_COMPOUND).size()).as("重复补不叠加").isEqualTo(3);
+        ctx.check(data.getListOrEmpty("active_effects").size()).as("重复补不叠加").isEqualTo(3);
         ctx.check(presetOf(persistent).size()).as("预设本身不变").isEqualTo(2);
     }
 
@@ -452,9 +455,9 @@ class HiddenRetreatMaidTest {
         current.update(expected);
         ctx.check(current.getAmplifier()).as("合并后仍是更强等级").isEqualTo(4);
         ctx.check(current.getDuration()).as("合并后仍是有限时长").isEqualTo(200);
-        CompoundTag saved = (CompoundTag) current.save();
-        ctx.check(saved.getCompound("hidden_effect").getInt("duration")).as("垫底的初始效果时长").isEqualTo(-1);
-        ctx.check((int) saved.getCompound("hidden_effect").getByte("amplifier")).as("垫底的初始效果等级").isEqualTo(1);
+        CompoundTag saved = (CompoundTag) MobEffectInstance.CODEC.encodeStart(NbtOps.INSTANCE, current).getOrThrow();
+        ctx.check(saved.getCompoundOrEmpty("hidden_effect").getIntOr("duration", 0)).as("垫底的初始效果时长").isEqualTo(-1);
+        ctx.check((int) saved.getCompoundOrEmpty("hidden_effect").getByteOr("amplifier", (byte) 0)).as("垫底的初始效果等级").isEqualTo(1);
         ctx.check(needsPresetEffect(expected, expected)).as("已有同样的无限效果").isFalse();
         ctx.check(needsPresetEffect(new MobEffectInstance(MobEffects.REGENERATION, -1, 4), expected))
                 .as("已有更强的无限效果").isFalse();
@@ -492,8 +495,8 @@ class HiddenRetreatMaidTest {
     // ---- 认领与结构归属 ----
 
     private static HiddenRetreatMaidData reload(Stage ctx, HiddenRetreatMaidData data) {
-        HolderLookup.Provider registries = ctx.server().registryAccess();
-        return HiddenRetreatMaidData.load(data.save(new CompoundTag(), registries), registries);
+        CompoundTag saved = Reflect.call(data, HiddenRetreatMaidData.class, "save", new Class<?>[]{});
+        return HiddenRetreatMaidData.load(saved);
     }
 
     private static void claimsSurviveRestart(Stage ctx) {
@@ -512,17 +515,17 @@ class HiddenRetreatMaidTest {
         UUID player = UUID.randomUUID();
         BlockPos first = ctx.origin();
         BlockPos second = ctx.origin().offset(32, 0, 0);
-        ResourceLocation dimension = ctx.level().dimension().location();
+        Identifier dimension = ctx.level().dimension().identifier();
         for (BlockPos pos : List.of(first, second)) {
             data.bindStructure(new HiddenRetreatMaidData.StructureOwner(dimension, pos.getX() - 4, pos.getY() - 4,
                     pos.getZ() - 4, pos.getX() + 4, pos.getY() + 4, pos.getZ() + 4, player));
         }
         CompoundTag tag = new CompoundTag();
         tag.putString("id", Actors.MAID);
-        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ctx.level(), tag.copy(), first).isPresent()).as("第一座结构").isTrue();
-        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ctx.level(), tag.copy(), second).isPresent()).as("第二座结构").isTrue();
+        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ProblemReporter.DISCARDING, ctx.level(), tag.copy(), first).isPresent()).as("第一座结构").isTrue();
+        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ProblemReporter.DISCARDING, ctx.level(), tag.copy(), second).isPresent()).as("第二座结构").isTrue();
         data.claim(player);
-        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ctx.level(), tag.copy(), first).isPresent()).as("认领之后").isFalse();
+        ctx.check(HiddenRetreatMaidRegistry.createTemplateMaid(ProblemReporter.DISCARDING, ctx.level(), tag.copy(), first).isPresent()).as("认领之后").isFalse();
         data.reset(player);
     }
 
@@ -537,7 +540,7 @@ class HiddenRetreatMaidTest {
         HiddenRetreatMaidData loaded = reload(ctx, data);
         ctx.check(FIRST.equals(loaded.ownerAt(SHARED, new BlockPos(5, 70, 5)))).as("范围内属于最先绑定的玩家").isTrue();
         ctx.check(loaded.ownerAt(SHARED, new BlockPos(11, 70, 5))).as("范围外没有归属").isNull();
-        ctx.check(loaded.ownerAt(ResourceLocation.fromNamespaceAndPath("other", "the_retreat"), new BlockPos(5, 70, 5)))
+        ctx.check(loaded.ownerAt(Identifier.fromNamespaceAndPath("other", "the_retreat"), new BlockPos(5, 70, 5)))
                 .as("别的维度没有归属").isNull();
     }
 
@@ -558,21 +561,21 @@ class HiddenRetreatMaidTest {
     }
 
     private static void similarNames(Stage ctx) {
-        ResourceLocation[] locations = {
+        Identifier[] locations = {
                 id("the_retreat_"), id("the_retreat_backup"), id("the_retreat_old"),
                 id("the_retreat_1_2_3_4_5"), id("the_retreat_12345678-1234-5678-9abc-123456789abc"),
-                ResourceLocation.fromNamespaceAndPath("other_mod", "the_retreat"),
-                ResourceLocation.fromNamespaceAndPath("other_mod", FIRST_PRIVATE.getPath()),
-                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld")};
-        for (ResourceLocation location : locations) {
+                Identifier.fromNamespaceAndPath("other_mod", "the_retreat"),
+                Identifier.fromNamespaceAndPath("other_mod", FIRST_PRIVATE.getPath()),
+                Identifier.fromNamespaceAndPath("minecraft", "overworld")};
+        for (Identifier location : locations) {
             ctx.check(TheRetreatDimension.isRetreatDimension(location)).as(location + " 是归隐之地").isFalse();
             ctx.check(TheRetreatDimension.matchesTaskDimension(SHARED, location)).as(location + " 匹配共享条件").isFalse();
         }
     }
 
     private static void ordinaryConditions(Stage ctx) {
-        ResourceLocation overworld = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
-        ResourceLocation nether = ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether");
+        Identifier overworld = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+        Identifier nether = Identifier.fromNamespaceAndPath("minecraft", "the_nether");
         ctx.check(TheRetreatDimension.matchesTaskDimension(overworld, overworld)).as("主世界匹配自己").isTrue();
         ctx.check(TheRetreatDimension.matchesTaskDimension(overworld, nether)).as("主世界不匹配下界").isFalse();
         ctx.check(TheRetreatDimension.matchesTaskDimension(overworld, FIRST_PRIVATE)).as("主世界不匹配独立维度").isFalse();
@@ -668,8 +671,8 @@ class HiddenRetreatMaidTest {
                 throw ctx.fail("没有 " + root + " 命令");
             }
             CommandSourceStack base = ctx.server().createCommandSourceStack();
-            ctx.check(node.canUse(base.withPermission(2))).as("OP 能用").isTrue();
-            ctx.check(node.canUse(base.withPermission(0))).as("非 OP 能用").isFalse();
+            ctx.check(node.canUse(base.withPermission(LevelBasedPermissionSet.GAMEMASTER))).as("OP 能用").isTrue();
+            ctx.check(node.canUse(base.withPermission(PermissionSet.NO_PERMISSIONS))).as("非 OP 能用").isFalse();
             UUID player = UUID.randomUUID();
             HiddenRetreatMaidData data = HiddenRetreatMaidRegistry.get(ctx.server());
             data.claim(player);
@@ -694,7 +697,7 @@ class HiddenRetreatMaidTest {
                 public boolean shouldInformAdmins() {
                     return false;
                 }
-            }, Vec3.ZERO, Vec2.ZERO, ctx.server().overworld(), 2, "TlmsClaimAdmin",
+            }, Vec3.ZERO, Vec2.ZERO, ctx.server().overworld(), LevelBasedPermissionSet.GAMEMASTER, "TlmsClaimAdmin",
                     Component.literal("TlmsClaimAdmin"), ctx.server(), null);
             for (String action : List.of("status", "reset", "status")) {
                 ctx.server().getCommands().performPrefixedCommand(op, root + " " + action + " " + player);

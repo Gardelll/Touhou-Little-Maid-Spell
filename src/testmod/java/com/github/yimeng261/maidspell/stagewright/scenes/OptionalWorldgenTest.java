@@ -19,7 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -31,6 +31,7 @@ import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -107,16 +108,17 @@ class OptionalWorldgenTest {
         Config.enableStarfallGarden = false;
         ctx.cleanup(() -> Config.enableStarfallGarden = previous);
         ServerLevel level = ctx.server().overworld();
-        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .get(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "starfall_garden"));
-        ctx.check(structure != null).as("星落之庭结构已注册").isTrue();
-        if (structure == null) {
+        Holder<Structure> holder = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .get(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "starfall_garden")).orElse(null);
+        ctx.check(holder != null).as("星落之庭结构已注册").isTrue();
+        if (holder == null) {
             return;
         }
-        ChunkPos chunk = new ChunkPos(level.getSharedSpawnPos());
-        Structure.GenerationContext generation = Worldgen.context(level, chunk, holder -> true);
+        Structure structure = holder.value();
+        ChunkPos chunk = ChunkPos.containing(level.getRespawnData().pos());
+        Structure.GenerationContext generation = Worldgen.context(level, chunk, biome -> true);
         ctx.check(structure.findValidGenerationPoint(generation).isPresent()).as("关闭时能找到生成点").isFalse();
-        StructureStart start = structure.generate(generation.registryAccess(), generation.chunkGenerator(), generation.biomeSource(),
+        StructureStart start = structure.generate(holder, level.dimension(), generation.registryAccess(), generation.chunkGenerator(), generation.biomeSource(),
                 generation.randomState(), generation.structureTemplateManager(), generation.seed(), chunk, 0,
                 generation.heightAccessor(), generation.validBiome());
         ctx.check(start.isValid()).as("关闭时手动 generate 得到有效起点").isFalse();
@@ -204,7 +206,7 @@ class OptionalWorldgenTest {
 
     private static Holder<Biome> newBiome() {
         return Holder.direct(new Biome.BiomeBuilder().hasPrecipitation(true).temperature(0.8F).downfall(0.4F)
-                .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0).waterFogColor(0).skyColor(0).build())
+                .specialEffects(new BiomeSpecialEffects.Builder().waterColor(0).build())
                 .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build());
     }
 
@@ -218,7 +220,7 @@ class OptionalWorldgenTest {
 
     private static ProtoChunk chunk(Stage ctx) {
         return new ProtoChunk(new ChunkPos(0, 0), UpgradeData.EMPTY, LevelHeightAccessor.create(-64, 384),
-                ctx.server().registryAccess().registryOrThrow(Registries.BIOME), null);
+                PalettedContainerFactory.create(ctx.server().registryAccess()), null);
     }
 
     private static StructureStart start(Structure structure) {
@@ -259,7 +261,7 @@ class OptionalWorldgenTest {
     private static void savedReferences(Stage ctx) {
         Fixture f = Fixture.create();
         ProtoChunk chunk = chunk(ctx);
-        chunk.addReferenceForStructure(f.other(), ChunkPos.asLong(5, -5));
+        chunk.addReferenceForStructure(f.other(), ChunkPos.pack(5, -5));
         ctx.check(WorldgenTestAccess.hasOtherStructure(chunk, f.garden(), start(f.garden()).getBoundingBox()))
                 .as("只有别的结构引用").isFalse();
     }

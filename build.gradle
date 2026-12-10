@@ -224,6 +224,20 @@ dependencies {
     // 开发运行时的辅助模组
     runtimeOnly("maven.modrinth:appleskin:${appleskin_version}")
     runtimeOnly("maven.modrinth:c2me-neoforge:${c2me_version}")
+
+    // Spell Engine：编译期只引用它与 Spell Power，其余是它和内容模组的运行时前置
+    compileOnly("maven.modrinth:spell-engine:${spell_engine_version}")
+    compileOnly("maven.modrinth:spell-power:${spell_power_version}")
+    runtimeOnly("maven.modrinth:spell-engine:${spell_engine_version}")
+    runtimeOnly("maven.modrinth:spell-power:${spell_power_version}")
+    runtimeOnly("maven.modrinth:cloth-config:${cloth_config_version}")
+    runtimeOnly("maven.modrinth:player-animation-library:${player_animation_library_version}")
+    runtimeOnly("maven.modrinth:runes:${runes_version}")
+    runtimeOnly("maven.modrinth:bundle-api:${bundle_api_version}")
+    runtimeOnly("maven.modrinth:armor-model-api:${armor_model_api_version}")
+    runtimeOnly("maven.modrinth:structure-pool-api:${structure_pool_api_version}")
+    runtimeOnly("maven.modrinth:wizards:${wizards_version}")
+    runtimeOnly("maven.modrinth:paladins-and-priests:${paladins_and_priests_version}")
 }
 
 // coremod 改写的离线检查：对开发运行时的全部模组 jar、testmod 的样例类，以及曾因改写而注入失败的 Create 与 Sable

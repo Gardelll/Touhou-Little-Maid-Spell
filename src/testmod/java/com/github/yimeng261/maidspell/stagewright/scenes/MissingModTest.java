@@ -85,8 +85,8 @@ class MissingModTest {
 
     /** 可选依赖 → 版本范围。低于下限的版本因范围不满足无法启动（由 NeoForge 负责，这里只核对声明）。 */
     private static final Map<String, String> OPTIONAL_DEPENDENCIES = Map.of(
-            "youkaisfeasts", "[1.1.1,)", "enigmaticaddons", "[0,)", "travelerstitles", "[1.21.1-NeoForge-5.1.0,)",
-            "farmersdelight", "[1.3.0,)");
+            "curios", "[0,)", "arsmagicalegacy", "[1.7.1,)", "spell_engine", "[1.10.9,)",
+            "travelerstitles", "[26.1.2-NeoForge-6.1.0,)");
 
     private static void optionalDependencies(Stage ctx) {
         IModInfo info = ModList.get().getModContainerById(MaidSpellMod.MOD_ID).orElseThrow().getModInfo();

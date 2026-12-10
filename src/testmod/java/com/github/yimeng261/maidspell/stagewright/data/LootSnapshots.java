@@ -46,7 +46,6 @@ public final class LootSnapshots {
                 "touhou_little_maid:power_point",
                 "touhou_little_maid:projectile_protect_bauble",
                 "touhou_little_maid_spell:music_disc_concerto_no_10_b_minor",
-                "touhou_little_maid_spell:nebula_core",
                 "touhou_little_maid_spell:wind_seeking_bell"));
         REACHABLE.put("touhou_little_maid_spell:chests/hidden_hetreat_ingredient", Set.of(
                 "minecraft:beef",

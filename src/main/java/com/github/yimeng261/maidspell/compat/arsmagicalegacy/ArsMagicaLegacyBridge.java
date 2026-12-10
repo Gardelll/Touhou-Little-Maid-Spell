@@ -7,29 +7,45 @@ import at.minecraftschurli.mods.arsmagicalegacy.api.magic.Affinity;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.PrimarySpellShape;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.Spell;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellCastContext;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellComponent;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellHelper;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellModifier;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellPart;
+import at.minecraftschurli.mods.arsmagicalegacy.init.AMAttachments;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMDataComponents;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMSpells;
 import at.minecraftschurli.mods.arsmagicalegacy.item.ArcaneSpellBookItem;
 import at.minecraftschurli.mods.arsmagicalegacy.item.SpellBookItem;
 import at.minecraftschurli.mods.arsmagicalegacy.item.SpellItem;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.component.Effect;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.component.Heal;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Projectile;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Touch;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.api.MaidSpellAllies;
+import com.github.yimeng261.maidspell.compat.EntityOwnerGetter;
+import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
+import com.github.yimeng261.maidspell.mixin.arsmagicalegacy.EffectAccessor;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -37,10 +53,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 对 Ars Magica: Legacy 的全部直接引用。只有它在场时才会被加载：调用方是反射登记的提供者。
+ * 对 Ars Magica: Legacy 的全部直接引用。只有它在场时才会被加载：调用方是反射登记的提供者、
+ * 按模组条件加载的 mixin，以及先判过模组在场的主人桥接表。
  */
 public final class ArsMagicaLegacyBridge {
     public static final String MOD_ID = ArsMagicaApi.MOD_ID;
@@ -48,6 +66,7 @@ public final class ArsMagicaLegacyBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** 法术弹的射程按速度乘存活时间估算，留一点余量免得弹体刚好在目标身前消失 */
     private static final double PROJECTILE_REACH_MARGIN = 0.9;
+    private static final EntityOwnerGetter<Mob> SUMMON_OWNER = new EntityOwnerGetter<>(Mob.class, ArsMagicaLegacyBridge::summonOwner);
     /** 施放时抛过异常的法术，每种只记一次警告 */
     private static final Set<String> FAILED_SPELLS = ConcurrentHashMap.newKeySet();
 
@@ -173,5 +192,53 @@ public final class ArsMagicaLegacyBridge {
         }
         Optional<Holder<SoundEvent>> sound = spell.isContinuous() ? affinity.loopSound() : affinity.castSound();
         sound.ifPresent(event -> level.playSeededSound(null, maid, event, SoundSource.NEUTRAL, 1f, 1f, level.getRandom().nextLong()));
+    }
+
+    /**
+     * 女仆一方的法术部件是否该跳过这次命中。
+     * <ul>
+     *     <li>命中友军：只让治疗与有益效果通过。伤害本身由友伤事件拦截，这里拦的是不经伤害事件的减益、击退、点燃等</li>
+     *     <li>命中方块：以方块为对象的部件一律不生效。点燃的地面、挖开的坑不分敌我，会烧到、困住主人一方</li>
+     * </ul>
+     */
+    public static boolean skipsComponent(SpellComponent component, SpellCastContext context) {
+        LivingEntity caster = context.caster();
+        if (caster == null || !MaidSpellAllyResolver.isOwnedBy(caster, EntityMaid.class)) {
+            return false;
+        }
+        if (context.hitResult() instanceof BlockHitResult) {
+            return component instanceof SpellComponent.CastBlock || component instanceof SpellComponent.CastBoth;
+        }
+        return context.hitResult() instanceof EntityHitResult hit && hit.getEntity() != caster
+                && MaidSpellAllies.areFriendly(caster, hit.getEntity()) && !isBeneficial(component);
+    }
+
+    /** 施法者是女仆一方（女仆或追溯到女仆的实体）且 {@code target} 是其友军 */
+    public static boolean sparesAlly(@Nullable Entity caster, Entity target) {
+        return caster != null && MaidSpellAllyResolver.isOwnedBy(caster, EntityMaid.class)
+                && MaidSpellAllies.areFriendly(caster, target);
+    }
+
+    private static boolean isBeneficial(SpellComponent component) {
+        if (component instanceof Heal) {
+            return true;
+        }
+        return component instanceof Effect effect
+                && ((EffectAccessor) effect).maidspell$effect().value().getCategory() == MobEffectCategory.BENEFICIAL;
+    }
+
+    /** 召唤物的主人记在实体附加数据里，任何生物都可能是召唤物 */
+    @Nullable
+    public static EntityOwnerGetter<?> summonOwnerGetter(Class<?> type) {
+        return Mob.class.isAssignableFrom(type) ? SUMMON_OWNER : null;
+    }
+
+    @Nullable
+    private static Entity summonOwner(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level)) {
+            return null;
+        }
+        UUID ownerId = mob.getExistingDataOrNull(AMAttachments.SUMMON_OWNER);
+        return ownerId == null || ownerId.equals(Util.NIL_UUID) ? null : level.getEntity(ownerId);
     }
 }

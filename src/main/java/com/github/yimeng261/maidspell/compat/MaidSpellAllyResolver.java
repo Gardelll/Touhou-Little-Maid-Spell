@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell.compat;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.MaidSpellAllies;
+import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -470,7 +471,12 @@ public final class MaidSpellAllyResolver {
      * 可选模组的主人桥接表，各自独立失效：模组版本对不上时首次访问会抛 LinkageError，只停用出错的那一张。
      */
     private enum OwnerBridge {
-        ;
+        ARS_MAGICA_LEGACY("arsmagicalegacy", "Ars Magica: Legacy 的召唤物") {
+            @Override
+            EntityOwnerGetter<?> find(Class<?> type) {
+                return ArsMagicaLegacyBridge.summonOwnerGetter(type);
+            }
+        };
 
         private final String description;
         private volatile boolean enabled;

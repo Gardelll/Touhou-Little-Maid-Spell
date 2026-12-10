@@ -29,12 +29,15 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
     private static final String FTB_QUESTS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.ftbquests.";
     private static final String TRAVELER_TITLES_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.travelerstitles.";
     private static final String TRAVELER_TITLES_MOD_ID = "travelerstitles";
+    private static final String ARS_MAGICA_LEGACY_MOD_ID = "arsmagicalegacy";
+    private static final String ARS_MAGICA_LEGACY_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.arsmagicalegacy.";
     private static final String TEST_PROBE_MIXIN = "stagewright.CoremodRewriteFixtureMixin";
     private static final String TEST_PROBE_MIXIN_RESOURCE = "stagewright/CoremodRewriteFixtureMixin.class";
 
     private boolean isExplorersCompassLoaded = false;
     private boolean isFtbQuestsLoaded = false;
     private boolean isTravelerTitlesLoaded = false;
+    private boolean isArsMagicaLegacyLoaded = false;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -42,6 +45,7 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
         isExplorersCompassLoaded = modList.getModFileById(EXPLORERS_COMPASS_MOD_ID) != null;
         isFtbQuestsLoaded = modList.getModFileById(FTB_QUESTS_MOD_ID) != null;
         isTravelerTitlesLoaded = modList.getModFileById(TRAVELER_TITLES_MOD_ID) != null;
+        isArsMagicaLegacyLoaded = modList.getModFileById(ARS_MAGICA_LEGACY_MOD_ID) != null;
     }
 
     @Override
@@ -59,6 +63,9 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith(TRAVELER_TITLES_MIXIN_PACKAGE)) {
             return isTravelerTitlesLoaded;
+        }
+        if (mixinClassName.startsWith(ARS_MAGICA_LEGACY_MIXIN_PACKAGE)) {
+            return isArsMagicaLegacyLoaded;
         }
 
         // 其他 Mixin 正常加载

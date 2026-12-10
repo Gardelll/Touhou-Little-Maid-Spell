@@ -66,7 +66,11 @@
     "tlm.RequestEffectPackageMixin",
     "tlm.SetAttackListPackageMixin",
     "tlm.SoulBookMaidDeathMixin",
-    "tlm.SoulBookMaidSettleMixin"
+    "tlm.SoulBookMaidSettleMixin",
+    "arsmagicalegacy.BlizzardMixin",
+    "arsmagicalegacy.EffectAccessor",
+    "arsmagicalegacy.FireRainMixin",
+    "arsmagicalegacy.SpellHelperImplMixin"
   ],
   "client": [
     "tlm.RemoteMaidClientPackageMixin",

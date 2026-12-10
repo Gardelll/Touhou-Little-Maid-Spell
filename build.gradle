@@ -44,6 +44,20 @@ repositories {
             includeGroup "top.theillusivec4.curios"
         }
     }
+    maven {
+        name = "Minecraftschurli"
+        url = "https://maven.minecraftschurli.at/maven-public"
+        content {
+            includeGroup "at.minecraftschurli.mods"
+        }
+    }
+    maven {
+        name = "GeckoLib"
+        url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
+        content {
+            includeGroup "com.geckolib"
+        }
+    }
 }
 
 base {
@@ -202,6 +216,10 @@ dependencies {
     implementation("maven.modrinth:jade:${jade_version}")
     // JEI：只用于状态栏避让排除区域
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
+
+    // Ars Magica: Legacy。它声明的传递依赖里 Patchouli 用的是另一套坐标，这里不跟随，必需前置逐个写明（Patchouli 上面已有）
+    implementation("at.minecraftschurli.mods:arsmagicalegacy:${arsmagicalegacy_version}") { transitive = false }
+    runtimeOnly("com.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}")
 
     // 开发运行时的辅助模组
     runtimeOnly("maven.modrinth:appleskin:${appleskin_version}")

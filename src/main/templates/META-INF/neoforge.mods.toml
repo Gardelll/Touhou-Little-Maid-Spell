@@ -87,6 +87,13 @@ license = "${mod_license}"
     side = "BOTH"
 
 [[dependencies."${mod_id}"]]
+    modId = "arsmagicalegacy"
+    type = "optional"
+    versionRange = "[1.7.1,)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies."${mod_id}"]]
     modId = "travelerstitles"
     type = "optional"
     versionRange = "[26.1.2-NeoForge-6.1.0,)"

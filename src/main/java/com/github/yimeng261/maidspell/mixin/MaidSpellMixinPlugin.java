@@ -23,10 +23,6 @@ import java.util.Set;
  * @since 2026-01-03
  */
 public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
-    private static final String ENIGMATIC_ADDONS_MOD_ID = "enigmaticaddons";
-    private static final String ENIGMATIC_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.enigmatic.";
-    private static final String LEGENDARY_MONSTERS_MOD_ID = "legendary_monsters";
-    private static final String LEGENDARY_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.legendary.";
     private static final String EXPLORERS_COMPASS_MOD_ID = "explorerscompass";
     private static final String EXPLORERS_COMPASS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.explorerscompass.";
     private static final String FTB_QUESTS_MOD_ID = "ftbquests";
@@ -36,8 +32,6 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
     private static final String TEST_PROBE_MIXIN = "stagewright.CoremodRewriteFixtureMixin";
     private static final String TEST_PROBE_MIXIN_RESOURCE = "stagewright/CoremodRewriteFixtureMixin.class";
 
-    private boolean isEnigmaticAddonsLoaded = false;
-    private boolean isLegendaryMonstersLoaded = false;
     private boolean isExplorersCompassLoaded = false;
     private boolean isFtbQuestsLoaded = false;
     private boolean isTravelerTitlesLoaded = false;
@@ -45,8 +39,6 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         LoadingModList modList = FMLLoader.getCurrent().getLoadingModList();
-        isEnigmaticAddonsLoaded = modList.getModFileById(ENIGMATIC_ADDONS_MOD_ID) != null;
-        isLegendaryMonstersLoaded = modList.getModFileById(LEGENDARY_MONSTERS_MOD_ID) != null;
         isExplorersCompassLoaded = modList.getModFileById(EXPLORERS_COMPASS_MOD_ID) != null;
         isFtbQuestsLoaded = modList.getModFileById(FTB_QUESTS_MOD_ID) != null;
         isTravelerTitlesLoaded = modList.getModFileById(TRAVELER_TITLES_MOD_ID) != null;
@@ -59,12 +51,6 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.startsWith(ENIGMATIC_MIXIN_PACKAGE)) {
-            return isEnigmaticAddonsLoaded;
-        }
-        if (mixinClassName.startsWith(LEGENDARY_MIXIN_PACKAGE)) {
-            return isLegendaryMonstersLoaded;
-        }
         if (mixinClassName.startsWith(EXPLORERS_COMPASS_MIXIN_PACKAGE)) {
             return isExplorersCompassLoaded;
         }

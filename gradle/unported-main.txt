@@ -131,8 +131,6 @@ com/github/yimeng261/maidspell/mixin/accessor/LivingEntityInvoker.java
 com/github/yimeng261/maidspell/mixin/accessor/MobFlagsAccessor.java
 com/github/yimeng261/maidspell/mixin/accessor/SynchedEntityDataAccessor.java
 com/github/yimeng261/maidspell/mixin/accessor/ThrownTridentAccessor.java
-com/github/yimeng261/maidspell/mixin/enigmatic/**
-com/github/yimeng261/maidspell/mixin/legendary/**
 com/github/yimeng261/maidspell/mixin/tlm/AbstractMaidContainerMixin.java
 com/github/yimeng261/maidspell/mixin/tlm/AltarRecipeSerializerMixin.java
 com/github/yimeng261/maidspell/mixin/tlm/EntityMaidAnchorCoreMixin.java

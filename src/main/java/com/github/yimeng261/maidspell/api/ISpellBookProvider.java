@@ -114,6 +114,15 @@ public abstract class ISpellBookProvider<T extends IMaidSpellData, S> {
     }
 
     /**
+     * 法术书的互斥组：同一互斥组的法术书女仆只能带一本，不同互斥组的可以同时带，装备法术超限核心后不限。
+     * 默认返回 null，表示按物品类判断（同类或有继承关系的只能带一本）；
+     * 同一个物品类里要区分多种法术书、或不同物品类要算作一种时重写
+     */
+    public String getExclusiveGroup(ItemStack spellBook) {
+        return null;
+    }
+
+    /**
      * 供子类绑定第三方运行时状态。只在服务端由 {@link #handleItemStack} 放入 {@link #isSpellBook} 为真的物品、
      * 且该女仆此前没有数据时调用，调用时机在 {@code addSpellBook} 之前；
      * 子类直接调用 {@link #getData} 或 {@link #applySpellCooldown} 建档时不会触发
@@ -170,7 +179,7 @@ public abstract class ISpellBookProvider<T extends IMaidSpellData, S> {
                     if (created) {
                         onDataCreated(maid, data);
                     }
-                    data.addSpellBook(spellBook, maid);
+                    data.addSpellBook(spellBook, maid, this::getExclusiveGroup);
                 }
             }
         }else{

@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.function.Function;
 
 public abstract class IMaidSpellData {
 
@@ -74,14 +75,50 @@ public abstract class IMaidSpellData {
     }
 
     protected boolean canAddSpellBook(ItemStack spellBook) {
-        Class<?> spellBookClass = spellBook.getItem().getClass();
         for (ItemStack existingSpellBook : spellBooks) {
-            Class<?> spellBookKind = existingSpellBook.getItem().getClass();
-            if(spellBookKind.isAssignableFrom(spellBookClass)||spellBookClass.isAssignableFrom(spellBookKind)) {
+            if (isSameItemKind(existingSpellBook, spellBook)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean isSameItemKind(ItemStack first, ItemStack second) {
+        Class<?> firstClass = first.getItem().getClass();
+        Class<?> secondClass = second.getItem().getClass();
+        return firstClass.isAssignableFrom(secondClass) || secondClass.isAssignableFrom(firstClass);
+    }
+
+    /**
+     * 按互斥组添加一本法术书：同一互斥组的法术书只能带一本，装备法术超限核心后不限。
+     * {@code exclusiveGroup} 对这本书返回 null 时与 {@link #addSpellBook(ItemStack, EntityMaid)} 完全相同（按物品类判断，含继承关系）；
+     * 已带的某本书没有互斥组时，与那一本之间仍按物品类判断。
+     *
+     * @param exclusiveGroup 取一本法术书的互斥组，通常是 {@link ISpellBookProvider#getExclusiveGroup}
+     */
+    public void addSpellBook(ItemStack spellBook, EntityMaid maid, Function<ItemStack, String> exclusiveGroup) {
+        if (spellBook == null || spellBook.isEmpty()) {
+            return;
+        }
+        String group = exclusiveGroup.apply(spellBook);
+        if (group == null) {
+            addSpellBook(spellBook, maid);
+            return;
+        }
+        for (ItemStack existing : spellBooks) {
+            if (existing == spellBook) {
+                return;
+            }
+        }
+        if (!BaubleStateManager.hasBauble(maid, MaidSpellItems.SPELL_OVERLIMIT_CORE)) {
+            for (ItemStack existing : spellBooks) {
+                String existingGroup = exclusiveGroup.apply(existing);
+                if (existingGroup == null ? isSameItemKind(existing, spellBook) : existingGroup.equals(group)) {
+                    return;
+                }
+            }
+        }
+        spellBooks.add(spellBook);
     }
 
     /**

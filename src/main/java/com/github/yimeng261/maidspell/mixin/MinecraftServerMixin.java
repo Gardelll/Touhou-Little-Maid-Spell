@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.mixin;
 
+import java.util.function.BooleanSupplier;
+import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
 import com.github.yimeng261.maidspell.dimension.RetreatLevelData;
@@ -110,6 +112,11 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<R
     private void maidspell$clearLevelsSnapshot(CallbackInfo ci) {
         this.maidspell$cachedOverworld = null;
         this.maidspell$offThreadLevelsView = Map.of();
+    }
+
+    @Inject(method = "tickServer", at = @At("RETURN"))
+    private void maidspell$settleFriendlyDamage(BooleanSupplier hasTime, CallbackInfo ci) {
+        FriendlyDamageHealthGuard.onServerTickEnd((MinecraftServer) (Object) this);
     }
 
     @Unique

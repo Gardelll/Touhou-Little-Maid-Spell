@@ -1,12 +1,5 @@
 # 尚未移植到 26.1 的 StageWright 场景测试，路径相对 src/testmod/java。移植完就删掉对应的行。
 
-# 饰品
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorSoulSlabTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/ConfigFileTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketIntegratedTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketNetworkTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketTest.java
-
 # 世界
 com/github/yimeng261/maidspell/stagewright/data/**
 com/github/yimeng261/maidspell/stagewright/scenes/HiddenRetreatMaidTest.java
@@ -38,11 +31,6 @@ com/github/yimeng261/maidspell/stagewright/support/StructureStage.java
 com/github/yimeng261/maidspell/stagewright/support/WorldExtract.java
 com/github/yimeng261/maidspell/stagewright/support/Worldgen.java
 com/github/yimeng261/maidspell/worldgen/WorldgenTestAccess.java
-
-# 客户端：已改到 26.1 接口，依赖饰品块的末影腰包与锚定核心，饰品块可用后删掉这几行
-com/github/yimeng261/maidspell/stagewright/client/AnchorClientDiscardTest.java
-com/github/yimeng261/maidspell/stagewright/client/EnderPocketClientTest.java
-com/github/yimeng261/maidspell/stagewright/client/ScreenFlowClientTest.java
 
 # 客户端：已改到 26.1 接口，依赖世界块的归隐之地与寻风之铃，世界块可用后删掉这一行
 com/github/yimeng261/maidspell/stagewright/client/CrossSaveClientTest.java

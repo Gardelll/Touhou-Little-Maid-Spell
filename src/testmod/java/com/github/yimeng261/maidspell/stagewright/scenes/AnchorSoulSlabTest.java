@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
+import com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
@@ -19,12 +20,14 @@ import net.magicterra.stagewright.test.Scene;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -59,13 +62,13 @@ class AnchorSoulSlabTest {
         ctx.run(() -> {
             var level = ctx.level();
             ServerPlayer owner = Owners.visitor(ctx, "TlmsSlabOwner", 2, 0, 0);
-            EntityMaid maid = InitEntities.MAID.get().create(level);
+            EntityMaid maid = InitEntities.MAID.get().create(level, EntitySpawnReason.COMMAND);
             if (maid == null) throw ctx.fail("无法创建女仆");
             BlockPos releasePos = ctx.rel(0, -1, 0);
-            maid.moveTo(Vec3.atBottomCenterOf(releasePos.above()));
+            maid.snapTo(Vec3.atBottomCenterOf(releasePos.above()));
             maid.setNoAi(true);
             maid.tame(owner);
-            maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
+            ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
             UUID uuid = maid.getUUID();
             try {
                 ctx.check(level.addFreshEntity(maid)).as("女仆进入世界").isTrue();
@@ -78,7 +81,7 @@ class AnchorSoulSlabTest {
                 ItemStack filledSlab = owner.getMainHandItem();
                 ctx.check(filledSlab.is(InitItems.SMART_SLAB_HAS_MAID.get())).as("主人拿到装有女仆的魂符").isTrue();
                 CustomData stored = filledSlab.get(InitDataComponent.MAID_INFO);
-                ctx.check(stored == null ? null : stored.copyTag().getUUID("UUID")).as("魂符里的女仆 UUID").isEqualTo(uuid);
+                ctx.check(stored == null ? null : stored.copyTag().read("UUID", UUIDUtil.CODEC).orElse(null)).as("魂符里的女仆 UUID").isEqualTo(uuid);
                 ctx.check(maid.isRemoved() && level.getEntity(uuid) == null).as("收走后原实例离开世界").isTrue();
                 ctx.check(MaidHardRemovalProtection.isRegisteredForIndexGuard(maid)).as("收走后旧实例仍登记").isFalse();
 
@@ -113,13 +116,13 @@ class AnchorSoulSlabTest {
         ctx.run(() -> {
             var level = ctx.level();
             ServerPlayer owner = Owners.visitor(ctx, "TlmsCameraOwner", 0, 0, 2);
-            EntityMaid maid = InitEntities.MAID.get().create(level);
+            EntityMaid maid = InitEntities.MAID.get().create(level, EntitySpawnReason.COMMAND);
             if (maid == null) throw ctx.fail("无法创建女仆");
             BlockPos releasePos = ctx.rel(0, -1, 0);
-            maid.moveTo(Vec3.atBottomCenterOf(releasePos.above()));
+            maid.snapTo(Vec3.atBottomCenterOf(releasePos.above()));
             maid.setNoAi(true);
             maid.tame(owner);
-            maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
+            ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
             UUID uuid = maid.getUUID();
             try {
                 ctx.check(level.addFreshEntity(maid)).as("女仆进入世界").isTrue();
@@ -133,18 +136,25 @@ class AnchorSoulSlabTest {
                 owner.setItemInHand(InteractionHand.MAIN_HAND, camera);
 
                 var useResult = camera.getItem().use(level, owner, InteractionHand.MAIN_HAND);
-                ctx.check(useResult.getResult().consumesAction()).as("相机收起主人名下的锚定女仆").isTrue();
+                ctx.check(useResult.consumesAction()).as("相机收起主人名下的锚定女仆").isTrue();
                 ctx.check(maid.isRemoved() && level.getEntity(uuid) == null).as("收起后原实例离开世界").isTrue();
                 ctx.check(MaidHardRemovalProtection.isRegisteredForIndexGuard(maid)).as("收起后旧实例仍登记").isFalse();
 
+                // 车万女仆把照片直接放进玩家背包，放不下才掉在地上
                 var droppedPhotos = level.getEntitiesOfClass(ItemEntity.class,
                         new AABB(owner.blockPosition()).inflate(3.0D),
                         item -> item.getItem().is(InitItems.PHOTO.get()));
-                ctx.check(droppedPhotos.size()).as("收起后掉落的照片数").isEqualTo(1);
-                ItemStack photo = droppedPhotos.get(0).getItem().copy();
+                int photoSlot = owner.getInventory().findSlotMatchingItem(new ItemStack(InitItems.PHOTO.get()));
+                for (int slot = 0; photoSlot < 0 && slot < owner.getInventory().getContainerSize(); slot++) {
+                    if (owner.getInventory().getItem(slot).is(InitItems.PHOTO.get())) photoSlot = slot;
+                }
+                int carriedPhotos = owner.getInventory().countItem(InitItems.PHOTO.get());
+                ctx.check(carriedPhotos + droppedPhotos.size()).as("收起后得到的照片数").isEqualTo(1);
+                ItemStack photo = carriedPhotos == 1
+                        ? owner.getInventory().removeItemNoUpdate(photoSlot) : droppedPhotos.get(0).getItem().copy();
                 droppedPhotos.forEach(Entity::discard);
                 CustomData stored = photo.get(InitDataComponent.MAID_INFO);
-                ctx.check(stored == null ? null : stored.copyTag().getUUID("UUID")).as("照片里的女仆 UUID").isEqualTo(uuid);
+                ctx.check(stored == null ? null : stored.copyTag().read("UUID", UUIDUtil.CODEC).orElse(null)).as("照片里的女仆 UUID").isEqualTo(uuid);
 
                 ItemStack duplicate = photo.copy();
                 owner.setItemInHand(InteractionHand.MAIN_HAND, photo);
@@ -177,11 +187,11 @@ class AnchorSoulSlabTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             var level = ctx.level();
-            EntityMaid maid = InitEntities.MAID.get().create(level);
+            EntityMaid maid = InitEntities.MAID.get().create(level, EntitySpawnReason.COMMAND);
             if (maid == null) throw ctx.fail("无法创建女仆");
             BlockPos pos = ctx.rel(0, 0, 0);
-            maid.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-            maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
+            maid.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
             ctx.check(level.addFreshEntity(maid)).as("女仆进入世界").isTrue();
             MaidHardRemovalProtection.runAuthorizedRemoval(maid, maid::discard);
             ctx.check(maid.isRemoved() && level.getEntity(maid.getUUID()) == null).as("女仆已离开世界").isTrue();
@@ -211,14 +221,14 @@ class AnchorSoulSlabTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             var level = ctx.level();
-            EntityMaid original = InitEntities.MAID.get().create(level);
-            EntityMaid replica = InitEntities.MAID.get().create(level);
+            EntityMaid original = InitEntities.MAID.get().create(level, EntitySpawnReason.COMMAND);
+            EntityMaid replica = InitEntities.MAID.get().create(level, EntitySpawnReason.COMMAND);
             if (original == null || replica == null) throw ctx.fail("无法创建女仆");
             var maxHealth = original.getAttribute(Attributes.MAX_HEALTH);
             if (maxHealth == null) throw ctx.fail("女仆没有最大生命值属性");
             maxHealth.setBaseValue(60.0);
             maxHealth.addTransientModifier(new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "stagewright_affection_bonus"),
+                    Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "stagewright_affection_bonus"),
                     20.0, AttributeModifier.Operation.ADD_VALUE));
             original.setHealth(73.0F);
             ctx.check(original.getMaxHealth() == 80.0F && original.getHealth() == 73.0F).as("夹具的生命值不是默认值").isTrue();

@@ -106,7 +106,7 @@ class EnderPocketIntegratedTest {
                 }
             }
             EntityMaid anchored = pocketMaid(ctx, nether, pos, player, ANCHOR);
-            ctx.cleanup(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, 0, 0));
+            ctx.cleanup(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, java.util.Set.of(), 0, 0, false));
             return anchored;
         });
         ctx.await(200, "下界锚定女仆加载并出现在列表里", () -> nether.getEntity(maid.getUUID()) == maid
@@ -132,8 +132,8 @@ class EnderPocketIntegratedTest {
         EntityMaid maid = ctx.get(() -> pocketMaid(ctx, player, 0, 0, 40, ANCHOR));
         awaitListed(ctx, player, maid);
         Entity boat = ctx.get(() -> {
-            Entity spawned = Actors.spawn(ctx, "minecraft:boat", 1, 0, 0, false);
-            player.startRiding(spawned, true);
+            Entity spawned = Actors.spawn(ctx, "minecraft:oak_boat", 1, 0, 0, false);
+            player.startRiding(spawned, true, false);
             ctx.check(player.isPassenger()).as("玩家在船上").isTrue();
             ctx.check(EnderPocketService.teleportToMaid(player, maid.getUUID())).as("传送").isTrue();
             return spawned;

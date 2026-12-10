@@ -1,5 +1,9 @@
 package com.github.yimeng261.maidspell.stagewright.client;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.stagewright.support.Actors;
+import com.github.yimeng261.maidspell.stagewright.support.Maids;
+import com.github.yimeng261.maidspell.stagewright.support.Owners;
 import com.github.yimeng261.maidspell.stagewright.support.Players;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import net.magicterra.stagewright.test.Client;
@@ -12,13 +16,13 @@ import net.magicterra.worlddriver.api.methods.client.ClientContracts;
 import net.magicterra.worlddriver.api.methods.screen.ScreenBlockingApi;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -43,14 +47,14 @@ class ScreenFlowClientTest {
     void enderPocketKeyOpensMaidBackpack(Game game, Client client, @Plot.Size(32) @Plot.Centered Plot plot, Player player,
                                          TestReporter reporter) {
         Stage ctx = Stage.flat(game, plot, reporter);
-        Players.host(ctx, player);
+        ServerPlayer owner = Players.host(ctx, player);
         ScreenBlockingApi screen = client.api(ScreenBlockingApi::of);
-        UUID uuid = player.onServer(p -> p.getUUID());
-        Vec3 at = ctx.get(() -> Vec3.atBottomCenterOf(ctx.rel(2, 0, 0)));
-        ctx.run(() -> command(ctx, String.format("summon touhou_little_maid:maid %.1f %.1f %.1f {NoAI:1b,PersistenceRequired:1b,"
-                        + "CustomName:'\"%s\"',Owner:%s,MaidBaubleInventory:{Items:[{Slot:0,id:\"%sender_pocket\",count:1}]}}",
-                at.x, at.y, at.z, POCKET_MAID, intArray(uuid), NS)));
-        ctx.cleanup(() -> command(ctx, "kill @e[type=touhou_little_maid:maid,name=" + POCKET_MAID + "]"));
+        // 车万女仆的饰品栏存档格式随版本变，这里直接在服务端摆好女仆，不经 summon 的 NBT
+        ctx.run(() -> {
+            EntityMaid maid = Owners.maid(ctx, owner, 2, 0, 0);
+            maid.setCustomName(Component.literal(POCKET_MAID));
+            Maids.putOn(maid, 0, Actors.stack(NS + "ender_pocket"));
+        });
         try {
             // 列表由服务端在按键时生成，打开后不会刷新；女仆刚召唤时可能还没登记，列表里没有她就关掉重按
             Integer entryRef = null;
@@ -79,11 +83,6 @@ class ScreenFlowClientTest {
 
     // ---- 工具 ----
 
-    private static void command(Stage ctx, String command) {
-        ctx.server().getCommands().performPrefixedCommand(
-                ctx.server().createCommandSourceStack().withPosition(Vec3.atCenterOf(ctx.origin())), command);
-    }
-
     private static String screenType(ScreenBlockingApi screen) {
         return screen.screenInfo(new CommonTypes.NoParams()).type().orElse("");
     }
@@ -110,11 +109,5 @@ class ScreenFlowClientTest {
             }
         }
         return null;
-    }
-
-    private static String intArray(UUID uuid) {
-        long most = uuid.getMostSignificantBits();
-        long least = uuid.getLeastSignificantBits();
-        return "[I;" + (int) (most >> 32) + "," + (int) most + "," + (int) (least >> 32) + "," + (int) least + "]";
     }
 }

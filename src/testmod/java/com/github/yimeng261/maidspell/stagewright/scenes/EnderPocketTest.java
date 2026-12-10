@@ -33,7 +33,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -76,12 +76,12 @@ class EnderPocketTest {
         if (level.getBlockState(pos.below()).isAir()) {
             level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
         }
-        EntityMaid maid = (EntityMaid) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(Actors.MAID)).create(level);
-        maid.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        EntityMaid maid = (EntityMaid) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(Actors.MAID)).create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        maid.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         maid.setNoAi(true);
         maid.setPersistenceRequired();
         maid.setTame(true, false);
-        maid.setOwnerUUID(owner.getUUID());
+        maid.setOwnerReference(net.minecraft.world.entity.EntityReference.of(owner.getUUID()));
         level.addFreshEntity(maid);
         ctx.cleanup(() -> Actors.cleanupEntity(maid));
         List<String> baubles = new ArrayList<>(List.of(POCKET));
@@ -214,8 +214,8 @@ class EnderPocketTest {
      * 收之前会话有效，之后失效才算是收符造成的。测试结束时先送主人回主世界，好让测试玩家按原维度清理（服务端线程）。
      */
     private static void storeNearby(Stage ctx, ServerPlayer owner, ServerLevel nether, EntityMaid maid) {
-        ctx.cleanup(() -> owner.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() - 2.5, 0, 0));
-        owner.teleportTo(nether, maid.getX() + 1, maid.getY(), maid.getZ(), 0, 0);
+        ctx.cleanup(() -> owner.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() - 2.5, java.util.Set.of(), 0, 0, false));
+        owner.teleportTo(nether, maid.getX() + 1, maid.getY(), maid.getZ(), java.util.Set.of(), 0, 0, false);
         ctx.check(owner.level()).as("主人到了女仆所在维度").isSameAs(nether);
         ctx.check(openRemote(owner, maid)).as("主人在女仆身边重新建立远程会话").isTrue();
         ItemStack slab = Players.storeInSlab(owner, maid);
@@ -239,7 +239,7 @@ class EnderPocketTest {
                 case "pocket" -> Maids.takeOffAll(maid);
                 case "sleep" -> maid.startSleeping(maid.blockPosition());
                 case "death" -> Maids.kill(maid);
-                case "adopted" -> maid.setOwnerUUID(UUID.nameUUIDFromBytes("TlmsPocketAdopter".getBytes()));
+                case "adopted" -> maid.setOwnerReference(net.minecraft.world.entity.EntityReference.of(UUID.nameUUIDFromBytes("TlmsPocketAdopter".getBytes())));
                 default -> storeNearby(ctx, owner, nether, maid);
             }
             ctx.check(EnderPocketService.resolveRemoteMaid(owner, maid.getId())).as(how + " 后远程会话仍解析到女仆").isNull();
@@ -436,7 +436,7 @@ class EnderPocketTest {
             ctx.check(maid.getTask().getUid()).as("切换后的任务").isEqualTo(SpellCombatFarTask.UID);
             MaidConfigPackage.handle(new MaidConfigPackage(id, maid.isHomeModeEnable(), !maid.isPickup(), !maid.isRideable(), maid.getSchedule()), context);
             ctx.record("pickup/ride", maid.isPickup() + "/" + maid.isRideable());
-            ResourceLocation model = ResourceLocation.parse("touhou_little_maid:hakurei_reimu");
+            Identifier model = Identifier.parse("touhou_little_maid:hakurei_reimu");
             MaidModelPackage.handle(new MaidModelPackage(id, model), context);
             ctx.check(maid.getModelId()).as("换模型后的模型").isEqualTo(model.toString());
             Players.hold(owner, new ItemStack(Items.NAME_TAG));
@@ -469,7 +469,7 @@ class EnderPocketTest {
                 throw ctx.fail("跨维度会话未建立");
             }
             long expiry = Reflect.field(session, session.getClass(), "expiresAtNanos");
-            ResourceLocation before = maid.getTask().getUid();
+            Identifier before = maid.getTask().getUid();
             MaidTaskPackage.handle(new MaidTaskPackage(maid.getId(), SpellCombatFarTask.UID), Packets.from(forger));
             ctx.check(maid.getTask().getUid()).as("伪造包之后女仆的任务").isEqualTo(before);
             long after = Reflect.field(session, session.getClass(), "expiresAtNanos");

@@ -29,7 +29,5 @@ public class NebulaCoreItem extends Item {
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         tooltip.accept(Component.translatable("item.touhou_little_maid_spell.nebula_core.desc1")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("item.touhou_little_maid_spell.nebula_core.desc2")
-                .withStyle(ChatFormatting.DARK_GRAY));
     }
 }

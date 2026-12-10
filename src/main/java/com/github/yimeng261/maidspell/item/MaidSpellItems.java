@@ -81,7 +81,7 @@ public class MaidSpellItems {
     // 管理员工具
     public static final DeferredItem<Item> OWNER_CLEAR_TOOL = ITEMS.register("owner_clear_tool", OwnerClearTool::new);
 
-    // 星云核心：隐世樱花树战利品箱里的稀有材料
+    // 星云核心：目前没有获取途径，也不是任何配方的材料
     public static final DeferredItem<Item> NEBULA_CORE = ITEMS.register("nebula_core", NebulaCoreItem::new);
 
     // 寻风之铃

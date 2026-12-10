@@ -24,7 +24,7 @@ public final class BaubleRecords {
 
     /** 第一个饰品槽里春花-返各层的过期时间。 */
     public static List<Long> springBloomExpiries(EntityMaid maid) {
-        return maid.getMaidBauble().getStackInSlot(0)
+        return Maids.bauble(maid, 0)
                 .getOrDefault(MaidSpellDataComponents.SPRING_BLOOM_RETURN_EXPIRIES.get(), List.of());
     }
 

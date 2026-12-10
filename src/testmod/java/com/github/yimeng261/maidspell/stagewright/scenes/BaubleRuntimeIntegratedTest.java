@@ -68,7 +68,7 @@ class BaubleRuntimeIntegratedTest {
             ctx.check(directWriteBlocked(player)).as("装备魂之书时直接改写主人生命被拦下").isTrue();
             player.setHealth(20);
             player.invulnerableTime = 0;
-            player.hurt(player.damageSources().generic(), 4);
+            player.hurtServer((net.minecraft.server.level.ServerLevel) player.level(), player.damageSources().generic(), 4);
             ctx.check(player.getHealth()).as("装备魂之书时主人正常受 4 点伤害后的生命").isCloseTo(16, 1e-4);
             player.setHealth(20);
             Maids.takeOffAll(maid);

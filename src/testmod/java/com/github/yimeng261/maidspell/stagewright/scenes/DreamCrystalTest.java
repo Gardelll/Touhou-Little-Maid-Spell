@@ -11,7 +11,7 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Locks;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -48,7 +48,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 @ResourceLock(Locks.TICK_RATE)
 class DreamCrystalTest {
     private static final String FROZEN_TAG = NS + "dream_crystal_frozen_until";
-    private static final ResourceLocation NEARBY_BOOST = ResourceLocation.parse(NS + "dream_crystal_nearby_boost");
+    private static final Identifier NEARBY_BOOST = Identifier.parse(NS + "dream_crystal_nearby_boost");
     private static final int FREEZE_TICKS = 20;
     private static final int REVIVE_WINDOW = 2400;
     /** 概率统计的试验次数。 */
@@ -73,7 +73,7 @@ class DreamCrystalTest {
         });
         ctx.ticks(2);
         ctx.run(() -> {
-            zombie.hurt(maid.damageSources().mobAttack(maid), 2);
+            zombie.hurtServer((net.minecraft.server.level.ServerLevel) zombie.level(), maid.damageSources().mobAttack(maid), 2);
             ctx.check(zombie.isNoAi()).as("命中后敌人被定住").isFalse();
             ctx.check(zombie.getPersistentData().contains(FROZEN_TAG)).as("命中后有时停标记").isFalse();
         });
@@ -94,7 +94,7 @@ class DreamCrystalTest {
         Mob statue = ctx.get(() -> Actors.spawn(ctx, "minecraft:zombie", 0, 0, 2, true));
         ctx.ticks(2);
         ctx.run(() -> {
-            statue.hurt(maid.damageSources().mobAttack(maid), 2);
+            statue.hurtServer((net.minecraft.server.level.ServerLevel) statue.level(), maid.damageSources().mobAttack(maid), 2);
             ctx.check(statue.getPersistentData().contains(FROZEN_TAG)).as("原本 NoAI 的生物被打上时停标记").isFalse();
             ctx.check(statue.isNoAi()).as("原本 NoAI 的生物被恢复 AI").isTrue();
         });
@@ -196,7 +196,7 @@ class DreamCrystalTest {
             ctx.check(crystal.has(MaidSpellDataComponents.DREAM_CRYSTAL_INVULNERABLE_UNTIL.get())).as("到期后仍留着截止时间").isFalse();
             Actors.setMaidHealth(maid, maid.getMaxHealth());
             maid.invulnerableTime = 0;
-            maid.hurt(maid.damageSources().mobAttack(Actors.spawn(ctx, "minecraft:zombie", 0, 0, 3, true)), 4);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().mobAttack(Actors.spawn(ctx, "minecraft:zombie", 0, 0, 3, true)), 4);
             ctx.check(maid.getHealth()).as("无敌到期后受伤").isLessThan(maid.getMaxHealth());
         });
     }
@@ -321,8 +321,8 @@ class DreamCrystalTest {
         ItemStack worn = ctx.get(() -> {
             ItemStack stack = Actors.stack(CRYSTAL);
             stack.set(MaidSpellDataComponents.DREAM_CRYSTAL_INVULNERABLE_TICKS.get(), 100);
-            maid.getMaidBauble().setStackInSlot(0, stack);
-            return maid.getMaidBauble().getStackInSlot(0);
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, stack);
+            return Maids.bauble(maid, 0);
         });
         // 迁移发生在女仆的第一次饰品 tick，新场地里实体开始 tick 的时间不固定，所以等迁移完成后再量截止时间
         ctx.await(120, "女仆 tick 后无敌改记截止时间", () -> !worn.has(MaidSpellDataComponents.DREAM_CRYSTAL_INVULNERABLE_TICKS.get()));
@@ -353,7 +353,7 @@ class DreamCrystalTest {
             ctx.check(Owners.aim(zombie, maid)).as("僵尸以佩戴者为目标").isNull();
             ctx.check(Owners.aim(wither, maid)).as("女仆没打过时凋灵以她为目标").isNull();
             wither.invulnerableTime = 0;
-            wither.hurt(maid.damageSources().mobAttack(maid), 1);
+            wither.hurtServer((net.minecraft.server.level.ServerLevel) wither.level(), maid.damageSources().mobAttack(maid), 1);
             ctx.check(Owners.aim(wither, maid)).as("女仆打过后凋灵以她为目标").isEqualTo(maid);
             ctx.check(Owners.aim(zombie, maid)).as("女仆打过凋灵后僵尸以她为目标").isNull();
         });
@@ -373,8 +373,8 @@ class DreamCrystalTest {
             spawned.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
             spawned.setHealth(100);
             spawned.invulnerableTime = 0;
-            spawned.hurt(maid.damageSources().mobAttack(maid), 2);
-            spawned.hurt(maid.damageSources().mobAttack(maid), 2);
+            spawned.hurtServer((net.minecraft.server.level.ServerLevel) spawned.level(), maid.damageSources().mobAttack(maid), 2);
+            spawned.hurtServer((net.minecraft.server.level.ServerLevel) spawned.level(), maid.damageSources().mobAttack(maid), 2);
             return spawned;
         });
         ctx.ticks(2);

@@ -106,7 +106,7 @@ class FriendlyGuardTest {
             ServerPlayer owner = Owners.visitor(ctx, "TlmsGuardOwner", 0, 0, 0);
             TamableAnimal wolf = Owners.pet(ctx, "minecraft:wolf", owner, 3, 0, 0);
             LivingEntity zombie = Actors.spawn(ctx, "minecraft:zombie", -3, 0, 0, true);
-            wolf.hurt(Hits.source(ctx.level(), DamageTypes.MOB_ATTACK, zombie, zombie), 1000.0F);
+            wolf.hurtServer((net.minecraft.server.level.ServerLevel) wolf.level(), Hits.source(ctx.level(), DamageTypes.MOB_ATTACK, zombie, zombie), 1000.0F);
             ctx.check(wolf.isDeadOrDying()).as("敌对生物致命一击后宠物").isTrue();
         });
     }

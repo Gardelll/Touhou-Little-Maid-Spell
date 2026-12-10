@@ -1,6 +1,7 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
-import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
+import com.github.yimeng261.maidspell.stagewright.support.Maids;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
@@ -14,7 +15,7 @@ import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
@@ -23,7 +24,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -60,9 +61,9 @@ class FunctionTest {
     private static final int FAST_PULSE = 20;
 
     /** 镇石不拦截的生成方式（与实现一致的快照）。 */
-    private static final Set<MobSpawnType> STONE_EXEMPT = EnumSet.of(MobSpawnType.BREEDING, MobSpawnType.MOB_SUMMONED,
-            MobSpawnType.CONVERSION, MobSpawnType.BUCKET, MobSpawnType.SPAWN_EGG, MobSpawnType.COMMAND,
-            MobSpawnType.DISPENSER, MobSpawnType.SPAWNER);
+    private static final Set<EntitySpawnReason> STONE_EXEMPT = EnumSet.of(EntitySpawnReason.BREEDING, EntitySpawnReason.MOB_SUMMONED,
+            EntitySpawnReason.CONVERSION, EntitySpawnReason.BUCKET, EntitySpawnReason.SPAWN_ITEM_USE, EntitySpawnReason.COMMAND,
+            EntitySpawnReason.DISPENSER, EntitySpawnReason.SPAWNER);
     /** 春花-返的"重击"：8 点，明显高于触发阈值（4 点或 10% 最大生命）。 */
     private static final float HEAVY = 8;
     /** 镇石压制范围：以镇石所在区块为中心 7×7 区块。 */
@@ -132,12 +133,12 @@ class FunctionTest {
                     Actors.stillMaid(ctx, OUTSIDE, 0, OUTSIDE),
                     Actors.spawn(ctx, "minecraft:cow", -OUTSIDE, 0, 0, true));
         });
-        ctx.await(SLOW_PULSE + 5, "女仆获得力量", () -> rig.maid().hasEffect(MobEffects.DAMAGE_BOOST));
+        ctx.await(SLOW_PULSE + 5, "女仆获得力量", () -> rig.maid().hasEffect(MobEffects.STRENGTH));
         ctx.run(() -> {
-            expectEffect(ctx, "女仆", rig.maid(), MobEffects.DAMAGE_BOOST, 1, true);
+            expectEffect(ctx, "女仆", rig.maid(), MobEffects.STRENGTH, 1, true);
             expectNoEffect(ctx, "女仆", rig.maid(), MobEffects.WITHER);
             for (Map.Entry<String, Mob> entry : Map.of("牛", rig.cow(), "僵尸", rig.zombie()).entrySet()) {
-                expectEffect(ctx, entry.getKey(), entry.getValue(), MobEffects.DAMAGE_BOOST, 1, true);
+                expectEffect(ctx, entry.getKey(), entry.getValue(), MobEffects.STRENGTH, 1, true);
                 expectEffect(ctx, entry.getKey(), entry.getValue(), MobEffects.WITHER, 0, true);
             }
             ctx.check(effectIds(rig.farMaid())).as("距花 4 格的女仆的效果").isEmpty();
@@ -157,7 +158,7 @@ class FunctionTest {
         ctx.await(SLOW_PULSE + 5, "女仆获得生命恢复", () -> rig.maid().hasEffect(MobEffects.REGENERATION));
         ctx.run(() -> {
             expectEffect(ctx, "女仆", rig.maid(), MobEffects.REGENERATION, 0, false);
-            expectEffect(ctx, "女仆", rig.maid(), MobEffects.DAMAGE_RESISTANCE, 0, false);
+            expectEffect(ctx, "女仆", rig.maid(), MobEffects.RESISTANCE, 0, false);
             ctx.check(effectIds(rig.cow())).as("范围内牛的效果").isEmpty();
             ctx.check(effectIds(rig.farMaid())).as("距花 4 格的女仆的效果").isEmpty();
         });
@@ -173,7 +174,7 @@ class FunctionTest {
                     Actors.stillMaid(ctx, 0, 0, OUTSIDE));
             for (LivingEntity living : List.of(made.maid(), made.cow(), made.farMaid())) {
                 living.addEffect(new MobEffectInstance(MobEffects.POISON, 1200, 0));
-                living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 0));
+                living.addEffect(new MobEffectInstance(MobEffects.SPEED, 1200, 0));
             }
             return made;
         });
@@ -210,34 +211,34 @@ class FunctionTest {
         ctx.run(() -> {
             Map<String, String> actual = new TreeMap<>();
             Map<String, String> expected = new TreeMap<>();
-            for (MobSpawnType type : MobSpawnType.values()) {
+            for (EntitySpawnReason type : EntitySpawnReason.values()) {
                 String want = STONE_EXEMPT.contains(type) ? "DEFAULT" : "FAIL";
                 expected.put("僵尸@同区块 " + type, want);
                 actual.put("僵尸@同区块 " + type, check(level, EntityType.ZOMBIE, spot.sameX(), spot.y(), spot.z(), type));
             }
             expected.put("僵尸@第3区块 NATURAL", "FAIL");
-            actual.put("僵尸@第3区块 NATURAL", check(level, EntityType.ZOMBIE, spot.edgeX(), spot.y(), spot.z(), MobSpawnType.NATURAL));
+            actual.put("僵尸@第3区块 NATURAL", check(level, EntityType.ZOMBIE, spot.edgeX(), spot.y(), spot.z(), EntitySpawnReason.NATURAL));
             expected.put("僵尸@第4区块 NATURAL", "DEFAULT");
-            actual.put("僵尸@第4区块 NATURAL", check(level, EntityType.ZOMBIE, spot.outsideX(), spot.y(), spot.z(), MobSpawnType.NATURAL));
+            actual.put("僵尸@第4区块 NATURAL", check(level, EntityType.ZOMBIE, spot.outsideX(), spot.y(), spot.z(), EntitySpawnReason.NATURAL));
             expected.put("牛@同区块 NATURAL", "DEFAULT");
-            actual.put("牛@同区块 NATURAL", check(level, EntityType.COW, spot.sameX(), spot.y(), spot.z(), MobSpawnType.NATURAL));
+            actual.put("牛@同区块 NATURAL", check(level, EntityType.COW, spot.sameX(), spot.y(), spot.z(), EntitySpawnReason.NATURAL));
             ServerLevel overworld = ctx.server().overworld();
             if (overworld != level) {
                 expected.put("僵尸@其他维度同坐标 NATURAL", "DEFAULT");
-                actual.put("僵尸@其他维度同坐标 NATURAL", check(overworld, EntityType.ZOMBIE, spot.sameX(), spot.y(), spot.z(), MobSpawnType.NATURAL));
+                actual.put("僵尸@其他维度同坐标 NATURAL", check(overworld, EntityType.ZOMBIE, spot.sameX(), spot.y(), spot.z(), EntitySpawnReason.NATURAL));
             }
             ctx.check(actual).as("生成位置检查结果").isEqualTo(expected);
 
             ctx.setBlock(0, 0, 0, Blocks.AIR);
         });
         ctx.ticks(2);
-        ctx.run(() -> ctx.check(check(level, EntityType.ZOMBIE, spot.sameX(), spot.y(), spot.z(), MobSpawnType.NATURAL))
+        ctx.run(() -> ctx.check(check(level, EntityType.ZOMBIE, spot.sameX(), spot.y(), spot.z(), EntitySpawnReason.NATURAL))
                 .as("拆掉镇石后同区块僵尸 NATURAL").isEqualTo("DEFAULT"));
     }
 
-    private static String check(ServerLevel level, EntityType<? extends Mob> type, int x, int y, int z, MobSpawnType spawnType) {
-        Mob mob = type.create(level);
-        mob.moveTo(x + 0.5, y, z + 0.5);
+    private static String check(ServerLevel level, EntityType<? extends Mob> type, int x, int y, int z, EntitySpawnReason spawnType) {
+        Mob mob = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        mob.snapTo(x + 0.5, y, z + 0.5);
         MobSpawnEvent.PositionCheck event = new MobSpawnEvent.PositionCheck(mob, level, spawnType, null);
         NeoForge.EVENT_BUS.post(event);
         mob.discard();
@@ -269,7 +270,7 @@ class FunctionTest {
             target.invulnerableTime = 0;
             rig.otherTarget().invulnerableTime = 0;
             float targetBefore = target.getHealth();
-            target.hurt(maid.damageSources().mobAttack(maid), 8);
+            target.hurtServer((net.minecraft.server.level.ServerLevel) target.level(), maid.damageSources().mobAttack(maid), 8);
             rig.otherTarget().hurt(plain.damageSources().mobAttack(plain), 8);
             // 按目标实际掉的血（扣过护甲）回复
             float dealt = targetBefore - target.getHealth();
@@ -306,13 +307,13 @@ class FunctionTest {
             sources.forEach((name, source) -> {
                 maid.invulnerableTime = 0;
                 plain.invulnerableTime = 0;
-                protectedHits.put(name, maid.hurt(source, 2));
-                plainHits.put(name, plain.hurt(plain.damageSources().source(source.typeHolder().unwrapKey().orElseThrow()), 2));
+                protectedHits.put(name, maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, 2));
+                plainHits.put(name, plain.hurtServer((net.minecraft.server.level.ServerLevel) plain.level(), plain.damageSources().source(source.typeHolder().unwrapKey().orElseThrow()), 2));
             });
             ctx.check(protectedHits).as("熔岩狐叶女仆受到各类火焰伤害").isEqualTo(Map.of("hot_floor", false, "in_fire", false, "lava", false, "on_fire", false));
             ctx.check(plainHits).as("无饰品女仆受到各类火焰伤害").isEqualTo(Map.of("hot_floor", true, "in_fire", true, "lava", true, "on_fire", true));
             maid.invulnerableTime = 0;
-            ctx.check(maid.hurt(maid.damageSources().fellOutOfWorld(), 1)).as("熔岩狐叶女仆受到掉出世界伤害").isTrue();
+            ctx.check(maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().fellOutOfWorld(), 1)).as("熔岩狐叶女仆受到掉出世界伤害").isTrue();
             maid.igniteForSeconds(5);
             ctx.check(maid.isOnFire()).as("点燃后女仆着火").isTrue();
         });
@@ -386,24 +387,24 @@ class FunctionTest {
         float light = (float) (max * 0.10) - 0.1F;
         Actors.setMaidHealth(maid, max / 2);
         maid.invulnerableTime = 0;
-        maid.hurt(maid.damageSources().generic(), light);
+        maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), light);
         ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("受到 " + light + " 点（低于阈值）伤害后的层数").isEqualTo(3);
         float before = maid.getHealth();
         Actors.setMaidHealth(plain, before);
         plain.invulnerableTime = 0;
-        plain.hurt(plain.damageSources().generic(), HEAVY);
+        plain.hurtServer((net.minecraft.server.level.ServerLevel) plain.level(), plain.damageSources().generic(), HEAVY);
         float dealt = before - plain.getHealth();
         ctx.record("heavyDealt", dealt);
         maid.invulnerableTime = 0;
-        maid.hurt(maid.damageSources().generic(), HEAVY);
+        maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), HEAVY);
         ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("受到重击后的层数").isEqualTo(2);
         ctx.check(maid.getHealth()).as("受到重击（实际扣 " + dealt + "）并回复 5% 最大生命后的生命")
                 .isCloseTo(before - dealt + max * 0.05, 1e-3);
-        ItemStack stack = maid.getMaidBauble().getStackInSlot(0);
+        ItemStack stack = Maids.bauble(maid, 0);
         ctx.check(stack.get(MaidSpellDataComponents.SPRING_BLOOM_RETURN_TRIGGER_COOLDOWN_UNTIL.get()))
                 .as("触发冷却截止时间").isEqualTo(maid.level().getGameTime() + 200);
         maid.invulnerableTime = 0;
-        maid.hurt(maid.damageSources().generic(), HEAVY);
+        maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), HEAVY);
         ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("冷却中再受到重击后的层数").isEqualTo(2);
     }
 
@@ -423,10 +424,10 @@ class FunctionTest {
             ctx.check(maid.getFavorabilityManager().getLevel()).as("好感度等级").isEqualTo(3);
             BaubleRecords.castSpringBloom(maid);
             maid.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 600, 0));
-            maid.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 1200, 0));
+            maid.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 1200, 0));
             Actors.setMaidHealth(maid, maid.getMaxHealth() / 2);
             maid.invulnerableTime = 0;
-            maid.hurt(maid.damageSources().generic(), HEAVY);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), HEAVY);
             ctx.check(effectIds(maid)).as("触发后剩下的效果").isEqualTo(List.of("minecraft:weakness"));
         });
     }
@@ -448,8 +449,13 @@ class FunctionTest {
             EntityMaid plain = maids[1];
             int before = maid.getFavorability();
             int plainBefore = plain.getFavorability();
-            NeoForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, new ItemStack(Items.BREAD)));
-            NeoForge.EVENT_BUS.post(new MaidAfterEatEvent(plain, new ItemStack(Items.BREAD)));
+            // 车万女仆不再发进食事件，进食后逐个调用饰品的进食回调；这里照它的写法分发
+            for (EntityMaid eater : new EntityMaid[]{maid, plain}) {
+                eater.getMaidBauble().fireEvent((bauble, stack) -> {
+                    bauble.onMaidEat(eater, stack, new ItemStack(Items.BREAD), MaidMealType.HOME_MEAL);
+                    return false;
+                });
+            }
             ctx.check(maid.getFavorability() - before).as("馥郁巧思女仆进食后好感度增量").isEqualTo(2);
             ctx.check(plain.getFavorability() - plainBefore).as("无饰品女仆进食后好感度增量").isEqualTo(0);
         });
@@ -458,7 +464,7 @@ class FunctionTest {
     // ---- 工具 ----
 
     private static Block block(String path) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(NS + path));
+        return BuiltInRegistries.BLOCK.getValue(Identifier.parse(NS + path));
     }
 
     private static void expectEffect(Stage ctx, String who, LivingEntity entity, Holder<MobEffect> effect,

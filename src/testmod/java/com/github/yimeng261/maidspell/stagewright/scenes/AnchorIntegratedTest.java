@@ -13,7 +13,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -66,14 +66,14 @@ class AnchorIntegratedTest {
         EntityMaid maid = ctx.get(() -> {
             ServerLevel nether = ctx.server().getLevel(Level.NETHER);
             for (ChunkPos chunk : List.of(first, second)) {
-                nether.setChunkForced(chunk.x, chunk.z, true);
-                ctx.cleanup(() -> nether.setChunkForced(chunk.x, chunk.z, false));
+                nether.setChunkForced(chunk.x(), chunk.z(), true);
+                ctx.cleanup(() -> nether.setChunkForced(chunk.x(), chunk.z(), false));
             }
-            EntityMaid created = (EntityMaid) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(Actors.MAID)).create(nether);
+            EntityMaid created = (EntityMaid) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(Actors.MAID)).create(nether, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
             created.setTame(true, false);
-            created.setOwnerUUID(player.getUUID());
+            created.setOwnerReference(net.minecraft.world.entity.EntityReference.of(player.getUUID()));
             created.setNoAi(true);
-            created.moveTo(first.getMiddleBlockX() + 0.5, 128, first.getMiddleBlockZ() + 0.5);
+            created.snapTo(first.getMiddleBlockX() + 0.5, 128, first.getMiddleBlockZ() + 0.5);
             nether.addFreshEntity(created);
             ctx.cleanup(() -> Actors.cleanupEntity(created));
             Actors.equipBauble(created, ANCHOR);

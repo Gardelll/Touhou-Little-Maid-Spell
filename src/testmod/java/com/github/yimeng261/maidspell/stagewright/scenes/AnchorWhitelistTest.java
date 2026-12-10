@@ -109,7 +109,7 @@ class AnchorWhitelistTest {
         EntityMaid maid = ctx.get(() -> {
             EntityMaid m = Actors.spawn(ctx, Actors.MAID, 0, 0, 0, true, (EntityMaid e) -> {
                 e.setTame(true, false);
-                e.setOwnerUUID(UUID.randomUUID());
+                e.setOwnerReference(net.minecraft.world.entity.EntityReference.of(UUID.randomUUID()));
             });
             Actors.equipBauble(m, AnchorTest.ANCHOR);
             return m;

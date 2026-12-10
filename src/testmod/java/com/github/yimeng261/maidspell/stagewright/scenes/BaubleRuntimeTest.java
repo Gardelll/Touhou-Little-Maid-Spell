@@ -15,7 +15,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -85,7 +85,7 @@ class BaubleRuntimeTest {
         }
         entity.invulnerableTime = 0;
         float before = entity.getHealth();
-        entity.hurt(entity.damageSources().generic(), amount);
+        entity.hurtServer((net.minecraft.server.level.ServerLevel) entity.level(), entity.damageSources().generic(), amount);
         return before - entity.getHealth();
     }
 
@@ -104,7 +104,7 @@ class BaubleRuntimeTest {
         Mob zombie = ctx.get(() -> Actors.spawn(ctx, "minecraft:zombie", 0, 0, 2, true));
         ctx.ticks(2);
         ctx.run(() -> {
-            zombie.hurt(maid.damageSources().mobAttack(maid), 4);
+            zombie.hurtServer((net.minecraft.server.level.ServerLevel) zombie.level(), maid.damageSources().mobAttack(maid), 4);
             ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             int blocked = 0;
             int limit = Config.woundRimeBladeRecordTimes * 2 + 2;
@@ -138,7 +138,7 @@ class BaubleRuntimeTest {
         EntityMaid other = ctx.get(() -> Actors.stillMaid(ctx, 0, 0, 2));
         ctx.ticks(2);
         ctx.run(() -> {
-            other.hurt(maid.damageSources().mobAttack(maid), 2);
+            other.hurtServer((net.minecraft.server.level.ServerLevel) other.level(), maid.damageSources().mobAttack(maid), 2);
             ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("打女仆后有禁疗记录").isFalse();
             Actors.setMaidHealth(other, other.getMaxHealth() - 4);
             float before = other.getHealth();
@@ -176,15 +176,15 @@ class BaubleRuntimeTest {
         UUID id = zombie.getUUID();
         ctx.ticks(2);
         ctx.run(() -> {
-            zombie.hurt(maid.damageSources().mobAttack(maid), 4);
+            zombie.hurtServer((net.minecraft.server.level.ServerLevel) zombie.level(), maid.damageSources().mobAttack(maid), 4);
             ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             switch (how) {
-                case "death" -> zombie.kill();
+                case "death" -> zombie.kill((net.minecraft.server.level.ServerLevel) zombie.level());
                 case "unload" -> zombie.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                 default -> {
                     ServerLevel nether = ctx.server().getLevel(Level.NETHER);
-                    Entity moved = zombie.changeDimension(new DimensionTransition(nether, zombie.position(), Vec3.ZERO,
-                            0, 0, DimensionTransition.DO_NOTHING));
+                    Entity moved = zombie.teleport(new TeleportTransition(nether, zombie.position(), Vec3.ZERO,
+                            0, 0, TeleportTransition.DO_NOTHING));
                     if (moved != null) {
                         ctx.cleanup(() -> Actors.cleanupEntity(moved));
                     }
@@ -239,7 +239,7 @@ class BaubleRuntimeTest {
     private static void hurtBy(EntityMaid maid, Mob attacker) {
         Actors.setMaidHealth(maid, maid.getMaxHealth());
         maid.invulnerableTime = 0;
-        maid.hurt(maid.damageSources().mobAttack(attacker), 2);
+        maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().mobAttack(attacker), 2);
     }
 
     // ---- 复活与死亡 ----
@@ -297,7 +297,7 @@ class BaubleRuntimeTest {
 
     private static void buildRuntimeState(EntityMaid maid, Mob zombie) {
         hurt(maid, 2);
-        zombie.hurt(maid.damageSources().mobAttack(maid), 2);
+        zombie.hurtServer((net.minecraft.server.level.ServerLevel) zombie.level(), maid.damageSources().mobAttack(maid), 2);
         maid.setLastHurtByMob(zombie);
         hurtBy(maid, zombie);
     }

@@ -40,12 +40,12 @@ class AnchorIndexTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             var world = ctx.level();
-            EntityMaid maid = InitEntities.MAID.get().create(world);
-            Entity other = EntityType.PIG.create(world);
+            EntityMaid maid = InitEntities.MAID.get().create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            Entity other = EntityType.PIG.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
             if (maid == null || other == null) throw ctx.fail("无法创建测试实体");
             maid.setNoAi(true);
             BlockPos pos = ctx.rel(0, 0, 0);
-            maid.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            maid.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
             ctx.check(world.addFreshEntity(maid)).as("女仆进入世界").isTrue();
             MaidHardRemovalProtection.rememberProtected(maid);
             try {
@@ -103,12 +103,12 @@ class AnchorIndexTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             var world = ctx.level();
-            var maid = InitEntities.MAID.get().create(world);
-            var ordinary = InitEntities.MAID.get().create(world);
+            var maid = InitEntities.MAID.get().create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            var ordinary = InitEntities.MAID.get().create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
             if (maid == null || ordinary == null) throw ctx.fail("无法创建女仆");
             BlockPos pos = ctx.rel(0, 0, 0);
-            maid.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-            maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
+            maid.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
             ctx.check(world.addFreshEntity(maid)).as("戴锚定核心的女仆进入世界").isTrue();
             var accessor = (AnchorEntityCallbackAccessor) maid;
             try {

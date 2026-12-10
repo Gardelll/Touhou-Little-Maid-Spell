@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,7 +46,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 @DisplayName("魂之书女仆的生命保护")
 class SoulBookHealthTest {
     private static final String SOUL_BOOK = NS + "soul_book";
-    private static final ResourceLocation MAX_HEALTH_BONUS = ResourceLocation.parse(NS + "test_max_health_bonus");
+    private static final Identifier MAX_HEALTH_BONUS = Identifier.parse(NS + "test_max_health_bonus");
 
     @SuppressWarnings("unchecked")
     private static SynchedEntityData.DataItem<Float> healthEntry(EntityMaid maid) {
@@ -63,7 +63,7 @@ class SoulBookHealthTest {
     private static <T extends EntityMaid> T prepareDetached(Stage ctx, T maid) {
         BlockPos pos = ctx.rel(0, 0, 0);
         maid.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.SOUL_BOOK.get()));
+        com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.SOUL_BOOK.get()));
         ctx.cleanup(() -> SoulBookBauble.cleanupMaid(maid.getUUID()));
         return maid;
     }
@@ -128,23 +128,23 @@ class SoulBookHealthTest {
             EntityMaid maid = detachedMaid(ctx);
             float initial = maid.getHealth();
             DamageSource source = maid.damageSources().magic();
-            maid.hurt(source, initial * 2.0F);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, initial * 2.0F);
             float cap = maid.getMaxHealth() * (float) Config.soulBookDamageThresholdPercent;
             float reduced = Math.max(0.0F, initial - cap);
             ctx.check(maid.getHealth()).as("超量伤害封顶后的生命").isEqualTo(reduced);
             maid.invulnerableTime = 0;
-            maid.hurt(source, initial * 2.0F);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, initial * 2.0F);
             ctx.check(maid.getHealth()).as("受伤间隔内第二击之后的生命").isEqualTo(reduced);
 
             // 进世界之前经原版读档入口恢复残血
-            CompoundTag tag = maid.saveWithoutId(new CompoundTag());
+            CompoundTag tag = com.github.yimeng261.maidspell.utils.EntityNbt.saveWithoutId(maid);
             tag.putFloat("Health", cap / 2.0F);
-            maid.load(tag);
+            com.github.yimeng261.maidspell.utils.EntityNbt.load(maid, tag);
             ctx.check(maid.getHealth()).as("读档恢复的残血").isEqualTo(cap / 2.0F);
 
             maid.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
             advancePastSoulBookCooldown(maid);
-            maid.hurt(source, initial * 2.0F);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, initial * 2.0F);
             ctx.check(maid.getHealth()).as("不死图腾救下后的生命").isEqualTo(1.0F);
             ctx.check(maid.getMainHandItem().isEmpty()).as("不死图腾被消耗").isTrue();
             ctx.check(maid.isAlive()).as("不死图腾救下后女仆存活").isTrue();
@@ -152,7 +152,7 @@ class SoulBookHealthTest {
             maid.removeAllEffects();
             maid.setAbsorptionAmount(0.0F);
             advancePastSoulBookCooldown(maid);
-            maid.hurt(source, initial * 2.0F);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, initial * 2.0F);
             ctx.check(maid.getHealth()).as("结算致死后的生命").isEqualTo(0.0F);
             ctx.check(maid.getPose()).as("结算致死后的姿态").isEqualTo(Pose.DYING);
         });
@@ -164,12 +164,12 @@ class SoulBookHealthTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             EntityMaid maid = detachedMaid(ctx);
-            CompoundTag tag = maid.saveWithoutId(new CompoundTag());
+            CompoundTag tag = com.github.yimeng261.maidspell.utils.EntityNbt.saveWithoutId(maid);
             tag.putFloat("Health", 7.0F);
             EntityMaid loaded = new EntityMaid(ctx.level());
-            loaded.load(tag);
+            com.github.yimeng261.maidspell.utils.EntityNbt.load(loaded, tag);
             ctx.check(loaded.getHealth()).as("读档后的生命").isEqualTo(7.0F);
-            ctx.check(loaded.getMaidBauble().getStackInSlot(0).is(MaidSpellItems.SOUL_BOOK.get()))
+            ctx.check(Maids.bauble(loaded, 0).is(MaidSpellItems.SOUL_BOOK.get()))
                     .as("读档后第一个饰品槽是魂之书").isTrue();
             loaded.setHealth(0.0F);
             ctx.check(loaded.getHealth()).as("读档后直接改生命为 0 之后的生命").isEqualTo(7.0F);
@@ -218,7 +218,7 @@ class SoulBookHealthTest {
             });
             boolean callbackRan = false;
             try {
-                maid.hurt(source, 1.0F);
+                maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), source, 1.0F);
             } catch (IllegalStateException e) {
                 if (e != interrupted) throw e;
                 callbackRan = true;

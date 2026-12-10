@@ -1,35 +1,11 @@
 # 尚未移植到 26.1 的 StageWright 场景测试，路径相对 src/testmod/java。移植完就删掉对应的行。
 
 # 饰品
-com/github/yimeng261/maidspell/mixin/stagewright/CoremodRewriteFixtureMixin.java
-com/github/yimeng261/maidspell/stagewright/client/ProxyHealthClient.java
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorIndexTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorIntegratedTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorPersistenceTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/AnchorSoulSlabTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/AnchorWhitelistTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/BaubleRuntimeIntegratedTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/BaubleRuntimeTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/ConfigFileTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/CoremodMixinCompatTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/DreamCrystalFixtures.java
-com/github/yimeng261/maidspell/stagewright/scenes/DreamCrystalTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/DreamCrystalWearerTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketIntegratedTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketNetworkTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/EnderPocketTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/FriendlyGuardTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/FunctionTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/HealthWriteGuardTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/MaidLethalHitTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/OwnerTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/SoulBookHealthTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/StateMigrationTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/TrueDamageTest.java
-com/github/yimeng261/maidspell/stagewright/support/BaubleRecords.java
-com/github/yimeng261/maidspell/stagewright/support/CoremodRewriteFixture.java
-com/github/yimeng261/maidspell/stagewright/support/ProxyHealthProbe.java
 
 # 世界
 com/github/yimeng261/maidspell/stagewright/data/**

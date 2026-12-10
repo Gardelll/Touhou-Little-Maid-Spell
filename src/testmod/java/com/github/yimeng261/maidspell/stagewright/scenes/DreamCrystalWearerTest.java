@@ -8,13 +8,12 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
@@ -35,7 +34,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 class DreamCrystalWearerTest {
     private static final int REFRESH_WAIT = 30;
     private static final int TOOL_DAMAGE = 50;
-    private static final ResourceLocation SPEED_MODIFIER = ResourceLocation.parse(NS + "dream_crystal_speed");
+    private static final Identifier SPEED_MODIFIER = Identifier.parse(NS + "dream_crystal_speed");
 
     @DisplayName("戴上后生命上限 +50%、攻速翻倍、背包工具修耐久、Curios 各栏位 +1、主人获得万法皆通；取下后撤掉")
     @Test
@@ -48,9 +47,12 @@ class DreamCrystalWearerTest {
         ItemStack tool = ctx.get(() -> {
             ItemStack sword = new ItemStack(Items.IRON_SWORD);
             sword.setDamageValue(TOOL_DAMAGE);
-            ((IItemHandlerModifiable) maid.getAvailableInv(false)).setStackInSlot(0, sword);
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getAvailableInv(false), 0, sword);
             Maids.putOn(maid, 0, com.github.yimeng261.maidspell.stagewright.support.Actors.stack(CRYSTAL));
-            return maid.getAvailableInv(false).getStackInSlot(0);
+            // 公开读取只给副本，修复写在女仆实际持有的那份上
+            net.minecraft.core.NonNullList<ItemStack> held = com.github.yimeng261.maidspell.stagewright.support.Reflect.field(
+                    maid.getMaidInv(), net.neoforged.neoforge.transfer.StacksResourceHandler.class, "stacks");
+            return held.get(0);
         });
         ctx.ticks(REFRESH_WAIT * 2);
         ctx.run(() -> {
@@ -66,7 +68,7 @@ class DreamCrystalWearerTest {
             ctx.record("curioSlotsBefore", slotsBefore);
             ctx.check(slots).as("Curios 各栏位格数").isEqualTo(expected);
             AdvancementHolder advancement = ctx.server().getAdvancements()
-                    .get(ResourceLocation.parse(NS + "dream_crystal/all_spells_mastered"));
+                    .get(Identifier.parse(NS + "dream_crystal/all_spells_mastered"));
             ctx.check(advancement).as("万法皆通进度").isNotNull();
             if (advancement != null) {
                 ctx.check(owner.getAdvancements().getOrStartProgress(advancement).isDone()).as("主人获得万法皆通").isTrue();

@@ -63,23 +63,23 @@ class AnchorPersistenceTest {
 
     private static void run(Stage ctx) throws IOException, ReflectiveOperationException {
         var level = ctx.level();
-        EntityMaid maid = InitEntities.MAID.get().create(level);
+        EntityMaid maid = InitEntities.MAID.get().create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         if (maid == null) throw ctx.fail("无法创建女仆");
         UUID uuid = maid.getUUID();
         UUID owner = UUID.randomUUID();
-        maid.setOwnerUUID(owner);
+        maid.setOwnerReference(net.minecraft.world.entity.EntityReference.of(owner));
         maid.setTame(true, false);
-        maid.getMaidBauble().setStackInSlot(0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
+        com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, new ItemStack(MaidSpellItems.ANCHOR_CORE.get()));
         BlockPos original = ctx.rel(0, 0, 0);
         maid.setPos(original.getX() + 0.5, original.getY(), original.getZ() + 0.5);
-        var chunk = new ChunkPos(original);
+        var chunk = ChunkPos.containing(original);
         var folder = Files.createTempDirectory("maidspell-anchor-persistence-");
         try {
             var firstDisk = storage(level, folder);
             try (var first = manager(firstDisk)) {
                 first.updateChunkStatus(chunk, Visibility.TICKING);
                 awaitEntitiesLoaded(level, firstDisk, first, chunk);
-                Entity pig = EntityType.PIG.create(level);
+                Entity pig = EntityType.PIG.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                 if (pig == null) throw ctx.fail("无法创建猪");
                 pig.setPos(maid.getX(), maid.getY(), maid.getZ());
                 ctx.check(first.addNewEntityWithoutEvent(pig)).as("普通实体先加入区段管理器").isTrue();
@@ -138,7 +138,7 @@ class AnchorPersistenceTest {
                 sections.remove(key);
                 sectionIds.remove(key);
                 ctx.check(first.getEntityGetter().get(uuid) == maid
-                        && sections.getExistingSectionsInChunk(chunk.toLong())
+                        && sections.getExistingSectionsInChunk(chunk.pack())
                         .flatMap(EntitySection::getEntities).anyMatch(entry -> entry == maid))
                         .as("UUID 查询与存盘遍历都保留女仆").isTrue();
 
@@ -161,12 +161,12 @@ class AnchorPersistenceTest {
             try (var reopened = manager(disk)) {
                 reopened.updateChunkStatus(chunk, Visibility.TICKING);
                 awaitEntitiesLoaded(level, disk, reopened, chunk);
-                ctx.check(reopened.areEntitiesLoaded(chunk.toLong())).as("重开的管理器读完区块实体").isTrue();
+                ctx.check(reopened.areEntitiesLoaded(chunk.pack())).as("重开的管理器读完区块实体").isTrue();
                 var restored = reopened.getEntityGetter().get(uuid);
                 if (!(restored instanceof EntityMaid restoredMaid) || restored == maid) {
                     throw ctx.fail("重开的管理器没从磁盘读回女仆：" + restored);
                 }
-                ctx.check(owner.equals(restoredMaid.getOwnerUUID()) && AnchorCoreProtection.hasAnchorCore(restoredMaid)
+                ctx.check(owner.equals(com.github.yimeng261.maidspell.utils.OwnerLookup.ownerUuid(restoredMaid)) && AnchorCoreProtection.hasAnchorCore(restoredMaid)
                         && restoredMaid.blockPosition().equals(maid.blockPosition()))
                         .as("读回的女仆保留主人、锚定核心与新位置").isTrue();
                 MaidHardRemovalProtection.rememberProtected(restoredMaid);
@@ -201,7 +201,7 @@ class AnchorPersistenceTest {
      */
     private static void awaitEntitiesLoaded(ServerLevel level, EntityStorage storage,
                                             PersistentEntitySectionManager<Entity> manager, ChunkPos chunk) {
-        for (int i = 0; i < 100 && !manager.areEntitiesLoaded(chunk.toLong()); i++) {
+        for (int i = 0; i < 100 && !manager.areEntitiesLoaded(chunk.pack()); i++) {
             storage.flush(false);
             while (level.getChunkSource().pollTask()) {
                 // 逐个处理排队的区块主线程任务，读档回调在其中

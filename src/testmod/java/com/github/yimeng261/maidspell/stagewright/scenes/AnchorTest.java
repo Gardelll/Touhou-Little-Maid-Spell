@@ -25,13 +25,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.monster.Witch;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ForcedChunksSavedData;
+import com.github.yimeng261.maidspell.stagewright.support.Reflect;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -60,7 +61,7 @@ class AnchorTest {
     private static EntityMaid anchoredFor(Stage ctx, UUID owner, int dx, int dz) {
         EntityMaid maid = Actors.spawn(ctx, Actors.MAID, dx, 0, dz, true, (EntityMaid m) -> {
             m.setTame(true, false);
-            m.setOwnerUUID(owner);
+            m.setOwnerReference(net.minecraft.world.entity.EntityReference.of(owner));
         });
         Actors.equipBauble(maid, ANCHOR);
         return maid;
@@ -68,7 +69,7 @@ class AnchorTest {
 
     static ChunkLoadingData.LevelAndChunkPos here(Entity entity) {
         ChunkPos chunk = entity.chunkPosition();
-        return new ChunkLoadingData.LevelAndChunkPos(entity.level().dimension(), chunk.x, chunk.z);
+        return new ChunkLoadingData.LevelAndChunkPos(entity.level().dimension(), chunk.x(), chunk.z());
     }
 
     private static Map<UUID, Optional<ChunkLoadingData.LevelAndChunkPos>> pending(MinecraftServer server, UUID owner) {
@@ -162,13 +163,20 @@ class AnchorTest {
 
     /** 区块是否挂着任何实体票据的强加载（场地里只有锚定核心会挂实体票据）。 */
     private static boolean entityForced(ServerLevel level, ChunkPos chunk) {
-        ForcedChunksSavedData data = level.getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
+        TicketStorage data = level.getDataStorage().get(TicketStorage.TYPE);
         if (data == null) {
             return false;
         }
+        // 票据追踪器不公开按区块的查询，直接读它内部按区块记的票据主人表
         var tickets = data.getEntityForcedChunks();
-        return tickets.getTickingChunks().values().stream().anyMatch(chunks -> chunks.contains(chunk.toLong()))
-                || tickets.getChunks().values().stream().anyMatch(chunks -> chunks.contains(chunk.toLong()));
+        for (String table : new String[]{"sourcesLoading", "sourcesLoadingNaturalSpawning"}) {
+            it.unimi.dsi.fastutil.longs.Long2ObjectMap<?> byChunk = Reflect.field(tickets,
+                    net.neoforged.neoforge.common.world.chunk.ForcedChunkManager.TicketTracker.class, table);
+            if (byChunk.containsKey(chunk.pack())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A 离线时对这只女仆留了待删记录，同一只女仆改由 B 锚定：B 的记录照常生效。 */
@@ -185,7 +193,7 @@ class AnchorTest {
         ctx.run(() -> Maids.takeOffAll(maid));
         ctx.await(10, "A 的记录删除", () -> ChunkLoadingData.getRecord(server, a, id) == null);
         ctx.run(() -> {
-            maid.setOwnerUUID(b);
+            maid.setOwnerReference(net.minecraft.world.entity.EntityReference.of(b));
             Actors.equipBauble(maid, ANCHOR);
         });
         ctx.await(10, "B 的记录建立", () -> here(maid).equals(ChunkLoadingData.getRecord(server, b, id)));
@@ -214,13 +222,13 @@ class AnchorTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         ctx.run(() -> {
             EntityMaid maid = anchoredFor(ctx, UUID.randomUUID(), 0, 0);
-            ctx.check(maid.convertTo(EntityType.WITCH, true)).as("锚定女仆转化结果").isNull();
+            ctx.check(maid.convertTo(EntityType.WITCH, net.minecraft.world.entity.ConversionParams.single(maid, true, false), witch -> { })).as("锚定女仆转化结果").isNull();
             ServerLevel level = ctx.level();
-            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
-            bolt.moveTo(maid.position());
+            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            bolt.snapTo(maid.position());
             maid.thunderHit(level, bolt);
             ctx.check(maid.isRemoved()).as("雷击后女仆被移除").isFalse();
-            ctx.check(maid.getMaidBauble().getStackInSlot(0).getItem().builtInRegistryHolder().getRegisteredName())
+            ctx.check(Maids.bauble(maid, 0).getItem().builtInRegistryHolder().getRegisteredName())
                     .as("雷击后第一格饰品").isEqualTo(ANCHOR);
         });
     }
@@ -232,7 +240,7 @@ class AnchorTest {
         Stage ctx = Stage.flat(game, plot, reporter);
         EntityMaid maid = ctx.get(() -> {
             EntityMaid anchored = anchoredFor(ctx, UUID.randomUUID(), 0, 0);
-            anchored.getMaidInv().setStackInSlot(0, new ItemStack(Items.DIAMOND, 3));
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(anchored.getMaidInv(), 0, new ItemStack(Items.DIAMOND, 3));
             ctx.check(PersistentEntityLifecycleGuard.shouldBlockRemoval(anchored, Entity.RemovalReason.UNLOADED_TO_CHUNK))
                     .as("拦下随区块卸载").isFalse();
             return anchored;
@@ -242,9 +250,9 @@ class AnchorTest {
             if (!(reloaded instanceof EntityMaid again)) {
                 throw ctx.fail("重新加载后不是女仆：" + reloaded);
             }
-            ctx.check(again.getMaidBauble().getStackInSlot(0).getItem().builtInRegistryHolder().getRegisteredName())
+            ctx.check(Maids.bauble(again, 0).getItem().builtInRegistryHolder().getRegisteredName())
                     .as("重新加载后第一格饰品").isEqualTo(ANCHOR);
-            ctx.check(again.getMaidInv().getStackInSlot(0).getCount()).as("重新加载后背包里的钻石").isEqualTo(3);
+            ctx.check(net.neoforged.neoforge.transfer.item.ItemUtil.getStack(again.getMaidInv(), 0).getCount()).as("重新加载后背包里的钻石").isEqualTo(3);
         });
     }
 
@@ -256,20 +264,20 @@ class AnchorTest {
         UUID owner = UUID.randomUUID();
         EntityMaid there = ctx.get(() -> {
             EntityMaid maid = anchoredFor(ctx, owner, 0, 0);
-            maid.getMaidInv().setStackInSlot(0, new ItemStack(Items.DIAMOND, 3));
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidInv(), 0, new ItemStack(Items.DIAMOND, 3));
             ServerLevel nether = server.getLevel(Level.NETHER);
-            ChunkPos target = new ChunkPos(new BlockPos(ctx.rel(0, 0, 0).getX() / 8, 64, ctx.rel(0, 0, 0).getZ() / 8));
-            nether.setChunkForced(target.x, target.z, true);
-            ctx.cleanup(() -> nether.setChunkForced(target.x, target.z, false));
+            ChunkPos target = ChunkPos.containing(new BlockPos(ctx.rel(0, 0, 0).getX() / 8, 64, ctx.rel(0, 0, 0).getZ() / 8));
+            nether.setChunkForced(target.x(), target.z(), true);
+            ctx.cleanup(() -> nether.setChunkForced(target.x(), target.z(), false));
             Vec3 pos = new Vec3(target.getMiddleBlockX() + 0.5, 128, target.getMiddleBlockZ() + 0.5);
             Entity moved = Maids.copyToDimension(ctx, maid, nether, pos);
             if (!(moved instanceof EntityMaid copied)) {
                 throw ctx.fail("换维度后不是女仆：" + moved);
             }
             ctx.cleanup(() -> Actors.cleanupEntity(copied));
-            ctx.check(copied.getMaidBauble().getStackInSlot(0).getItem().builtInRegistryHolder().getRegisteredName())
+            ctx.check(Maids.bauble(copied, 0).getItem().builtInRegistryHolder().getRegisteredName())
                     .as("换维度后第一格饰品").isEqualTo(ANCHOR);
-            ctx.check(copied.getMaidInv().getStackInSlot(0).getCount()).as("换维度后背包里的钻石").isEqualTo(3);
+            ctx.check(net.neoforged.neoforge.transfer.item.ItemUtil.getStack(copied.getMaidInv(), 0).getCount()).as("换维度后背包里的钻石").isEqualTo(3);
             return copied;
         });
         ctx.await(200, "记录跟到下界", () -> here(there).equals(ChunkLoadingData.getRecord(server, owner, there.getUUID())));
@@ -298,7 +306,7 @@ class AnchorTest {
 
     private static void use(ServerPlayer player, Entity target, ItemStack stack) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        player.interactOn(target, InteractionHand.MAIN_HAND);
+        player.interactOn(target, InteractionHand.MAIN_HAND, target.position());
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 
@@ -314,8 +322,8 @@ class AnchorTest {
             ServerLevel level = ctx.level();
             Pig pig = Actors.spawn(ctx, "minecraft:pig", 0, 0, 0, true);
             Villager villager = Actors.spawn(ctx, "minecraft:villager", 4, 0, 0, true);
-            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
-            bolt.moveTo(pig.position());
+            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            bolt.snapTo(pig.position());
             pig.thunderHit(level, bolt);
             villager.thunderHit(level, bolt);
             AABB box = new AABB(ctx.rel(0, 0, 0)).inflate(8);

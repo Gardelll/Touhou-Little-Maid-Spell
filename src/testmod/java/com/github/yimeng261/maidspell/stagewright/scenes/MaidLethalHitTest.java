@@ -51,7 +51,7 @@ class MaidLethalHitTest {
             trace.add(maid.getHealth());
             for (int swing = 0; swing < 40 && !maid.isDeadOrDying(); swing++) {
                 maid.invulnerableTime = 0;
-                husk.doHurtTarget(maid);
+                husk.doHurtTarget((net.minecraft.server.level.ServerLevel) husk.level(), maid);
                 trace.add(maid.getHealth());
             }
             ctx.record("每次出手后的女仆生命", trace);
@@ -68,7 +68,7 @@ class MaidLethalHitTest {
             Mob husk = husk(ctx);
             Actors.setMaidHealth(maid, LOW_HEALTH);
             maid.invulnerableTime = 0;
-            boolean landed = maid.hurt(mobAttack(ctx, husk), LETHAL);
+            boolean landed = maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), mobAttack(ctx, husk), LETHAL);
             ctx.check(landed).as("致命一击命中").isTrue();
             ctx.check(maid.getHealth()).as("致命一击后的生命").isEqualTo(0.0F);
             ctx.check(maid.isDeadOrDying()).as("致命一击后女仆死亡").isTrue();

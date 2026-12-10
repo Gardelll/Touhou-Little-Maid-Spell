@@ -43,7 +43,7 @@ final class DreamCrystalFixtures {
                     .as("复活记录").isEqualTo(List.of(at));
             maid.invulnerableTime = 0;
             float before = maid.getHealth();
-            maid.hurt(maid.damageSources().generic(), 4);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), 4);
             ctx.check(maid.getHealth()).as("无敌期间受 4 点伤害后的生命").isCloseTo(before, 1e-3);
         });
     }

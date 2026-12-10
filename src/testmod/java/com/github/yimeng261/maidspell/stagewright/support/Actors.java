@@ -1,5 +1,7 @@
 package com.github.yimeng261.maidspell.stagewright.support;
 
+import com.github.yimeng261.maidspell.mixin.accessor.LivingEntityHealthAccessor;
+import com.github.yimeng261.maidspell.utils.MaidHealthWriteGuard;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -53,10 +55,10 @@ public final class Actors {
         return (T) entity;
     }
 
-    /** 结束场景时先取下饰品（让饰品释放自己占用的票据与记录），再移除实体。 */
+    /** 结束场景时先取下饰品（让饰品释放自己占用的票据与记录），再按可信的硬移除移除实体。 */
     public static void cleanupEntity(Entity entity) {
         if (entity instanceof EntityMaid maid) Maids.takeOffAll(maid);
-        entity.discard();
+        com.github.yimeng261.maidspell.utils.MaidHardRemovalProtection.runAllowingHardRemoval(entity::discard);
     }
 
     /**
@@ -91,9 +93,12 @@ public final class Actors {
         }
     }
 
-    /** 直接设置女仆生命，只用于布置场景初始状态；主源集没有拦截女仆写血的逻辑，原版写入即可生效。 */
+    /**
+     * 直接设置女仆生命。本模组拦截非正常受伤造成的女仆扣血（setHealth 往下调会被忽略），
+     * 这里走它自己的带许可写入，魂之书女仆也能改，只用于布置场景初始状态。
+     */
     public static void setMaidHealth(EntityMaid maid, float health) {
-        maid.setHealth(health);
+        MaidHealthWriteGuard.writeAuthorized(maid, LivingEntityHealthAccessor.maidspell$getHealthAccessor(), health, false);
     }
 
     /** 把饰品放进女仆第一个饰品槽，返回女仆身上实际的那份物品。 */

@@ -15,7 +15,7 @@ import com.github.yimeng261.maidspell.utils.DataItem;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -47,7 +47,7 @@ class HealthWriteGuardTest {
     private static final String SOUL_BOOK = NS + "soul_book";
     private static final String HAIRPIN = NS + "hairpin";
     private static final String WOUND_RIME = NS + "wound_rime_blade";
-    private static final ResourceLocation MAX_HEALTH_BONUS = ResourceLocation.parse(NS + "test_max_health_bonus");
+    private static final Identifier MAX_HEALTH_BONUS = Identifier.parse(NS + "test_max_health_bonus");
 
     /** 像抢先接管 setHealth 的模组那样，把截断后的生命直接写进同步数据。 */
     private static void foreignWrite(LivingEntity entity, float health) {
@@ -107,7 +107,7 @@ class HealthWriteGuardTest {
         EntityMaid maid = ctx.get(() -> {
             EntityMaid m = Actors.stillMaid(ctx, -2, 0, 0);
             m.invulnerableTime = 0;
-            m.hurt(mobAttack(ctx, husk(ctx)), 3.0F);
+            m.hurtServer((net.minecraft.server.level.ServerLevel) m.level(), mobAttack(ctx, husk(ctx)), 3.0F);
             return m;
         });
         float afterHit = ctx.get(maid::getHealth);
@@ -174,7 +174,7 @@ class HealthWriteGuardTest {
             foreignWrite(owner, 10.0F);
             ctx.check(owner.getHealth()).as("没有记账的直接写入后主人的生命").isEqualTo(20.0F);
             owner.invulnerableTime = 0;
-            owner.hurt(owner.damageSources().generic(), 4.0F);
+            owner.hurtServer((net.minecraft.server.level.ServerLevel) owner.level(), owner.damageSources().generic(), 4.0F);
             ctx.check(owner.getHealth()).as("正常受 4 点伤害后主人的生命").isEqualTo(16.0F);
         });
     }
@@ -206,7 +206,7 @@ class HealthWriteGuardTest {
             owner.setHealth(2.0F);
             Players.ownedMaid(ctx, owner, 2, 0, 0, SOUL_BOOK);
             owner.invulnerableTime = 0;
-            owner.hurt(owner.damageSources().generic(), 6.0F);
+            owner.hurtServer((net.minecraft.server.level.ServerLevel) owner.level(), owner.damageSources().generic(), 6.0F);
             float after = owner.getHealth();
             owner.setHealth(owner.getMaxHealth());
             ctx.check(after).as("致死一击后主人的生命").isEqualTo(0.0F);
@@ -247,7 +247,7 @@ class HealthWriteGuardTest {
             owner.setHealth(2.0F);
             float maidBefore = maid.getHealth();
             maid.invulnerableTime = 0;
-            maid.hurt(maid.damageSources().generic(), 6.0F);
+            maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().generic(), 6.0F);
             ctx.check(owner.getHealth()).as("转伤后主人的生命").isEqualTo(2.0F);
             ctx.check(maidBefore - maid.getHealth()).as("女仆承受的伤害").isEqualTo(6.0F);
             owner.setHealth(owner.getMaxHealth());
@@ -268,7 +268,7 @@ class HealthWriteGuardTest {
         Mob zombie = ctx.get(() -> Actors.spawn(ctx, "minecraft:zombie", 0, 0, 2, true));
         ctx.ticks(2);
         ctx.run(() -> {
-            zombie.hurt(maid.damageSources().mobAttack(maid), 4.0F);
+            zombie.hurtServer((net.minecraft.server.level.ServerLevel) zombie.level(), maid.damageSources().mobAttack(maid), 4.0F);
             ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             float before = zombie.getHealth();
             foreignWrite(zombie, before + 2.0F);

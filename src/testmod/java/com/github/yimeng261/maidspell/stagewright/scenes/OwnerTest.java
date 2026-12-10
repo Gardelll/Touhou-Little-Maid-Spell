@@ -23,7 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -81,7 +81,7 @@ class OwnerTest {
             ctx.record("remote", "owned=" + remote.isOwnedBy(host) + " sleeping=" + remote.isSleeping() + " alive=" + remote.isAlive());
             ctx.check(listed(host).contains(plain.getUUID())).as("没装备末影腰包的女仆在列表里").isFalse();
             ctx.check(listed(host).contains(stranger.getUUID())).as("别人的女仆在列表里").isFalse();
-            ctx.record("watchingRemote", level.getChunkSource().chunkMap.getPlayers(new ChunkPos(far), false).contains(host));
+            ctx.record("watchingRemote", level.getChunkSource().chunkMap.getPlayers(ChunkPos.containing(far), false).contains(host));
             ctx.check(EnderPocketService.openMaidInventory(host, stranger.getUUID()))
                     .as("用末影腰包打开别人女仆的背包").isFalse();
             ctx.check(EnderPocketService.openMaidInventory(host, plain.getUUID()))
@@ -124,10 +124,10 @@ class OwnerTest {
         ctx.ticks(2);
         ctx.run(() -> {
             host.setHealth(10);
-            otherTarget.hurt(stranger.damageSources().mobAttack(stranger), 8);
+            otherTarget.hurtServer((net.minecraft.server.level.ServerLevel) otherTarget.level(), stranger.damageSources().mobAttack(stranger), 8);
             ctx.check(host.getHealth()).as("别人的喋血之心女仆打出 8 点后玩家生命").isCloseTo(10, 1e-4);
             float before = target.getHealth();
-            target.hurt(own.damageSources().mobAttack(own), 8);
+            target.hurtServer((net.minecraft.server.level.ServerLevel) target.level(), own.damageSources().mobAttack(own), 8);
             // 僵尸自带护甲，实际扣血少于 8
             float dealt = before - target.getHealth();
             ctx.check(host.getHealth()).as("自有喋血之心女仆打出 8 点（实际扣血 " + dealt + "）后主人生命")
@@ -147,17 +147,17 @@ class OwnerTest {
             ctx.record("damageState", Players.damageState(host));
             host.setHealth(20);
             host.invulnerableTime = 0;
-            ctx.check(host.hurt(host.damageSources().lava(), 2)).as("范围内有自有女仆时主人受到熔岩伤害").isFalse();
+            ctx.check(host.hurtServer((net.minecraft.server.level.ServerLevel) host.level(), host.damageSources().lava(), 2)).as("范围内有自有女仆时主人受到熔岩伤害").isFalse();
             host.igniteForSeconds(5);
             host.invulnerableTime = 0;
-            ctx.check(host.hurt(host.damageSources().onFire(), 1)).as("范围内有自有女仆时主人受到燃烧伤害").isFalse();
+            ctx.check(host.hurtServer((net.minecraft.server.level.ServerLevel) host.level(), host.damageSources().onFire(), 1)).as("范围内有自有女仆时主人受到燃烧伤害").isFalse();
             ctx.check(host.isOnFire()).as("受保护后主人仍着火").isFalse();
             BlockPos beyond = ctx.rel((int) Config.moltenFoxLeafOwnerRange + 4, 0, 0);
             own.teleportTo(beyond.getX() + 0.5, beyond.getY(), beyond.getZ() + 0.5);
             EntityMaid stranger = Actors.stillMaid(ctx, -3, 0, 0);
             Actors.equipBauble(stranger, NS + "molten_fox_leaf");
             host.invulnerableTime = 0;
-            ctx.check(host.hurt(host.damageSources().lava(), 2))
+            ctx.check(host.hurtServer((net.minecraft.server.level.ServerLevel) host.level(), host.damageSources().lava(), 2))
                     .as("自有女仆在范围外、只有别人的女仆在旁时主人受到熔岩伤害").isTrue();
         });
     }
@@ -204,7 +204,7 @@ class OwnerTest {
             spawned.setSchedule(MaidSchedule.ALL);
             spawned.setTask(TaskManager.findTask(TaskFeedOwner.UID).orElseThrow());
             Actors.equipBauble(spawned, NS + "fragrant_ingenuity");
-            spawned.getMaidInv().setStackInSlot(0, new ItemStack(Items.BREAD, 4));
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(spawned.getMaidInv(), 0, new ItemStack(Items.BREAD, 4));
             host.removeAllEffects();
             host.getFoodData().setFoodLevel(6);
             return spawned;
@@ -213,7 +213,7 @@ class OwnerTest {
         ctx.run(() -> {
             List<MobEffectInstance> effects = List.copyOf(host.getActiveEffects());
             ctx.record("effects", effects.stream().map(MobEffectInstance::toString).toList());
-            ctx.check(maid.getMaidInv().getStackInSlot(0).getCount()).as("女仆背包剩余面包").isAtMost(3);
+            ctx.check(net.neoforged.neoforge.transfer.item.ItemUtil.getStack(maid.getMaidInv(), 0).getCount()).as("女仆背包剩余面包").isAtMost(3);
             ctx.check(effects.size()).as("主人获得的效果数").isEqualTo(1);
             MobEffectInstance effect = effects.getFirst();
             ctx.check(effect.getEffect().value().isBeneficial()).as(effect + " 是正面效果").isTrue();
@@ -236,11 +236,11 @@ class OwnerTest {
             ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("施法后的层数").isEqualTo(1);
             host.setHealth(10);
             host.invulnerableTime = 0;
-            host.hurt(host.damageSources().generic(), 1.5F);
+            host.hurtServer((net.minecraft.server.level.ServerLevel) host.level(), host.damageSources().generic(), 1.5F);
             ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("主人受到 1.5 点伤害后的层数").isEqualTo(1);
             ctx.check(host.getHealth()).as("主人受到 1.5 点伤害后的生命").isCloseTo(8.5, 1e-4);
             host.invulnerableTime = 0;
-            host.hurt(host.damageSources().generic(), 6);
+            host.hurtServer((net.minecraft.server.level.ServerLevel) host.level(), host.damageSources().generic(), 6);
             ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("主人受到 6 点伤害后的层数").isEqualTo(0);
             ctx.check(host.getHealth()).as("主人受到 6 点伤害并回复 5% 最大生命后的生命")
                     .isCloseTo(8.5 - 6 + host.getMaxHealth() * Config.springBloomReturnHealRatio, 1e-4);

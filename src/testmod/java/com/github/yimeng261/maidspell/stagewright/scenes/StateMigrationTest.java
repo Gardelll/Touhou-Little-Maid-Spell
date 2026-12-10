@@ -147,8 +147,8 @@ class StateMigrationTest {
             ItemStack stack = Actors.stack(SPRING_BLOOM);
             stack.set(MaidSpellDataComponents.SPRING_BLOOM_RETURN_EXPIRIES.get(), List.of(local + 200, local + 300));
             stack.set(MaidSpellDataComponents.SPRING_BLOOM_RETURN_TRIGGER_COOLDOWN_UNTIL.get(), local + 10_000_000L);
-            maid.getMaidBauble().setStackInSlot(0, stack);
-            return new Rig(maid, maid.getMaidBauble().getStackInSlot(0));
+            com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.setStackInSlot(maid.getMaidBauble(), 0, stack);
+            return new Rig(maid, Maids.bauble(maid, 0));
         });
         ctx.ticks(2);
         ctx.run(() -> {

@@ -7,6 +7,3 @@ files:
     pauseOnLostFocus:false
     narrator:0
     soundCategory_master:0.0
-  # 关闭 FML 早期加载窗口（该窗口在本机桌面上会卡在 glfwShowWindow）
-  config/fml.toml: |
-    earlyWindowControl = false

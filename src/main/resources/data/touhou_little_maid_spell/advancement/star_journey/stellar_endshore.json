@@ -1,14 +1,8 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:item_exists",
-      "item": "touhou_little_maid_spell:star_witch_hat"
-    }
-  ],
   "parent": "touhou_little_maid_spell:star_journey/departure_place",
   "display": {
     "icon": {
-      "id": "touhou_little_maid_spell:star_witch_hat"
+      "id": "touhou_little_maid_spell:starwatch_compass"
     },
     "title": {
       "translate": "advancements.touhou_little_maid_spell.star_journey.stellar_endshore.title"

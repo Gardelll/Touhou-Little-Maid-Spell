@@ -309,8 +309,6 @@
   "advancements.touhou_little_maid_spell.star_journey.departure_place.description": "落ちた星明かりをたどり、旅の始まる場所を見つけた。",
   "advancements.touhou_little_maid_spell.star_journey.stellar_endshore.title": "星海の果て",
   "advancements.touhou_little_maid_spell.star_journey.stellar_endshore.description": "星の海を越え、旅の終わる岸辺にたどり着いた。",
-  "advancements.touhou_little_maid_spell.star_journey.void_secret.title": "虚空の秘めごと",
-  "advancements.touhou_little_maid_spell.star_journey.void_secret.description": "星の魔女との第二段階の戦いで敗北した。優しい魔女は、虚空を歩く秘密を教えてくれた。",
   "effect.touhou_little_maid_spell.void_walk": "虚空歩行",
   "effect.touhou_little_maid_spell.staranchor_stun": "星錨の気絶",
   "painting.touhou_little_maid_spell.astronomical_object.author": "StarseaJ",

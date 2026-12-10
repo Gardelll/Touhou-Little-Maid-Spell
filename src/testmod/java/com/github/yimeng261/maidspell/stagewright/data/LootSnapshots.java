@@ -45,6 +45,8 @@ public final class LootSnapshots {
                 "touhou_little_maid:nimble_fabric",
                 "touhou_little_maid:power_point",
                 "touhou_little_maid:projectile_protect_bauble",
+                "touhou_little_maid_spell:music_disc_concerto_no_10_b_minor",
+                "touhou_little_maid_spell:nebula_core",
                 "touhou_little_maid_spell:wind_seeking_bell"));
         REACHABLE.put("touhou_little_maid_spell:chests/hidden_hetreat_ingredient", Set.of(
                 "minecraft:beef",
@@ -80,12 +82,20 @@ public final class LootSnapshots {
                 "irons_spellbooks:magic_cloth",
                 "irons_spellbooks:nature_rune",
                 "irons_spellbooks:protection_rune",
-                "irons_spellbooks:ruined_book"));
+                "irons_spellbooks:ruined_book",
+                "minecraft:amethyst_shard",
+                "minecraft:blaze_powder",
+                "minecraft:ender_pearl",
+                "minecraft:glowstone_dust",
+                "touhou_little_maid:power_point"));
         REACHABLE.put("touhou_little_maid_spell:chests/hidden_hetreat_spell", Set.of(
                 "irons_spellbooks:epic_ink",
                 "irons_spellbooks:legendary_ink",
                 "irons_spellbooks:rare_ink",
                 "irons_spellbooks:uncommon_ink",
+                "minecraft:book",
+                "minecraft:experience_bottle",
+                "minecraft:lapis_lazuli",
                 "minecraft:paper"));
         REACHABLE.put("touhou_little_maid_spell:chests/hidden_hetreat_accessories", Set.of(
                 "irons_spellbooks:amethyst_resonance_charm",
@@ -97,12 +107,16 @@ public final class LootSnapshots {
                 "irons_spellbooks:mana_ring",
                 "irons_spellbooks:poisonward_ring",
                 "irons_spellbooks:silver_ring",
+                "minecraft:totem_of_undying",
                 "touhou_little_maid:drown_protect_bauble",
                 "touhou_little_maid:explosion_protect_bauble",
                 "touhou_little_maid:fall_protect_bauble",
                 "touhou_little_maid:fire_protect_bauble",
+                "touhou_little_maid:item_magnet_bauble",
                 "touhou_little_maid:magic_protect_bauble",
+                "touhou_little_maid:nimble_fabric",
                 "touhou_little_maid:projectile_protect_bauble",
+                "touhou_little_maid:substitute_jizo",
                 "touhou_little_maid:ultramarine_orb_elixir"));
         REACHABLE.put("touhou_little_maid_spell:chests/fairy_maid_cafe_ingredient", Set.of(
                 "farmersdelight:cabbage",
@@ -205,7 +219,6 @@ public final class LootSnapshots {
                 "minecraft:emerald",
                 "touhou_little_maid:projectile_protect_bauble"));
         REACHABLE.put("touhou_little_maid_spell:chests/fallen_sanctum", Set.of(
-                "minecraft:air",
                 "minecraft:diamond",
                 "minecraft:gold_ingot",
                 "minecraft:netherite_scrap",
@@ -355,7 +368,6 @@ public final class LootSnapshots {
                 "irons_spellbooks:evasion_elixir",
                 "irons_spellbooks:invisibility_elixir",
                 "irons_spellbooks:oakskin_elixir",
-                "minecraft:potion[potion=irons_spellbooks:instant_mana_one]",
                 "minecraft:potion[potion=minecraft:healing]"));
         REACHABLE.put("touhou_little_maid_spell:chests/enchantress_footsteps_village_taiga", Set.of(
                 "irons_spellbooks:arcane_essence",

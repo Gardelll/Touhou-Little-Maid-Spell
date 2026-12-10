@@ -1,10 +1,4 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "irons_spellbooks"
-    }
-  ],
   "type": "minecraft:chest",
   "pools": [
     {
@@ -29,81 +23,14 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:eldritch_manuscript"
-        }
-      ]
-    },
-    {
-      "rolls": 9,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:ancient_knowledge_fragment",
-          "conditions": [
-            {
-              "condition": "minecraft:random_chance",
-              "chance": 0.7
-            }
-          ]
+          "type": "minecraft:empty",
+          "weight": 85
         }
       ]
     },
     {
       "rolls": 1,
       "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:rotten_spell_book"
-        }
-      ]
-    },
-    {
-      "rolls": 2,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:lesser_spell_slot_upgrade"
-        }
-      ]
-    },
-    {
-      "rolls": 5,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:magic_cloth"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:black_hole",
-                      "locked": true,
-                      "level": 1
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
         {
           "type": "minecraft:empty",
           "weight": 85
@@ -114,31 +41,6 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:teleport",
-                      "locked": true,
-                      "level": 4
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
           "type": "minecraft:empty",
           "weight": 85
         }
@@ -147,65 +49,6 @@
     {
       "rolls": 1,
       "entries": [
-        {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:starfall",
-                      "locked": true,
-                      "level": 6
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 85
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 10,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:summon_ender_chest",
-                      "locked": true,
-                      "level": 1
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
         {
           "type": "minecraft:empty",
           "weight": 90
@@ -216,30 +59,14 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:recall",
-                      "locked": true,
-                      "level": 1
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
+          "type": "minecraft:empty",
+          "weight": 85
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
         {
           "type": "minecraft:empty",
           "weight": 85
@@ -250,31 +77,6 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:evasion",
-                      "locked": true,
-                      "level": 3
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
           "type": "minecraft:empty",
           "weight": 85
         }
@@ -284,31 +86,6 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:magic_arrow",
-                      "locked": true,
-                      "level": 7
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
           "type": "minecraft:empty",
           "weight": 85
         }
@@ -317,65 +94,6 @@
     {
       "rolls": 1,
       "entries": [
-        {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:dragon_breath",
-                      "locked": true,
-                      "level": 8
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 85
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "item",
-          "name": "irons_spellbooks:scroll",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "irons_spellbooks:spell_container": {
-                  "maxSpells": 1,
-                  "mustEquip": false,
-                  "spellWheel": false,
-                  "data": [
-                    {
-                      "index": 0,
-                      "id": "irons_spellbooks:planar_sight",
-                      "locked": true,
-                      "level": 1
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
         {
           "type": "minecraft:empty",
           "weight": 85

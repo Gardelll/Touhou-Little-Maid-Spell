@@ -1,7 +1,6 @@
 {
   "type": "touhou_little_maid_spell:optional_mod_template",
   "start_pool": "touhou_little_maid_spell:cherry_cabin",
-  "required_mod": "farmersdelight",
   "nether": false,
   "surface_offset": 1,
   "max_terrain_step": 3,

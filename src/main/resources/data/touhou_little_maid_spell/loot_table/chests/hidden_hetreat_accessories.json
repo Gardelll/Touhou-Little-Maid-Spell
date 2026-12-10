@@ -1,186 +1,6 @@
 {
   "pools": [
     {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:mana_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:conjurers_talisman",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:heavy_chain_necklace",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:silver_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:cooldown_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:cast_time_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:emerald_stoneplate_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:poisonward_ring",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "irons_spellbooks"
-        }
-      ],
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:amethyst_resonance_charm",
-          "weight": 25
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 75
-        }
-      ]
-    },
-    {
       "rolls": 1,
       "entries": [
         {
@@ -279,15 +99,6 @@
       ]
     },
     {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:not",
-          "value": {
-            "type": "neoforge:mod_loaded",
-            "modid": "irons_spellbooks"
-          }
-        }
-      ],
       "rolls": 1,
       "entries": [
         {
@@ -302,15 +113,6 @@
       ]
     },
     {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:not",
-          "value": {
-            "type": "neoforge:mod_loaded",
-            "modid": "irons_spellbooks"
-          }
-        }
-      ],
       "rolls": 1,
       "entries": [
         {
@@ -325,15 +127,6 @@
       ]
     },
     {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:not",
-          "value": {
-            "type": "neoforge:mod_loaded",
-            "modid": "irons_spellbooks"
-          }
-        }
-      ],
       "rolls": 1,
       "entries": [
         {
@@ -348,15 +141,6 @@
       ]
     },
     {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:not",
-          "value": {
-            "type": "neoforge:mod_loaded",
-            "modid": "irons_spellbooks"
-          }
-        }
-      ],
       "rolls": 1,
       "entries": [
         {

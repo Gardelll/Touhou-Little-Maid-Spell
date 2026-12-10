@@ -1,45 +1,11 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "irons_spellbooks"
-    }
-  ],
   "pools": [
     {
       "rolls": 3,
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "irons_spellbooks:ancient_knowledge_fragment",
-          "weight": 60
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 40
-        }
-      ]
-    },
-    {
-      "rolls": 3,
-      "entries": [
-        {
-          "type": "minecraft:item",
           "name": "minecraft:diamond",
-          "weight": 60
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 40
-        }
-      ]
-    },
-    {
-      "rolls": 6,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "irons_spellbooks:raw_mithril",
           "weight": 60
         },
         {

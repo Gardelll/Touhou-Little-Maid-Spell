@@ -29,7 +29,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * 由可选联动模组控制是否生成的单个刚性模板结构。
+ * 单个刚性模板结构；写了 {@code required_mod} 时只在该模组存在时生成，{@code fallback} 在指定模组缺席时换用另一份模板。
  * 下界模板按洞穴地面选址，不用高度图，否则会选到基岩顶。
  * {@code surface_offset} 为 1 时模板最底层坐在地面上；为 0 或负数时模板底下自带 1 - surface_offset 层地基，
  * 地基埋进地里，地基上面那层落在地面之上。{@code fill_foundation} 为 false 时不再由代码补地基，只靠原版地形适配补地形。
@@ -39,7 +39,7 @@ public class OptionalModTemplateStructure extends Structure {
             instance.group(
                     Structure.settingsCodec(instance),
                     StructureTemplatePool.CODEC.fieldOf("start_pool").forGetter(structure -> structure.startPool),
-                    Codec.STRING.fieldOf("required_mod").forGetter(structure -> structure.requiredMod),
+                    Codec.STRING.optionalFieldOf("required_mod").forGetter(structure -> structure.requiredMod),
                     Codec.BOOL.optionalFieldOf("nether", false).forGetter(structure -> structure.nether),
                     Codec.intRange(-8, 1).optionalFieldOf("surface_offset", 1)
                             .forGetter(structure -> structure.surfaceOffset),
@@ -54,7 +54,7 @@ public class OptionalModTemplateStructure extends Structure {
     private static final int MAX_NETHER_TEMPLATE_Y = 122;
 
     private final Holder<StructureTemplatePool> startPool;
-    private final String requiredMod;
+    private final Optional<String> requiredMod;
     private final boolean nether;
     private final int surfaceOffset;
     private final int maxTerrainStep;
@@ -62,7 +62,7 @@ public class OptionalModTemplateStructure extends Structure {
     private final Optional<TemplateFallback> fallback;
 
     public OptionalModTemplateStructure(StructureSettings settings, Holder<StructureTemplatePool> startPool,
-                                        String requiredMod, boolean nether, int surfaceOffset, int maxTerrainStep,
+                                        Optional<String> requiredMod, boolean nether, int surfaceOffset, int maxTerrainStep,
                                         boolean fillFoundation, Optional<TemplateFallback> fallback) {
         super(settings);
         this.startPool = startPool;
@@ -77,7 +77,7 @@ public class OptionalModTemplateStructure extends Structure {
     @Override
     protected @NotNull Optional<GenerationStub> findGenerationPoint(@NotNull GenerationContext context) {
         // 先判断模组是否存在，再加载模板方块表和方块实体。
-        if (!ModList.get().isLoaded(requiredMod)) {
+        if (requiredMod.isPresent() && !ModList.get().isLoaded(requiredMod.get())) {
             return Optional.empty();
         }
 

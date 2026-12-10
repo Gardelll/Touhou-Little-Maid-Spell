@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell;
 
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
+import com.github.yimeng261.maidspell.compat.spell_engine.MaidCastProcessSync;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidLegacyModelPackCleaner;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidModelPackInstaller;
 import com.github.yimeng261.maidspell.event.TravelerTitlesStructureEvents;
@@ -63,6 +64,7 @@ public class MaidSpellMod {
         NeoForge.EVENT_BUS.register(TravelerTitlesStructureEvents.class);
         MaidSpellParticles.PARTICLES.register(modEventBus);
         CuriosCompat.init();
+        MaidCastProcessSync.register(modEventBus);
 
         // 配置文件按功能放进 config/<modid>/ 目录；旧的根目录配置先迁移，再注册新配置
         ConfigMigration.migrate();

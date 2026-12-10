@@ -93,6 +93,14 @@ license = "${mod_license}"
     ordering = "AFTER"
     side = "BOTH"
 
+# 女仆施法调用的是 Spell Engine 的内部实现，低于此版本的签名对不上
+[[dependencies."${mod_id}"]]
+    modId = "spell_engine"
+    type = "optional"
+    versionRange = "[1.10.9,)"
+    ordering = "AFTER"
+    side = "BOTH"
+
 [[dependencies."${mod_id}"]]
     modId = "travelerstitles"
     type = "optional"

@@ -70,7 +70,9 @@
     "arsmagicalegacy.BlizzardMixin",
     "arsmagicalegacy.EffectAccessor",
     "arsmagicalegacy.FireRainMixin",
-    "arsmagicalegacy.SpellHelperImplMixin"
+    "arsmagicalegacy.SpellHelperImplMixin",
+    "spell_engine.EntityMaidSpellCasterMixin",
+    "spell_engine.EntityRelationsMixin"
   ],
   "client": [
     "tlm.RemoteMaidClientPackageMixin",

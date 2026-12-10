@@ -1,12 +1,12 @@
 package com.github.yimeng261.maidspell.network.message;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.seam.EnderPocketService;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
@@ -19,7 +19,7 @@ import java.util.List;
  */
 public record C2SEnderPocketMaidList(boolean fromMaidBackpack) implements CustomPacketPayload {
     public static final Type<C2SEnderPocketMaidList> TYPE
-            = new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_request_maid_list"));
+            = new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_request_maid_list"));
 
     public static final StreamCodec<ByteBuf, C2SEnderPocketMaidList> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL,

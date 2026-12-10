@@ -1,19 +1,12 @@
 package com.github.yimeng261.maidspell.network.message;
 
-import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.backpack.IBackpackContainerScreen;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.client.event.MaidBackpackEnderPocketIntegration;
-import com.github.yimeng261.maidspell.client.gui.EnderPocketScreen;
-import com.github.yimeng261.maidspell.client.overlay.EnderPocketHudOverlay;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.seam.EnderPocketService;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -29,7 +22,7 @@ public record S2CEnderPocketPushUpdate(List<EnderPocketService.EnderPocketMaidIn
     }
 
     public static final Type<S2CEnderPocketPushUpdate> TYPE
-            = new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_server_push_update"));
+            = new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_server_push_update"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, S2CEnderPocketPushUpdate> STREAM_CODEC = StreamCodec.composite(
             EnderPocketService.EnderPocketMaidInfo.LIST_STREAM_CODEC,
@@ -42,20 +35,5 @@ public record S2CEnderPocketPushUpdate(List<EnderPocketService.EnderPocketMaidIn
     @Override
     public Type<S2CEnderPocketPushUpdate> type() {
         return TYPE;
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    public void handle() {
-        Minecraft mc = Minecraft.getInstance();
-        // 服务器主动推送的数据更新
-        MaidBackpackEnderPocketIntegration.updateEnderPocketData(maidInfos());
-        EnderPocketHudOverlay.update(maidInfos());
-
-        // 如果当前在女仆背包界面，刷新界面
-        if (mc.screen instanceof IBackpackContainerScreen) {
-            mc.screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-        } else if (mc.screen instanceof EnderPocketScreen screen) {
-            screen.updateMaidInfos(maidInfos());
-        }
     }
 }

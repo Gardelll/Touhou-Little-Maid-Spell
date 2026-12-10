@@ -3,7 +3,7 @@ package com.github.yimeng261.maidspell.client.event;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.client.ClientMaidRemovalGuard;
 import com.github.yimeng261.maidspell.client.overlay.EnderPocketHudOverlay;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketMaidProxyCache;
+import com.github.yimeng261.maidspell.seam.EnderPocketMaidProxyCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;

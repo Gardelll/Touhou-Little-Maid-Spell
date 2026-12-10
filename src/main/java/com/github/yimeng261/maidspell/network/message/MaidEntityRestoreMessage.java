@@ -2,16 +2,18 @@ package com.github.yimeng261.maidspell.network.message;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.utils.AnchorCoreProtection;
+import com.github.yimeng261.maidspell.seam.AnchorCoreProtection;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
@@ -23,7 +25,7 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
     public static final int MAX_ENTITY_TYPE_ID_LENGTH = 256;
     public static final int MAX_ENTITY_DATA_VALUES = 255;
     public static final Type<MaidEntityRestoreMessage> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_entity_restore"));
+            new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "maid_entity_restore"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MaidEntityRestoreMessage> STREAM_CODEC =
             StreamCodec.of(MaidEntityRestoreMessage::encode, MaidEntityRestoreMessage::decode);
@@ -34,7 +36,7 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
 
     private final int entityId;
     private final UUID uuid;
-    private final ResourceLocation entityTypeId;
+    private final Identifier entityTypeId;
     private final CompoundTag entityTag;
     private final List<SynchedEntityData.DataValue<?>> entityData;
     private final ClientboundUpdateAttributesPacket attributes;
@@ -44,7 +46,7 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
     private final float yRot;
     private final float xRot;
 
-    public MaidEntityRestoreMessage(int entityId, UUID uuid, ResourceLocation entityTypeId, CompoundTag entityTag,
+    public MaidEntityRestoreMessage(int entityId, UUID uuid, Identifier entityTypeId, CompoundTag entityTag,
                                     List<SynchedEntityData.DataValue<?>> entityData,
                                     ClientboundUpdateAttributesPacket attributes, double x, double y, double z, float yRot, float xRot) {
         this.entityId = entityId;
@@ -61,9 +63,10 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
     }
 
     public static MaidEntityRestoreMessage remoteSnapshot(EntityMaid maid) {
-        CompoundTag entityTag = new CompoundTag();
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, maid.registryAccess());
         // 可能经由第三方调用栈构造，序列化需走内部豁免。
-        AnchorCoreProtection.runWithInternalSerialization(maid, () -> maid.saveWithoutId(entityTag));
+        AnchorCoreProtection.runWithInternalSerialization(maid, () -> maid.saveWithoutId(output));
+        CompoundTag entityTag = output.buildResult();
         entityTag.remove("MaidHistoryChat");
         entityTag.remove("MaidHistorySummary");
         return of(maid, entityTag);
@@ -115,7 +118,7 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
         int entityId = buf.readVarInt();
         UUID uuid = buf.readUUID();
         String entityTypeIdString = buf.readUtf(MAX_ENTITY_TYPE_ID_LENGTH);
-        ResourceLocation entityTypeId = ResourceLocation.tryParse(entityTypeIdString);
+        Identifier entityTypeId = Identifier.tryParse(entityTypeIdString);
         if (entityTypeId == null) {
             throw new DecoderException("Invalid entity type id: " + entityTypeIdString);
         }
@@ -179,7 +182,7 @@ public final class MaidEntityRestoreMessage implements CustomPacketPayload {
         return uuid;
     }
 
-    public ResourceLocation entityTypeId() {
+    public Identifier entityTypeId() {
         return entityTypeId;
     }
 

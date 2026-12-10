@@ -1,16 +1,17 @@
-package com.github.yimeng261.maidspell.network.message;
+package com.github.yimeng261.maidspell.client.network;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketMaidProxyCache;
-import com.github.yimeng261.maidspell.mixin.accessor.EntityInvoker;
+import com.github.yimeng261.maidspell.seam.EnderPocketMaidProxyCache;
+import com.github.yimeng261.maidspell.network.message.C2SEnderPocketMaidReady;
+import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
+import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidData;
+import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidSnapshot;
+import com.github.yimeng261.maidspell.seam.EntityRemovalFlags;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
-@OnlyIn(Dist.CLIENT)
 final class EnderPocketMaidSnapshotClientHandler {
     private EnderPocketMaidSnapshotClientHandler() {
     }
@@ -30,8 +31,8 @@ final class EnderPocketMaidSnapshotClientHandler {
             return;
         }
 
-        ((EntityInvoker) maid).maidspell$invokeUnsetRemoved();
-        maid.moveTo(snapshot.x(), snapshot.y(), snapshot.z(), snapshot.yRot(), snapshot.xRot());
+        EntityRemovalFlags.unsetRemoved(maid);
+        maid.snapTo(snapshot.x(), snapshot.y(), snapshot.z(), snapshot.yRot(), snapshot.xRot());
         maid.setInvisible(false);
         maid.refreshDimensions();
         EnderPocketMaidProxyCache.store(level, maid);

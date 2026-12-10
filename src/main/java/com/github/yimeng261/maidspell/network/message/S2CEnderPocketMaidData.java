@@ -6,9 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -21,7 +19,7 @@ import java.util.List;
 public record S2CEnderPocketMaidData(int entityId, List<SynchedEntityData.DataValue<?>> values)
         implements CustomPacketPayload {
     public static final Type<S2CEnderPocketMaidData> TYPE
-            = new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_maid_data"));
+            = new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_maid_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, S2CEnderPocketMaidData> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, S2CEnderPocketMaidData::entityId,
@@ -31,10 +29,5 @@ public record S2CEnderPocketMaidData(int entityId, List<SynchedEntityData.DataVa
     @Override
     public Type<S2CEnderPocketMaidData> type() {
         return TYPE;
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    public void handle() {
-        EnderPocketMaidSnapshotClientHandler.handleData(this);
     }
 }

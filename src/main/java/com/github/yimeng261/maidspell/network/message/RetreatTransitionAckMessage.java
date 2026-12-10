@@ -1,12 +1,12 @@
 package com.github.yimeng261.maidspell.network.message;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.dimension.RetreatTransition;
+import com.github.yimeng261.maidspell.seam.RetreatTransition;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
@@ -17,7 +17,7 @@ public record RetreatTransitionAckMessage(UUID token, Stage stage) implements Cu
     public enum Stage { COVERED, TERRAIN_READY }
 
     public static final Type<RetreatTransitionAckMessage> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "retreat_transition_ack"));
+            new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "retreat_transition_ack"));
 
     public static final StreamCodec<FriendlyByteBuf, RetreatTransitionAckMessage> STREAM_CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC,

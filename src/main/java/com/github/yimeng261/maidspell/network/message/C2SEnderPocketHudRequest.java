@@ -1,11 +1,11 @@
 package com.github.yimeng261.maidspell.network.message;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.seam.EnderPocketService;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -15,7 +15,7 @@ public record C2SEnderPocketHudRequest() implements CustomPacketPayload {
     public static final C2SEnderPocketHudRequest INSTANCE = new C2SEnderPocketHudRequest();
 
     public static final Type<C2SEnderPocketHudRequest> TYPE
-            = new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_request_hud_data"));
+            = new Type<>(Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket_request_hud_data"));
 
     public static final StreamCodec<ByteBuf, C2SEnderPocketHudRequest> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 

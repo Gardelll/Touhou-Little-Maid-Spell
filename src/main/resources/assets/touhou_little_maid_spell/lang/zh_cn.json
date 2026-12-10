@@ -331,7 +331,7 @@
   "item.touhou_little_maid_spell.loot.corrupted_knight_diary.page_16": "又有人来了。\n我不能让他们靠近那棵树。\n不能让任何人去到那个地方。\n不能让任何人听见那些声音之后……像我一样。",
   "pack.touhou_little_maid_spell.legacy_textures.title": "万法皆通旧版材质",
   "pack.touhou_little_maid_spell.legacy_textures.desc": "使用旧版物品材质",
-  "touhou_little_maid_spell.configuration.spellBlacklist": "铁魔法法术黑名单，女仆不会施放这些法术",
+  "touhou_little_maid_spell.configuration.spellBlacklist": "法术黑名单，女仆不会施放这些法术",
   "touhou_little_maid_spell.configuration.fragrantIngenuityFavorabilityGain": "馥郁巧思进食好感度增长 (默认: 2)",
   "touhou_little_maid_spell.configuration.fragrantIngenuityBuffDuration": "馥郁巧思喂食buff持续时间 (tick)",
   "touhou_little_maid_spell.configuration.maxSpellRange": "最大法术攻击范围 (默认: 24.0)",

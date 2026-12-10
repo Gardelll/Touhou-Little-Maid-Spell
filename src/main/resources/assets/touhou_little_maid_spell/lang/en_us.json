@@ -333,7 +333,7 @@
   "item.touhou_little_maid_spell.loot.corrupted_knight_diary.page_16": "Someone else has come.\nI cannot let them near that tree.\nI must not let anyone reach that place.\nI must not let anyone hear those voices and then... end up like me.",
   "pack.touhou_little_maid_spell.legacy_textures.title": "Touhou Little Maid: Spell Legacy Textures",
   "pack.touhou_little_maid_spell.legacy_textures.desc": "Use legacy item textures",
-  "touhou_little_maid_spell.configuration.spellBlacklist": "Iron's Spells blacklist; maids will not cast these spells",
+  "touhou_little_maid_spell.configuration.spellBlacklist": "Spell blacklist; maids will not cast these spells",
   "touhou_little_maid_spell.configuration.fragrantIngenuityFavorabilityGain": "Fragrant Ingenuity favorability gain when eating (default: 2)",
   "touhou_little_maid_spell.configuration.fragrantIngenuityBuffDuration": "Fragrant Ingenuity buff duration when maid feeds owner (in ticks)",
   "touhou_little_maid_spell.configuration.maxSpellRange": "Maximum spell attack range",

@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.item.common;
 
+import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import com.github.yimeng261.maidspell.dimension.RetreatImprint;
-import com.github.yimeng261.maidspell.dimension.RetreatImprintComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -59,7 +59,7 @@ public final class RetreatImprintItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         tooltip.accept(RetreatImprint.text("tooltip").withStyle(ChatFormatting.GRAY));
-        if (stack.has(RetreatImprintComponents.RETREAT_IMPRINT_SOURCE)) {
+        if (stack.has(MaidSpellDataComponents.RETREAT_IMPRINT_SOURCE)) {
             tooltip.accept(RetreatImprint.text("tooltip_bound").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }

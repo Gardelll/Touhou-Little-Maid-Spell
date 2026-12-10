@@ -24,7 +24,6 @@ import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
 import com.github.yimeng261.maidspell.block.entity.MaidSpellBlockEntities;
 import com.github.yimeng261.maidspell.crafting.MaidSpellIngredientTypes;
-import com.github.yimeng261.maidspell.dimension.RetreatImprintComponents;
 import com.github.yimeng261.maidspell.dimension.RetreatTickets;
 import com.github.yimeng261.maidspell.entity.MaidSpellEntities;
 import com.github.yimeng261.maidspell.loot.OptionalModLootItem;
@@ -73,7 +72,6 @@ public class MaidSpellMod {
         MaidSpellItems.register(modEventBus);
         MaidSpellSounds.SOUNDS.register(modEventBus);
         MaidSpellEntities.register(modEventBus);
-        RetreatImprintComponents.DATA_COMPONENTS.register(modEventBus);
         RetreatTickets.TICKET_TYPES.register(modEventBus);
         MaidSpellCreativeTab.register(modEventBus);
         MaidSpellEffects.register(modEventBus);

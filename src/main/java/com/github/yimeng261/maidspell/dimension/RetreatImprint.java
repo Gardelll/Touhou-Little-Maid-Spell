@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.dimension;
 
+import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import net.minecraft.core.UUIDUtil;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
@@ -103,8 +104,8 @@ public final class RetreatImprint {
             tell(player, "already");
             return;
         }
-        stack.set(RetreatImprintComponents.RETREAT_IMPRINT_SOURCE, source.write());
-        stack.remove(RetreatImprintComponents.RETREAT_IMPRINT_TARGET);
+        stack.set(MaidSpellDataComponents.RETREAT_IMPRINT_SOURCE, source.write());
+        stack.remove(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET);
         tell(player, "bound");
     }
 
@@ -117,7 +118,7 @@ public final class RetreatImprint {
             CompoundTag selection = new CompoundTag();
             selection.putLong("Position", chosen.asLong());
             selection.store("Player", UUIDUtil.CODEC, player.getUUID());
-            stack.set(RetreatImprintComponents.RETREAT_IMPRINT_TARGET, selection);
+            stack.set(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET, selection);
             outline(player, level, area);
             player.sendSystemMessage(winefoxLine("selected"));
             tell(player, "preview", area.minX(), area.minZ(), area.maxX(), area.maxZ());
@@ -151,7 +152,7 @@ public final class RetreatImprint {
                 throw new Refused("busy");
             }
             Source source = checkedSource(player, stack);
-            CompoundTag selected = stack.getOrDefault(RetreatImprintComponents.RETREAT_IMPRINT_TARGET, new CompoundTag());
+            CompoundTag selected = stack.getOrDefault(MaidSpellDataComponents.RETREAT_IMPRINT_TARGET, new CompoundTag());
             if (!selected.contains("Position") || !selected.read("Player", UUIDUtil.CODEC).isPresent()
                     || !selected.read("Player", UUIDUtil.CODEC).orElseThrow().equals(player.getUUID())) {
                 throw new Refused("select");
@@ -177,7 +178,7 @@ public final class RetreatImprint {
     }
 
     private static Source checkedSource(ServerPlayer player, ItemStack stack) {
-        CompoundTag tag = stack.get(RetreatImprintComponents.RETREAT_IMPRINT_SOURCE);
+        CompoundTag tag = stack.get(MaidSpellDataComponents.RETREAT_IMPRINT_SOURCE);
         Source source = tag == null ? null : Source.read(tag);
         if (source == null) {
             throw new Refused("unbound");

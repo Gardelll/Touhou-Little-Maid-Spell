@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.mixin;
 
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
@@ -22,64 +23,33 @@ import java.util.Set;
  * @since 2026-01-03
  */
 public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
-    private static final String ISS_MOD_ID = "irons_spellbooks";
-    private static final String ISS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.iss.";
-    private static final String ISS_ACCESSOR_PACKAGE = "com.github.yimeng261.maidspell.mixin.iss.accessor.";
     private static final String ENIGMATIC_ADDONS_MOD_ID = "enigmaticaddons";
     private static final String ENIGMATIC_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.enigmatic.";
-    private static final String GOETY_MOD_ID = "goety";
-    private static final String GOETY_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.goety.";
-    private static final String PSI_MOD_ID = "psi";
-    private static final String PSI_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.psi.";
-    private static final String ARS_MOD_ID = "ars_nouveau";
-    private static final String ARS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.ars.";
-    private static final String USEFULMAGIC_MOD_ID = "usefulmagic";
-    private static final String USEFULMAGIC_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.usefulmagic.";
     private static final String LEGENDARY_MONSTERS_MOD_ID = "legendary_monsters";
     private static final String LEGENDARY_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.legendary.";
     private static final String EXPLORERS_COMPASS_MOD_ID = "explorerscompass";
     private static final String EXPLORERS_COMPASS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.explorerscompass.";
     private static final String FTB_QUESTS_MOD_ID = "ftbquests";
     private static final String FTB_QUESTS_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.ftbquests.";
-    private static final String OMNIRA_MOD_ID = "omnira";
-    private static final String OMNIRA_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.omnira.";
     private static final String TRAVELER_TITLES_MIXIN_PACKAGE = "com.github.yimeng261.maidspell.mixin.travelerstitles.";
     private static final String TRAVELER_TITLES_MOD_ID = "travelerstitles";
     private static final String TEST_PROBE_MIXIN = "stagewright.CoremodRewriteFixtureMixin";
     private static final String TEST_PROBE_MIXIN_RESOURCE = "stagewright/CoremodRewriteFixtureMixin.class";
 
-    private boolean isIronsSpellbooksLoaded = false;
-    private boolean isTlmMagicAnimationSupported = false;
     private boolean isEnigmaticAddonsLoaded = false;
-    private boolean isGoetyLoaded = false;
-    private boolean isPsiLoaded = false;
-    private boolean isArsNouveauLoaded = false;
-    private boolean isUsefulMagicLoaded = false;
     private boolean isLegendaryMonstersLoaded = false;
     private boolean isExplorersCompassLoaded = false;
     private boolean isFtbQuestsLoaded = false;
     private boolean isTravelerTitlesLoaded = false;
-    private boolean isOmniraLoaded = false;
 
     @Override
     public void onLoad(String mixinPackage) {
-        // 检查 Iron's Spellbooks 模组是否已加载
-        isIronsSpellbooksLoaded = LoadingModList.get().getModFileById(ISS_MOD_ID) != null;
-        try {
-            Class.forName("com.github.tartaricacid.touhoulittlemaid.api.animation.IMagicCastingAnimationProvider");
-            isTlmMagicAnimationSupported = true;
-        } catch (ClassNotFoundException ignored) {
-        }
-        isEnigmaticAddonsLoaded = LoadingModList.get().getModFileById(ENIGMATIC_ADDONS_MOD_ID) != null;
-        isGoetyLoaded = LoadingModList.get().getModFileById(GOETY_MOD_ID) != null;
-        isPsiLoaded = LoadingModList.get().getModFileById(PSI_MOD_ID) != null;
-        isArsNouveauLoaded = LoadingModList.get().getModFileById(ARS_MOD_ID) != null;
-        isUsefulMagicLoaded = LoadingModList.get().getModFileById(USEFULMAGIC_MOD_ID) != null;
-        isLegendaryMonstersLoaded = LoadingModList.get().getModFileById(LEGENDARY_MONSTERS_MOD_ID) != null;
-        isExplorersCompassLoaded = LoadingModList.get().getModFileById(EXPLORERS_COMPASS_MOD_ID) != null;
-        isFtbQuestsLoaded = LoadingModList.get().getModFileById(FTB_QUESTS_MOD_ID) != null;
-        isTravelerTitlesLoaded = LoadingModList.get().getModFileById(TRAVELER_TITLES_MOD_ID) != null;
-        isOmniraLoaded = LoadingModList.get().getModFileById(OMNIRA_MOD_ID) != null;
+        LoadingModList modList = FMLLoader.getCurrent().getLoadingModList();
+        isEnigmaticAddonsLoaded = modList.getModFileById(ENIGMATIC_ADDONS_MOD_ID) != null;
+        isLegendaryMonstersLoaded = modList.getModFileById(LEGENDARY_MONSTERS_MOD_ID) != null;
+        isExplorersCompassLoaded = modList.getModFileById(EXPLORERS_COMPASS_MOD_ID) != null;
+        isFtbQuestsLoaded = modList.getModFileById(FTB_QUESTS_MOD_ID) != null;
+        isTravelerTitlesLoaded = modList.getModFileById(TRAVELER_TITLES_MOD_ID) != null;
     }
 
     @Override
@@ -89,28 +59,8 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        // iss.accessor 子包只需要 ISS 存在即可（不依赖 TLM 动画支持）
-        if (mixinClassName.startsWith(ISS_ACCESSOR_PACKAGE)) {
-            return isIronsSpellbooksLoaded;
-        }
-        // 如果是 iss 包下的 Mixin，需要检查 Iron's Spellbooks 模组是否存在
-        if (mixinClassName.startsWith(ISS_MIXIN_PACKAGE)) {
-            return isIronsSpellbooksLoaded && isTlmMagicAnimationSupported;
-        }
         if (mixinClassName.startsWith(ENIGMATIC_MIXIN_PACKAGE)) {
             return isEnigmaticAddonsLoaded;
-        }
-        if (mixinClassName.startsWith(GOETY_MIXIN_PACKAGE)) {
-            return isGoetyLoaded;
-        }
-        if (mixinClassName.startsWith(PSI_MIXIN_PACKAGE)) {
-            return isPsiLoaded;
-        }
-        if (mixinClassName.startsWith(ARS_MIXIN_PACKAGE)) {
-            return isArsNouveauLoaded;
-        }
-        if (mixinClassName.startsWith(USEFULMAGIC_MIXIN_PACKAGE)) {
-            return isUsefulMagicLoaded;
         }
         if (mixinClassName.startsWith(LEGENDARY_MIXIN_PACKAGE)) {
             return isLegendaryMonstersLoaded;
@@ -123,9 +73,6 @@ public class MaidSpellMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith(TRAVELER_TITLES_MIXIN_PACKAGE)) {
             return isTravelerTitlesLoaded;
-        }
-        if (mixinClassName.startsWith(OMNIRA_MIXIN_PACKAGE)) {
-            return isOmniraLoaded;
         }
 
         // 其他 Mixin 正常加载

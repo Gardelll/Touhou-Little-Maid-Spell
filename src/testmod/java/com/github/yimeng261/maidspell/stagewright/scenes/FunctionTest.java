@@ -4,6 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
+import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import net.magicterra.stagewright.test.Game;
@@ -361,18 +362,18 @@ class FunctionTest {
         List<Long> casts = new ArrayList<>();
         ctx.ticks(2);
         ctx.run(() -> {
-            casts.add(Actors.castSpringBloom(maid));
-            Actors.castSpringBloom(maid);
-            ctx.check(Actors.springBloomExpiries(maid).size()).as("同一 tick 施法两次后的层数").isEqualTo(1);
+            casts.add(BaubleRecords.castSpringBloom(maid));
+            BaubleRecords.castSpringBloom(maid);
+            ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("同一 tick 施法两次后的层数").isEqualTo(1);
         });
         // 每隔 20 tick 再施法一次、共 3 次
         for (int i = 0; i < 3; i++) {
             ctx.ticks(20);
-            ctx.run(() -> casts.add(Actors.castSpringBloom(maid)));
+            ctx.run(() -> casts.add(BaubleRecords.castSpringBloom(maid)));
         }
         ctx.run(() -> {
             // 最多 3 层：第 4 次施法不加层
-            ctx.check(Actors.springBloomExpiries(maid)).as("施法 4 次（间隔 20 tick）后各层的过期时间")
+            ctx.check(BaubleRecords.springBloomExpiries(maid)).as("施法 4 次（间隔 20 tick）后各层的过期时间")
                     .isEqualTo(casts.subList(0, 3).stream().map(t -> t + 400).toList());
             hurtAndCheck(ctx, maid, rig.plain());
         });
@@ -386,7 +387,7 @@ class FunctionTest {
         Actors.setMaidHealth(maid, max / 2);
         maid.invulnerableTime = 0;
         maid.hurt(maid.damageSources().generic(), light);
-        ctx.check(Actors.springBloomExpiries(maid).size()).as("受到 " + light + " 点（低于阈值）伤害后的层数").isEqualTo(3);
+        ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("受到 " + light + " 点（低于阈值）伤害后的层数").isEqualTo(3);
         float before = maid.getHealth();
         Actors.setMaidHealth(plain, before);
         plain.invulnerableTime = 0;
@@ -395,7 +396,7 @@ class FunctionTest {
         ctx.record("heavyDealt", dealt);
         maid.invulnerableTime = 0;
         maid.hurt(maid.damageSources().generic(), HEAVY);
-        ctx.check(Actors.springBloomExpiries(maid).size()).as("受到重击后的层数").isEqualTo(2);
+        ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("受到重击后的层数").isEqualTo(2);
         ctx.check(maid.getHealth()).as("受到重击（实际扣 " + dealt + "）并回复 5% 最大生命后的生命")
                 .isCloseTo(before - dealt + max * 0.05, 1e-3);
         ItemStack stack = maid.getMaidBauble().getStackInSlot(0);
@@ -403,7 +404,7 @@ class FunctionTest {
                 .as("触发冷却截止时间").isEqualTo(maid.level().getGameTime() + 200);
         maid.invulnerableTime = 0;
         maid.hurt(maid.damageSources().generic(), HEAVY);
-        ctx.check(Actors.springBloomExpiries(maid).size()).as("冷却中再受到重击后的层数").isEqualTo(2);
+        ctx.check(BaubleRecords.springBloomExpiries(maid).size()).as("冷却中再受到重击后的层数").isEqualTo(2);
     }
 
     /** 春花-返：好感度等级 ≥3 时触发还会移除一个负面效果（持续时间最长的）。 */
@@ -420,7 +421,7 @@ class FunctionTest {
         ctx.ticks(2);
         ctx.run(() -> {
             ctx.check(maid.getFavorabilityManager().getLevel()).as("好感度等级").isEqualTo(3);
-            Actors.castSpringBloom(maid);
+            BaubleRecords.castSpringBloom(maid);
             maid.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 600, 0));
             maid.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 1200, 0));
             Actors.setMaidHealth(maid, maid.getMaxHealth() / 2);

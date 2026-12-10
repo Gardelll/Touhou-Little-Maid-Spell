@@ -1,18 +1,25 @@
 package com.github.yimeng261.maidspell.stagewright.support;
 
+import com.github.tartaricacid.touhoulittlemaid.datagen.tag.TagItem;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** 集成服拓扑里操作宿主玩家的小工具：用真实的服务端交互入口，场景结束时恢复玩家状态。 */
 public final class Players {
+    /** 真实客户端玩家整个运行共享：用到它的测试类持有这把锁，避免并发时互相传送、关界面。 */
+    public static final String HOST_PLAYER = "tlms.hostPlayer";
     /** 等客户端确认传送的上限。 */
     private static final int SETTLE_TICKS = 60;
 
@@ -26,12 +33,12 @@ public final class Players {
     public static ServerPlayer host(Stage ctx, net.magicterra.stagewright.test.Player player) {
         ServerPlayer serverPlayer = Stage.serverPlayer(player);
         ctx.run(() -> {
-            ServerLevel from = serverPlayer.serverLevel();
+            ServerLevel from = serverPlayer.level();
             double x = serverPlayer.getX(), y = serverPlayer.getY(), z = serverPlayer.getZ();
             float yaw = serverPlayer.getYRot(), pitch = serverPlayer.getXRot();
-            ctx.cleanup(() -> serverPlayer.teleportTo(from, x, y, z, java.util.Set.of(), yaw, pitch));
+            ctx.cleanup(() -> serverPlayer.teleportTo(from, x, y, z, java.util.Set.of(), yaw, pitch, false));
             BlockPos at = ctx.origin();
-            serverPlayer.teleportTo(ctx.level(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0);
+            serverPlayer.teleportTo(ctx.level(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
             keepState(ctx, serverPlayer);
         });
         settled(ctx, serverPlayer);
@@ -46,15 +53,20 @@ public final class Players {
         GameType mode = player.gameMode.getGameModeForPlayer();
         player.setGameMode(GameType.SURVIVAL);
         ctx.cleanup(() -> player.setGameMode(mode));
-        ListTag inventory = player.getInventory().save(new ListTag());
-        int selected = player.getInventory().selected;
+        List<ItemStackWithSlot> inventory = new ArrayList<>();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (!stack.isEmpty()) inventory.add(new ItemStackWithSlot(slot, stack.copy()));
+        }
+        int selected = player.getInventory().getSelectedSlot();
         float health = player.getHealth();
         int food = player.getFoodData().getFoodLevel();
         float saturation = player.getFoodData().getSaturationLevel();
         ctx.cleanup(() -> {
             player.closeContainer();
-            player.getInventory().load(inventory);
-            player.getInventory().selected = selected;
+            player.getInventory().clearContent();
+            inventory.forEach(saved -> player.getInventory().setItem(saved.slot(), saved.stack().copy()));
+            player.getInventory().setSelectedSlot(selected);
             player.removeAllEffects();
             player.clearFire();
             player.setShiftKeyDown(false);
@@ -78,8 +90,8 @@ public final class Players {
         return "mode=" + player.gameMode.getGameModeForPlayer()
                 + " abilities.invulnerable=" + player.getAbilities().invulnerable
                 + " invulnerable=" + player.isInvulnerable()
-                + " invulnerableToGeneric=" + player.isInvulnerableTo(player.damageSources().generic())
-                + " spawnInvulnerableTime=" + Reflect.<Integer>field(player, ServerPlayer.class, "spawnInvulnerableTime")
+                + " invulnerableToGeneric=" + player.isInvulnerableTo(player.level(), player.damageSources().generic())
+                + " clientLoaded=" + player.connection.hasClientLoaded()
                 + " changingDimension=" + player.isChangingDimension()
                 + " difficulty=" + player.level().getDifficulty()
                 + " invulnerableTime=" + player.invulnerableTime
@@ -94,18 +106,18 @@ public final class Players {
 
     /** 右键使用主手物品（与收到使用物品数据包时相同的服务端入口）。 */
     public static InteractionResult use(ServerPlayer player) {
-        return player.gameMode.useItem(player, player.serverLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        return player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
     }
 
-    /** 手持女仆配置的驯服物品右键女仆（与收到交互数据包时相同的服务端入口），返回是否驯服成功。 */
+    /** 手持驯服物品标签里的第一种物品右键女仆（与收到交互数据包时相同的服务端入口），返回是否驯服成功。 */
     public static boolean tame(ServerPlayer player, EntityMaid maid) {
-        ItemStack[] items = maid.getTamedItem().getItems();
-        if (items.length == 0) {
-            throw new IllegalStateException("女仆驯服物品配置为空");
-        }
+        ItemStack tamingItem = BuiltInRegistries.ITEM.get(TagItem.MAID_TAMED_ITEM)
+                .flatMap(tag -> tag.stream().findFirst())
+                .map(ItemStack::new)
+                .orElseThrow(() -> new IllegalStateException("女仆驯服物品标签为空"));
         ItemStack previous = player.getMainHandItem().copy();
-        hold(player, items[0].copy());
-        player.interactOn(maid, InteractionHand.MAIN_HAND);
+        hold(player, tamingItem);
+        player.interactOn(maid, InteractionHand.MAIN_HAND, maid.position());
         hold(player, previous);
         return maid.isOwnedBy(player);
     }
@@ -114,8 +126,8 @@ public final class Players {
     public static ItemStack storeInSlab(ServerPlayer player, EntityMaid maid) {
         ItemStack previous = player.getMainHandItem().copy();
         hold(player, Actors.stack("touhou_little_maid:smart_slab_empty"));
-        player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
-        player.interactOn(maid, InteractionHand.MAIN_HAND);
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(player.getMainHandItem()));
+        player.interactOn(maid, InteractionHand.MAIN_HAND, maid.position());
         ItemStack slab = player.getMainHandItem().copy();
         hold(player, previous);
         return slab;
@@ -123,7 +135,7 @@ public final class Players {
 
     /** 等魂符冷却结束，拿着装有女仆的魂符对 pos 方块顶面右键放出女仆（车万女仆的真实使用入口），主手恢复原物品（测试线程）。 */
     public static void releaseSlab(Stage ctx, ServerPlayer player, ItemStack slab, net.minecraft.core.BlockPos pos) {
-        ctx.await(40, "魂符冷却结束", () -> !player.getCooldowns().isOnCooldown(slab.getItem()));
+        ctx.await(40, "魂符冷却结束", () -> !player.getCooldowns().isOnCooldown(slab));
         InteractionResult result = ctx.get(() -> releaseSlab(player, slab, pos));
         if (!result.consumesAction()) {
             ctx.fail("魂符放出交互失败：" + result);
@@ -135,7 +147,7 @@ public final class Players {
         hold(player, slab.copy());
         net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
                 net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0, 0.5, 0), net.minecraft.core.Direction.UP, pos, false);
-        InteractionResult result = player.gameMode.useItemOn(player, player.serverLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        InteractionResult result = player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
         hold(player, previous);
         return result;
     }

@@ -36,7 +36,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.
  */
 @DisplayName("归隐之地：搜索缓存与维度")
 @Scene("tlms.integrated")
-@ResourceLock(RetreatFixtures.HOST_PLAYER)
+@ResourceLock(Players.HOST_PLAYER)
 class RetreatCacheTest {
     /** 负缓存有效期（游戏刻），与寻风之铃「约 5 分钟内再用直接提示没有」对应。 */
     private static final long NEGATIVE_TTL = 6000;

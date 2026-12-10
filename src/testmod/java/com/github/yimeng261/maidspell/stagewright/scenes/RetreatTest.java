@@ -74,7 +74,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.
  * <p>测试按 {@link Order} 顺序运行并共享宿主玩家的私人维度：第一次进入时生成的隐世之境会被后续测试复用。
  */
 @Scene("tlms.integrated")
-@ResourceLock(RetreatFixtures.HOST_PLAYER)
+@ResourceLock(Players.HOST_PLAYER)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @DisplayName("寻风之铃与归隐之地")
 class RetreatTest {

@@ -33,8 +33,6 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
  * 私人维度模式的 {@link RetreatTest}、{@link RetreatCacheTest} 与共享模式的 {@link SharedRetreatTest} 都用它。
  */
 final class RetreatFixtures {
-    /** 真实客户端玩家整个运行共享：用到它的测试类持有这把锁，避免并发时互相传送、关界面。 */
-    static final String HOST_PLAYER = "tlms.hostPlayer";
     static final String BELL_KEY = "item.touhou_little_maid_spell.wind_seeking_bell.";
     static final String ENTERED = BELL_KEY + "entered_retreat";
     static final String RETURNED = BELL_KEY + "return_to_overworld";

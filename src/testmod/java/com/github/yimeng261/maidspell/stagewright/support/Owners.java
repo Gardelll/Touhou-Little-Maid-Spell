@@ -4,7 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -71,10 +71,11 @@ public final class Owners {
         Reflect.set(player.connection, net.minecraft.server.network.ServerCommonPacketListenerImpl.class, "connection", connection);
         ctx.cleanup(channel::finishAndReleaseAll);
         BlockPos pos = ctx.rel(dx, dy, dz);
-        player.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         player.setNoGravity(true);
         player.setHealth(player.getMaxHealth());
-        Reflect.set(player, ServerPlayer.class, "spawnInvulnerableTime", 0);
+        // 没有客户端来确认加载完成，不标记的话服务端一直把这名玩家当作免疫伤害
+        player.connection.markClientLoaded();
         PlayerList playerList = ctx.server().getPlayerList();
         Map<UUID, ServerPlayer> byUUID = Reflect.field(playerList, PlayerList.class, "playersByUUID");
         List<ServerPlayer> players = Reflect.field(playerList, PlayerList.class, "players");
@@ -102,7 +103,7 @@ public final class Owners {
     public static EntityMaid maid(Stage ctx, Player owner, int dx, int dy, int dz) {
         return Actors.spawn(ctx, Actors.MAID, dx, dy, dz, true, (EntityMaid maid) -> {
             maid.setTame(true, false);
-            maid.setOwnerUUID(owner.getUUID());
+            maid.setOwner(owner);
         });
     }
 
@@ -113,7 +114,7 @@ public final class Owners {
 
     /** 生成 type 并把主人设为 owner（见 {@link #own}）；type 未注册时返回 null 并记一条。 */
     public static Entity owned(Stage ctx, String type, LivingEntity owner, int dx, int dy, int dz) {
-        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(type))) {
+        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse(type))) {
             ctx.record("unregistered:" + type, true);
             return null;
         }
@@ -135,16 +136,7 @@ public final class Owners {
     public static void own(Entity entity, LivingEntity owner) {
         if (entity instanceof EntityMaid maid) {
             maid.setTame(true, false);
-            maid.setOwnerUUID(owner.getUUID());
-            return;
-        }
-        if (isArsSummon(entity.getClass())) {
-            try {
-                entity.getClass().getMethod("setOwnerID", UUID.class).invoke(entity, owner.getUUID());
-                entity.getClass().getMethod("setTicksLeft", int.class).invoke(entity, 12000);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("无法设置新生魔艺召唤物的主人或寿命", e);
-            }
+            maid.setOwner(owner);
             return;
         }
         if (entity instanceof TamableAnimal pet && owner instanceof Player player) {
@@ -174,15 +166,6 @@ public final class Owners {
             }
         }
         throw new IllegalStateException(entity.getType() + " 没有可用的设置主人方法");
-    }
-
-    private static boolean isArsSummon(Class<?> type) {
-        if (type == null) return false;
-        if (type.getName().equals("com.hollingsworth.arsnouveau.api.entity.ISummon")) return true;
-        for (Class<?> contract : type.getInterfaces()) {
-            if (isArsSummon(contract)) return true;
-        }
-        return isArsSummon(type.getSuperclass());
     }
 
     /** 新建记分板队伍并把这些玩家加进去；场景结束时删除。 */

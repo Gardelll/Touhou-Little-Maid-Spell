@@ -4,6 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.mixin.accessor.LivingEntityHealthAccessor;
+import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Hits;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
@@ -268,7 +269,7 @@ class HealthWriteGuardTest {
         ctx.ticks(2);
         ctx.run(() -> {
             zombie.hurt(maid.damageSources().mobAttack(maid), 4.0F);
-            ctx.check(Maids.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
+            ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             float before = zombie.getHealth();
             foreignWrite(zombie, before + 2.0F);
             ctx.check(zombie.getHealth()).as("直接写同步数据回血后的生命").isEqualTo(before);

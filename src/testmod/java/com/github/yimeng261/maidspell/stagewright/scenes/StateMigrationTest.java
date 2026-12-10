@@ -5,6 +5,7 @@ import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import com.github.yimeng261.maidspell.spell.manager.AllianceManager;
+import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -106,8 +107,8 @@ class StateMigrationTest {
         });
         ctx.ticks(15);
         ctx.run(() -> {
-            Actors.castSpringBloom(maid);
-            List<Long> expiries = Actors.springBloomExpiries(maid);
+            BaubleRecords.castSpringBloom(maid);
+            List<Long> expiries = BaubleRecords.springBloomExpiries(maid);
             ctx.check(expiries.stream().filter(expiry -> expiry <= now(ctx)).toList()).as("到期后仍在的层").isEmpty();
         });
     }
@@ -125,8 +126,8 @@ class StateMigrationTest {
         ctx.ticks(2);
         ctx.run(() -> {
             long at = now(ctx);
-            Actors.castSpringBloom(maid);
-            ctx.check(Actors.springBloomExpiries(maid)).as("下界施法后的层数到期时间")
+            BaubleRecords.castSpringBloom(maid);
+            ctx.check(BaubleRecords.springBloomExpiries(maid)).as("下界施法后的层数到期时间")
                     .isEqualTo(List.of(at + Config.springBloomReturnStackDurationTicks));
         });
     }
@@ -153,8 +154,8 @@ class StateMigrationTest {
         ctx.run(() -> {
             ItemStack worn = rig.worn();
             long now = now(ctx);
-            Actors.castSpringBloom(rig.maid());
-            List<Long> expiries = Actors.springBloomExpiries(rig.maid());
+            BaubleRecords.castSpringBloom(rig.maid());
+            List<Long> expiries = BaubleRecords.springBloomExpiries(rig.maid());
             ctx.record("expiries", expiries);
             ctx.check(worn.get(MaidSpellDataComponents.SPRING_BLOOM_RETURN_CLOCK_VERSION.get())).as("迁移后的时钟版本").isEqualTo(1);
             ctx.check(expiries.size()).as("迁移后保留的层数（施法冷却内不新增）").isBetween(2, 3);
@@ -179,8 +180,8 @@ class StateMigrationTest {
         ctx.ticks(2);
         record Moved(List<Long> before, EntityMaid inNether) { }
         Moved moved = ctx.get(() -> {
-            Actors.castSpringBloom(first);
-            List<Long> before = Actors.springBloomExpiries(first);
+            BaubleRecords.castSpringBloom(first);
+            List<Long> before = BaubleRecords.springBloomExpiries(first);
             ItemStack item = Maids.takeOff(first, 0);
             ServerLevel nether = ctx.server().getLevel(Level.NETHER);
             EntityMaid second = Actors.sittingMaid(ctx, 2, 0, 0);
@@ -195,6 +196,6 @@ class StateMigrationTest {
             return;
         }
         ctx.ticks(5);
-        ctx.run(() -> ctx.check(Actors.springBloomExpiries(moved.inNether())).as("换女仆、换维度后的层").isEqualTo(moved.before()));
+        ctx.run(() -> ctx.check(BaubleRecords.springBloomExpiries(moved.inNether())).as("换女仆、换维度后的层").isEqualTo(moved.before()));
     }
 }

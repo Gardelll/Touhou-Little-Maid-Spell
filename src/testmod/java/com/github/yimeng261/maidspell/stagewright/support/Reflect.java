@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 
 /**
  * 测试代码访问原版非公开成员用的反射工具。
- * <p>NeoForge 1.21 开发和运行时都是 Mojang 名，按名字反射在两边一致。
+ * <p>NeoForge 开发和运行时都是 Mojang 名，按名字反射在两边一致。
  */
 public final class Reflect {
     private Reflect() {

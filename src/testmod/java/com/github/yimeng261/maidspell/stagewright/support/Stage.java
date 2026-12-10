@@ -91,7 +91,7 @@ public final class Stage {
     public ServerLevel level() {
         ServerLevel level = server.getLevel(plot.dimension());
         if (level == null) {
-            throw new IllegalStateException("没有维度 " + plot.dimension().location());
+            throw new IllegalStateException("没有维度 " + plot.dimension().identifier());
         }
         return level;
     }

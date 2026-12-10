@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
+import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -57,9 +58,9 @@ class BaubleRuntimeTest {
         ctx.ticks(2);
         ctx.run(() -> {
             hurt(maid, 2);
-            ctx.check(Maids.soulBookRecorded(maid.getUUID())).as("受伤后记录了受伤时间").isTrue();
+            ctx.check(BaubleRecords.soulBookRecorded(maid.getUUID())).as("受伤后记录了受伤时间").isTrue();
             Maids.takeOffAll(maid);
-            ctx.check(Maids.soulBookRecorded(maid.getUUID())).as("卸下后仍有受伤时间记录").isFalse();
+            ctx.check(BaubleRecords.soulBookRecorded(maid.getUUID())).as("卸下后仍有受伤时间记录").isFalse();
             Actors.equipBauble(maid, SOUL_BOOK);
             float first = hurt(maid, 2);
             ctx.record("firstHitAfterReequip", first);
@@ -104,7 +105,7 @@ class BaubleRuntimeTest {
         ctx.ticks(2);
         ctx.run(() -> {
             zombie.hurt(maid.damageSources().mobAttack(maid), 4);
-            ctx.check(Maids.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
+            ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             int blocked = 0;
             int limit = Config.woundRimeBladeRecordTimes * 2 + 2;
             while (blocked < limit) {
@@ -138,7 +139,7 @@ class BaubleRuntimeTest {
         ctx.ticks(2);
         ctx.run(() -> {
             other.hurt(maid.damageSources().mobAttack(maid), 2);
-            ctx.check(Maids.woundRimeRecorded(maid.getUUID())).as("打女仆后有禁疗记录").isFalse();
+            ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("打女仆后有禁疗记录").isFalse();
             Actors.setMaidHealth(other, other.getMaxHealth() - 4);
             float before = other.getHealth();
             other.heal(2);
@@ -176,7 +177,7 @@ class BaubleRuntimeTest {
         ctx.ticks(2);
         ctx.run(() -> {
             zombie.hurt(maid.damageSources().mobAttack(maid), 4);
-            ctx.check(Maids.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
+            ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as("命中后有禁疗记录").isTrue();
             switch (how) {
                 case "death" -> zombie.kill();
                 case "unload" -> zombie.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
@@ -195,7 +196,7 @@ class BaubleRuntimeTest {
         // 死亡的僵尸播完死亡动画（约 20 tick）才离开世界，之前同 UUID 的新实体加不进去
         ctx.await(60, "原僵尸离开世界", zombie::isRemoved);
         ctx.run(() -> {
-            ctx.check(Maids.woundRimeRecorded(maid.getUUID())).as(how + " 后仍有禁疗记录").isFalse();
+            ctx.check(BaubleRecords.woundRimeRecorded(maid.getUUID())).as(how + " 后仍有禁疗记录").isFalse();
             Mob again = Actors.spawn(ctx, "minecraft:zombie", 0, 0, -2, true, (Mob mob) -> mob.setUUID(id));
             again.setHealth(again.getMaxHealth() - 4);
             float before = again.getHealth();
@@ -223,14 +224,14 @@ class BaubleRuntimeTest {
                 maid.setLastHurtByMob(zombie);
                 hurtBy(maid, zombie);
             }
-            ctx.record("countBeforeTakeOff", Maids.silverCercisCount(maid.getUUID()));
-            ctx.check(Maids.silverCercisCount(maid.getUUID())).as("受击后有计数").isNotNull();
+            ctx.record("countBeforeTakeOff", BaubleRecords.silverCercisCount(maid.getUUID()));
+            ctx.check(BaubleRecords.silverCercisCount(maid.getUUID())).as("受击后有计数").isNotNull();
             Maids.takeOffAll(maid);
-            ctx.check(Maids.silverCercisCount(maid.getUUID())).as("卸下后的计数").isNull();
+            ctx.check(BaubleRecords.silverCercisCount(maid.getUUID())).as("卸下后的计数").isNull();
             Actors.equipBauble(maid, CERCIS);
             maid.setLastHurtByMob(zombie);
             hurtBy(maid, zombie);
-            Integer count = Maids.silverCercisCount(maid.getUUID());
+            Integer count = BaubleRecords.silverCercisCount(maid.getUUID());
             ctx.check(count == null || count <= 1).as("重新装备后第一次受击后的计数（" + count + "）从头开始").isTrue();
         });
     }
@@ -302,6 +303,6 @@ class BaubleRuntimeTest {
     }
 
     private static List<Boolean> state(UUID id) {
-        return List.of(Maids.soulBookRecorded(id), Maids.woundRimeRecorded(id), Maids.silverCercisCount(id) != null);
+        return List.of(BaubleRecords.soulBookRecorded(id), BaubleRecords.woundRimeRecorded(id), BaubleRecords.silverCercisCount(id) != null);
     }
 }

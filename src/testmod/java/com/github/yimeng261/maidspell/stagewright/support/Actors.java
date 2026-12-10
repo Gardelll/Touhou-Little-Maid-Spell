@@ -1,25 +1,21 @@
 package com.github.yimeng261.maidspell.stagewright.support;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
-import com.github.yimeng261.maidspell.item.bauble.springBloomReturn.SpringBloomReturnBauble;
-import com.github.yimeng261.maidspell.mixin.accessor.LivingEntityHealthAccessor;
-import com.github.yimeng261.maidspell.utils.MaidHealthWriteGuard;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /** 场景里生成生物、女仆和物品的小工具；生成的实体都登记清理。 */
@@ -40,12 +36,13 @@ public final class Actors {
     public static <T extends Entity> T spawn(Stage ctx, String type, int dx, int dy, int dz, boolean noAi,
                                              java.util.function.Consumer<T> beforeAdd) {
         ServerLevel level = ctx.level();
-        Entity entity = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(type)).create(level);
+        Entity entity = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(type))
+                .map(entityType -> entityType.create(level, EntitySpawnReason.COMMAND)).orElse(null);
         if (entity == null) {
             throw new IllegalStateException("无法创建实体 " + type);
         }
         BlockPos pos = ctx.rel(dx, dy, dz);
-        entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        entity.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         if (noAi && entity instanceof Mob mob) {
             mob.setNoAi(true);
             mob.setPersistenceRequired();
@@ -56,11 +53,10 @@ public final class Actors {
         return (T) entity;
     }
 
-    /** 结束场景时先释放饰品票据，再经生命周期授权移除受保护实体。 */
+    /** 结束场景时先取下饰品（让饰品释放自己占用的票据与记录），再移除实体。 */
     public static void cleanupEntity(Entity entity) {
         if (entity instanceof EntityMaid maid) Maids.takeOffAll(maid);
-        com.github.yimeng261.maidspell.utils.BossLifecycleAccess.withAuthorizedTeardown(
-                entity, Entity.RemovalReason.DISCARDED, entity::discard);
+        entity.discard();
     }
 
     /**
@@ -81,44 +77,28 @@ public final class Actors {
     }
 
     public static ItemStack stack(String id) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)));
+        Identifier key = Identifier.parse(id);
+        return new ItemStack(BuiltInRegistries.ITEM.getOptional(key)
+                .orElseThrow(() -> new IllegalArgumentException("物品未注册 " + key)));
     }
 
-    /** 按 /give 语法解析带组件的物品，例如 {@code irons_spellbooks:scroll[irons_spellbooks:spell_container={...}]}。 */
+    /** 按 /give 语法解析带组件的物品，例如 {@code minecraft:stick[minecraft:custom_name="x"]}。 */
     public static ItemStack parse(Stage ctx, String text) {
         try {
-            ItemParser.ItemResult result = new ItemParser(ctx.level().registryAccess()).parse(new StringReader(text));
-            ItemStack stack = new ItemStack(result.item(), 1);
-            stack.applyComponents(result.components());
-            return stack;
+            return new ItemParser(ctx.level().registryAccess()).parse(new StringReader(text)).createItemStack(1);
         } catch (CommandSyntaxException e) {
             throw new IllegalArgumentException("无法解析物品 " + text + ": " + e.getMessage(), e);
         }
     }
 
-    /**
-     * 直接设置女仆生命。本模组拦截非正常受伤造成的女仆扣血（setHealth 往下调会被忽略），
-     * 这里走它自己的带许可写入，魂之书女仆也能改，只用于布置场景初始状态。
-     */
+    /** 直接设置女仆生命，只用于布置场景初始状态；主源集没有拦截女仆写血的逻辑，原版写入即可生效。 */
     public static void setMaidHealth(EntityMaid maid, float health) {
-        MaidHealthWriteGuard.writeAuthorized(maid, LivingEntityHealthAccessor.maidspell$getHealthAccessor(), health, false);
+        maid.setHealth(health);
     }
 
     /** 把饰品放进女仆第一个饰品槽，返回女仆身上实际的那份物品。 */
     public static ItemStack equipBauble(EntityMaid maid, String id) {
         return Maids.putOn(maid, 0, stack(id));
-    }
-
-    /** 以 Iron's 火球术的名义通知春花-返一次施法，返回当时的游戏时间。 */
-    public static long castSpringBloom(EntityMaid maid) {
-        SpringBloomReturnBauble.onSpellCast(maid, "irons_spellbooks", "irons_spellbooks:firebolt", null);
-        return maid.level().getGameTime();
-    }
-
-    /** 第一个饰品槽里春花-返各层的过期时间。 */
-    public static List<Long> springBloomExpiries(EntityMaid maid) {
-        return maid.getMaidBauble().getStackInSlot(0)
-                .getOrDefault(MaidSpellDataComponents.SPRING_BLOOM_RETURN_EXPIRIES.get(), List.of());
     }
 
     /** 把场地原点下方一层、水平半径 radius 内换成熔岩，场景结束时恢复原方块。 */

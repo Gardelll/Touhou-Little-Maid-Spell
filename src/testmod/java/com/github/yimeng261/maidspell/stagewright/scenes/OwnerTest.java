@@ -7,6 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager;
 import com.github.tartaricacid.touhoulittlemaid.inventory.container.AbstractMaidContainer;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Players;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -43,7 +44,7 @@ import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
  */
 @DisplayName("需要宿主玩家的女仆功能")
 @Scene("tlms.integrated")
-@ResourceLock(RetreatFixtures.HOST_PLAYER)
+@ResourceLock(Players.HOST_PLAYER)
 class OwnerTest {
     /** 远程女仆与玩家的距离：超出集成服默认视距，玩家不在追踪她。 */
     private static final int REMOTE = 320;
@@ -231,16 +232,16 @@ class OwnerTest {
         ctx.run(() -> {
             EntityMaid own = Players.ownedMaid(ctx, host, 2, 0, 0, NS + "spring_bloom_return");
             ctx.record("damageState", Players.damageState(host));
-            Actors.castSpringBloom(own);
-            ctx.check(Actors.springBloomExpiries(own).size()).as("施法后的层数").isEqualTo(1);
+            BaubleRecords.castSpringBloom(own);
+            ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("施法后的层数").isEqualTo(1);
             host.setHealth(10);
             host.invulnerableTime = 0;
             host.hurt(host.damageSources().generic(), 1.5F);
-            ctx.check(Actors.springBloomExpiries(own).size()).as("主人受到 1.5 点伤害后的层数").isEqualTo(1);
+            ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("主人受到 1.5 点伤害后的层数").isEqualTo(1);
             ctx.check(host.getHealth()).as("主人受到 1.5 点伤害后的生命").isCloseTo(8.5, 1e-4);
             host.invulnerableTime = 0;
             host.hurt(host.damageSources().generic(), 6);
-            ctx.check(Actors.springBloomExpiries(own).size()).as("主人受到 6 点伤害后的层数").isEqualTo(0);
+            ctx.check(BaubleRecords.springBloomExpiries(own).size()).as("主人受到 6 点伤害后的层数").isEqualTo(0);
             ctx.check(host.getHealth()).as("主人受到 6 点伤害并回复 5% 最大生命后的生命")
                     .isCloseTo(8.5 - 6 + host.getMaxHealth() * Config.springBloomReturnHealRatio, 1e-4);
         });

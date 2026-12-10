@@ -3,6 +3,7 @@ package com.github.yimeng261.maidspell.stagewright.support;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -23,7 +24,7 @@ public final class Hits {
 
     /** 伤害来源：direct 是直接造成伤害的实体（弹射物、法术实体），causing 是记账的实体（施法者），都可为 null。 */
     public static DamageSource source(Level level, ResourceKey<DamageType> type, Entity direct, Entity causing) {
-        return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), direct, causing);
+        return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), direct, causing);
     }
 
     public static DamageSource magic(Entity direct, Entity causing) {
@@ -33,12 +34,12 @@ public final class Hits {
 
     /**
      * 先把目标回满、清受击间隔，再用 source 打 amount，返回实际扣掉的生命（被取消或免疫时为 0）。
-     * 女仆走本模组的写血旁路回满，玩家和其他生物直接回满。
+     * 女仆经 {@link Actors#setMaidHealth} 回满，玩家和其他生物直接回满。
      */
     public static float dealt(LivingEntity target, DamageSource source, float amount) {
         restore(target);
         float before = target.getHealth();
-        target.hurt(source, amount);
+        target.hurtServer((ServerLevel) target.level(), source, amount);
         float after = target.getHealth();
         restore(target);
         return before - after;

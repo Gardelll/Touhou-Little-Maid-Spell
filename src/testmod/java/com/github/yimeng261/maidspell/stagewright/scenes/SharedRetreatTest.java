@@ -72,7 +72,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.
  */
 @DisplayName("共享归隐之地：首次进入、配额与寻风之铃搜索")
 @Scene("tlms.integratedShared")
-@ResourceLock(RetreatFixtures.HOST_PLAYER)
+@ResourceLock(Players.HOST_PLAYER)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SharedRetreatTest {
     private static final String FIRST_ENTRY = BELL_KEY + "first_entry_shared";

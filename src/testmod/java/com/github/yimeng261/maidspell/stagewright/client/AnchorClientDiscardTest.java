@@ -167,9 +167,9 @@ class AnchorClientDiscardTest {
         Stage ctx = s.ctx();
         serverRemovalReachesClient(s, "换维度", () -> {
             ServerLevel nether = ctx.server().getLevel(Level.NETHER);
-            ChunkPos target = new ChunkPos(new BlockPos(ctx.originX() / 8, 64, ctx.originZ() / 8));
-            nether.setChunkForced(target.x, target.z, true);
-            ctx.cleanup(() -> nether.setChunkForced(target.x, target.z, false));
+            ChunkPos target = ChunkPos.containing(new BlockPos(ctx.originX() / 8, 64, ctx.originZ() / 8));
+            nether.setChunkForced(target.x(), target.z(), true);
+            ctx.cleanup(() -> nether.setChunkForced(target.x(), target.z(), false));
             Vec3 pos = new Vec3(target.getMiddleBlockX() + 0.5, 128, target.getMiddleBlockZ() + 0.5);
             Maids.copyToDimension(ctx, s.maid(), nether, pos);
             ctx.check(s.maid().isRemoved()).as("主世界的女仆已移除").isTrue();
@@ -196,7 +196,7 @@ class AnchorClientDiscardTest {
         ctx.run(() -> {
             ServerLevel nether = ctx.server().getLevel(Level.NETHER);
             // 下界基岩顶上方一格，落点安全
-            player.teleportTo(nether, ctx.originX() / 8 + 0.5, 128, ctx.originZ() / 8 + 0.5, Set.of(), 0, 0);
+            player.teleportTo(nether, ctx.originX() / 8 + 0.5, 128, ctx.originZ() / 8 + 0.5, Set.of(), 0, 0, false);
         });
         Players.settled(ctx, player);
         ctx.await(SYNC_TICKS, "客户端进入下界", () -> Minecraft.getInstance().submit(() -> {
@@ -205,7 +205,7 @@ class AnchorClientDiscardTest {
         }).join());
         ctx.check(ClientSide.call(ctx, () -> clientCount(uuid))).as("下界客户端里这只女仆的数量").isEqualTo(0);
         ctx.check(ctx.get(() -> s.maid().isAlive() && !s.maid().isRemoved())).as("玩家在下界时服务端女仆仍在").isTrue();
-        ctx.run(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, Set.of(), 0, 0));
+        ctx.run(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, Set.of(), 0, 0, false));
         Players.settled(ctx, player);
         awaitClientCount(ctx, uuid, 1, SYNC_TICKS);
         ctx.ticks(20);
@@ -223,11 +223,11 @@ class AnchorClientDiscardTest {
         String result = ClientSide.call(ctx, () -> {
             ClientLevel level = Minecraft.getInstance().level;
             level.getChunkSource().drop(chunk);
-            return "chunkLoaded=" + level.getChunkSource().hasChunk(chunk.x, chunk.z) + " " + clientState(uuid);
+            return "chunkLoaded=" + level.getChunkSource().hasChunk(chunk.x(), chunk.z()) + " " + clientState(uuid);
         });
         ctx.check(result).as("客户端卸下区块之后").isEqualTo("chunkLoaded=false count=1 removed=false");
         leaveAndReturn(s);
-        ctx.check(ClientSide.call(ctx, () -> Minecraft.getInstance().level.getChunkSource().hasChunk(chunk.x, chunk.z)))
+        ctx.check(ClientSide.call(ctx, () -> Minecraft.getInstance().level.getChunkSource().hasChunk(chunk.x(), chunk.z())))
                 .as("重新同步后客户端有这个区块").isTrue();
     }
 
@@ -284,13 +284,13 @@ class AnchorClientDiscardTest {
             player.setGameMode(GameType.CREATIVE);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
-            player.teleportTo(ctx.level(), ctx.originX() + FAR + 0.5, ctx.originY() + 2, ctx.originZ() + 0.5, Set.of(), 0, 0);
+            player.teleportTo(ctx.level(), ctx.originX() + FAR + 0.5, ctx.originY() + 2, ctx.originZ() + 0.5, Set.of(), 0, 0, false);
         });
         Players.settled(ctx, player);
         awaitClientCount(ctx, uuid, 0, SYNC_TICKS);
         ctx.check(ClientSide.call(ctx, () -> registered(id, uuid))).as("走出追踪范围后客户端仍登记受保护").isFalse();
         ctx.check(ctx.get(() -> s.maid().isAlive() && !s.maid().isRemoved())).as("玩家远离时服务端女仆仍在").isTrue();
-        ctx.run(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, Set.of(), 0, 0));
+        ctx.run(() -> player.teleportTo(ctx.level(), ctx.originX() + 0.5, ctx.originY(), ctx.originZ() + 0.5, Set.of(), 0, 0, false));
         Players.settled(ctx, player);
         awaitClientCount(ctx, uuid, 1, SYNC_TICKS);
         ctx.ticks(20);

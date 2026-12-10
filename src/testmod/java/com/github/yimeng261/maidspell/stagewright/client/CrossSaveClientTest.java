@@ -95,7 +95,7 @@ class CrossSaveClientTest {
             ServerLevel overworld = server.overworld();
             overworld.getChunk(NEAR_ORIGIN >> 4, NEAR_ORIGIN >> 4);
             int y = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, NEAR_ORIGIN, NEAR_ORIGIN);
-            player.teleportTo(overworld, NEAR_ORIGIN + 0.5, y, NEAR_ORIGIN + 0.5, Set.of(), 0, 0);
+            player.teleportTo(overworld, NEAR_ORIGIN + 0.5, y, NEAR_ORIGIN + 0.5, Set.of(), 0, 0, false);
         });
         game.await().within(COOLDOWN_TICKS).as("寻风之铃冷却结束")
                 .until(() -> game.onServer(server -> !host(server).getCooldowns()

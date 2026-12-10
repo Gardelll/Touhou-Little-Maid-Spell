@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell.stagewright.client;
 
-import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.loader.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Players;
@@ -57,7 +57,7 @@ class ModelPackClientTest {
             EntityMaid still = Actors.stillMaid(ctx, 0, 0, 0);
             still.setModelId(REMOVED_MODEL);
             Vec3 front = player.getEyePosition().add(player.getLookAngle().scale(3));
-            still.moveTo(front.x, player.getY(), front.z, player.getYRot() + 180, 0);
+            still.snapTo(front.x, player.getY(), front.z, player.getYRot() + 180, 0);
             return still;
         });
         ctx.ticks(60);

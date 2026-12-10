@@ -21,10 +21,13 @@ import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,6 +88,11 @@ class EnderPocketClientTest {
             }));
             Minecraft.getInstance().setScreen(new EnderPocketScreen(infos));
         });
+    }
+
+    /** 像玩家那样用鼠标左键点一下控件的左上角。 */
+    private static void click(AbstractWidget widget) {
+        widget.onClick(new MouseButtonEvent(widget.getX() + 1, widget.getY() + 1, new MouseButtonInfo(0, 0)), false);
     }
 
     private static Screen screen() {
@@ -169,7 +177,7 @@ class EnderPocketClientTest {
             if (toggle == null) {
                 return "找不到状态栏开关按钮";
             }
-            toggle.onClick(toggle.getX() + 1, toggle.getY() + 1);
+            click(toggle);
             return EnderPocketClientConfig.HUD_ENABLED.get() + "|" + ClientSide.key(toggle.getMessage());
         });
         ctx.check(result).as("点一下后的开关状态与按钮文字").isEqualTo("false|gui.maidspell.ender_pocket.hud_show");
@@ -195,7 +203,7 @@ class EnderPocketClientTest {
             if (box == null) {
                 return List.<Object>of("找不到勾选框");
             }
-            box.onClick(box.getX() + 1, box.getY() + 1);
+            click(box);
             return List.<Object>of(EnderPocketClientConfig.isMaidVisible(first), ClientSide.key(box.getMessage()),
                     before, EnderPocketHudOverlay.getEditorPreviewHeight(1000, 0));
         });
@@ -361,7 +369,7 @@ class EnderPocketClientTest {
         if (button == null) {
             throw new IllegalStateException("界面里没有按钮 " + key);
         }
-        button.onClick(button.getX() + 1, button.getY() + 1);
+        click(button);
     }
 
     /** 自己戴末影腰包的女仆出现在状态栏数据里，生命变化约 1 秒内刷新。 */
@@ -443,7 +451,7 @@ class EnderPocketClientTest {
             if (button == null) {
                 return "侧栏里没有 B";
             }
-            button.onClick(button.getX() + 1, button.getY() + 1);
+            click(button);
             return "ok";
         });
         ctx.check(clicked).as("点侧栏里 B 的名字").isEqualTo("ok");
@@ -503,7 +511,7 @@ class EnderPocketClientTest {
     private static List<int[]> hudRows() {
         Minecraft mc = Minecraft.getInstance();
         List<int[]> rows = new ArrayList<>();
-        GuiGraphics graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource()) {
+        GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(mc, new GuiRenderState(), 0, 0) {
             @Override
             public void fill(int minX, int minY, int maxX, int maxY, int color) {
                 if (color == 0xB8101018 && maxX - minX == EnderPocketHudOverlay.ROW_WIDTH) {
@@ -513,7 +521,6 @@ class EnderPocketClientTest {
             }
         };
         new EnderPocketHudOverlay().render(graphics, DeltaTracker.ZERO);
-        mc.renderBuffers().bufferSource().endBatch();
         return rows;
     }
 

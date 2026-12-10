@@ -12,6 +12,7 @@ import org.junit.jupiter.api.TestReporter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -91,10 +92,8 @@ class BookTest {
             templates.add(id.toString());
             CompoundTag saved = template.save(new CompoundTag());
             collect(saved, tag -> {
-                ItemStack stack = ItemStack.parseOptional(ctx.level().registryAccess(), tag);
-                if (!stack.isEmpty()) {
-                    books.add(new FoundBook(id.toString(), stack));
-                }
+                ItemStack.CODEC.parse(ctx.level().registryAccess().createSerializationContext(NbtOps.INSTANCE), tag)
+                        .result().ifPresent(stack -> books.add(new FoundBook(id.toString(), stack)));
             });
         });
         return books;
@@ -103,11 +102,11 @@ class BookTest {
     /** 递归找出 id 为 minecraft:written_book 的物品标签。 */
     private static void collect(Tag tag, java.util.function.Consumer<CompoundTag> found) {
         if (tag instanceof CompoundTag compound) {
-            if ("minecraft:written_book".equals(compound.getString("id"))) {
+            if ("minecraft:written_book".equals(compound.getStringOr("id", ""))) {
                 found.accept(compound);
                 return;
             }
-            for (String key : compound.getAllKeys()) {
+            for (String key : compound.keySet()) {
                 collect(compound.get(key), found);
             }
         } else if (tag instanceof ListTag list) {
@@ -165,7 +164,7 @@ class BookTest {
                     problems.add(where + "（" + prefix + "）的作者是 " + content.author());
                 }
                 CustomData data = book.stack().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
-                if (!data.copyTag().getBoolean(DIARY_MARKER)) {
+                if (!data.copyTag().getBooleanOr(DIARY_MARKER, false)) {
                     problems.add(where + "（" + prefix + "）没有 " + DIARY_MARKER + " 标记");
                 }
             }

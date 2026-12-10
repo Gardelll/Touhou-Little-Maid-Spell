@@ -2,7 +2,7 @@ package com.github.yimeng261.maidspell.network.message;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.seam.AnchorCoreProtection;
+import com.github.yimeng261.maidspell.utils.AnchorCoreProtection;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;

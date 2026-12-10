@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.client;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.yimeng261.maidspell.seam.AnchorCoreProtection;
+import com.github.yimeng261.maidspell.utils.AnchorCoreProtection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;

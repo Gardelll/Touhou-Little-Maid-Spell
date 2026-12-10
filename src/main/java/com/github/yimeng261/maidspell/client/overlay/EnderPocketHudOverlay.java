@@ -5,7 +5,7 @@ import com.github.yimeng261.maidspell.api.EnderPocketBars;
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketBarRegistry;
-import com.github.yimeng261.maidspell.seam.EnderPocketService;
+import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

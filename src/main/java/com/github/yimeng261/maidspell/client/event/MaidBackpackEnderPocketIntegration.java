@@ -5,7 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.AbstractM
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.backpack.IBackpackContainerScreen;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.client.gui.EnderPocketScreen.TransparentButton;
-import com.github.yimeng261.maidspell.seam.EnderPocketService;
+import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketMaidList;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketOpenInventory;
 import net.minecraft.client.Minecraft;

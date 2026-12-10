@@ -2,7 +2,7 @@ package com.github.yimeng261.maidspell.client.gui;
 
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.client.KeyBinds;
-import com.github.yimeng261.maidspell.seam.EnderPocketService;
+import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketOpenInventory;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketTeleport;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

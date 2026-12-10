@@ -3,7 +3,7 @@ package com.github.yimeng261.maidspell.client.network;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.client.ClientMaidRemovalGuard;
 import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
-import com.github.yimeng261.maidspell.seam.EntityRemovalFlags;
+import com.github.yimeng261.maidspell.mixin.accessor.EntityInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,7 +38,7 @@ public final class MaidEntityRestoreClientHandler {
         }
 
         ClientMaidRemovalGuard.markProtected(message.entityId(), message.uuid());
-        EntityRemovalFlags.unsetRemoved(entity);
+        ((EntityInvoker) entity).maidspell$invokeUnsetRemoved();
         message.applySyncedState((EntityMaid) entity);
         entity.snapTo(message.x(), message.y(), message.z(), message.yRot(), message.xRot());
         entity.setInvisible(false);

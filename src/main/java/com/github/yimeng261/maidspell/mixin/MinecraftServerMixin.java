@@ -5,7 +5,6 @@ import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
 import com.github.yimeng261.maidspell.dimension.RetreatLevelData;
 import com.github.yimeng261.maidspell.dimension.RetreatManager;
 import com.github.yimeng261.maidspell.dimension.accessor.MinecraftServerAccessor;
-import com.github.yimeng261.maidspell.worldgen.accessor.RandomStateAccessor;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.Registry;
@@ -174,8 +173,6 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<R
                     ImmutableList.of(),
                     false
             );
-            // 隐世之境选址要认维度，而它只拿得到 RandomState；第一个区块生成之前就得记上
-            ((RandomStateAccessor) (Object) newLevel.getChunkSource().randomState()).maidspell$setDimensionKey(key);
 
             // 添加到世界Map（与后台线程读兜底同步，并刷新只读快照避免 LinkedHashMap 结构修改竞争）
             synchronized (this.levels) {

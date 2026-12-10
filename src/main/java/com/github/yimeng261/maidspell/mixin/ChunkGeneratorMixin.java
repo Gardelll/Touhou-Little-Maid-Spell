@@ -3,7 +3,6 @@ package com.github.yimeng261.maidspell.mixin;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
 import com.github.yimeng261.maidspell.mixin.accessor.StructureManagerAccessor;
-import com.github.yimeng261.maidspell.worldgen.accessor.RandomStateAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
@@ -52,8 +51,6 @@ public abstract class ChunkGeneratorMixin {
             ResourceKey<Level> dimension,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        // 结构自己选址时只拿得到 RandomState，在这里把维度记上去
-        ((RandomStateAccessor) (Object) randomState).maidspell$setDimensionKey(dimension);
         if (!maidspell$isRetreatDimension(dimension)) {
             return;
         }

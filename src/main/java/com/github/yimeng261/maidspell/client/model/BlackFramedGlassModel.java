@@ -2,44 +2,46 @@ package com.github.yimeng261.maidspell.client.model;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockModelShaper;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockElementFace;
-import net.minecraft.client.renderer.block.model.BlockFaceUV;
-import net.minecraft.client.renderer.block.model.FaceBakery;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.BlockModelRotation;
-import net.minecraft.client.resources.model.ModelResourceLocation;
+import com.mojang.math.Quadrant;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import net.minecraft.client.resources.model.cuboid.FaceBakery;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.client.model.DelegateBlockStateModel;
+import net.neoforged.neoforge.client.model.ExtraFaceData;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = MaidSpellMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
+/**
+ * 黑框无缝玻璃：相邻的玻璃之间不画边框，只在连片的外沿留一圈。
+ * <p>
+ * 在世界里按邻居现算各面该画哪几段边框；物品与粒子不带世界信息，沿用原模型的整框贴图。
+ */
+@EventBusSubscriber(modid = MaidSpellMod.MOD_ID, value = Dist.CLIENT)
+public final class BlackFramedGlassModel extends DelegateBlockStateModel {
     private static final Direction[] FACES = Direction.values();
     private static final int EDGE_COUNT = 4;
     private static final int CORNER_COUNT = 4;
-    private static final ModelProperty<int[]> FRAME_MASKS = new ModelProperty<>();
 
     // 贴图坐标：四条边从顶边起顺时针排列，每个角紧跟在它所在的边之后。
     private static final Rect[] FRAME_PARTS = {
@@ -48,18 +50,38 @@ public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
         new Rect(15, 0, 16, 1), new Rect(15, 15, 16, 16),
         new Rect(0, 15, 1, 16), new Rect(0, 0, 1, 1)
     };
+    /** 只烘焙几十个面，不值得去重 */
+    private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
+        @Override
+        public Vector3fc vector(Vector3fc vector) {
+            return vector;
+        }
+
+        @Override
+        public BakedQuad.MaterialInfo materialInfo(BakedQuad.MaterialInfo material) {
+            return material;
+        }
+    };
 
     private final Map<Direction, List<List<BakedQuad>>> quadsByFace = new EnumMap<>(Direction.class);
+    /** 原模型的第一个部件，边框部件的环境光遮蔽、粒子贴图与材质标记都跟它走 */
+    @Nullable
+    private final BlockStateModelPart template;
 
-    private BlackFramedGlassModel(BakedModel original) {
+    private BlackFramedGlassModel(BlockStateModel original) {
         super(original);
-        FaceBakery bakery = new FaceBakery();
-        TextureAtlasSprite sprite = original.getParticleIcon();
+        List<BlockStateModelPart> originalParts = new ArrayList<>();
+        original.collectParts(RandomSource.create(0L), originalParts);
+        this.template = originalParts.isEmpty() ? null : originalParts.getFirst();
+        BakedQuad.MaterialInfo material = template == null ? null : sampleMaterial(template);
+        if (material == null) {
+            return;
+        }
         for (Direction face : FACES) {
             FaceAxes axes = FaceAxes.forFace(face);
             List<BakedQuad> parts = new ArrayList<>(FRAME_PARTS.length);
             for (Rect rect : FRAME_PARTS) {
-                parts.add(rect.bake(bakery, sprite, face, axes));
+                parts.add(rect.bake(material, face, axes));
             }
 
             List<List<BakedQuad>> variants = new ArrayList<>(1 << FRAME_PARTS.length);
@@ -76,16 +98,32 @@ public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
         }
     }
 
+    @Nullable
+    private static BakedQuad.MaterialInfo sampleMaterial(BlockStateModelPart part) {
+        for (Direction face : FACES) {
+            List<BakedQuad> quads = part.getQuads(face);
+            if (!quads.isEmpty()) {
+                return quads.getFirst().materialInfo();
+            }
+        }
+        List<BakedQuad> unculled = part.getQuads(null);
+        return unculled.isEmpty() ? null : unculled.getFirst().materialInfo();
+    }
+
     @SubscribeEvent
     public static void onModelBake(ModelEvent.ModifyBakingResult event) {
-        ModelResourceLocation location = BlockModelShaper.stateToModelLocation(
-            MaidSpellBlocks.BLACK_FRAMED_GLASS.get().defaultBlockState());
-        event.getModels().computeIfPresent(location, (id, original) -> new BlackFramedGlassModel(original));
+        event.getBakingResult().blockStateModels().computeIfPresent(
+            MaidSpellBlocks.BLACK_FRAMED_GLASS.get().defaultBlockState(),
+            (state, original) -> new BlackFramedGlassModel(original));
     }
 
     @Override
-    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
-                                           @NotNull BlockState state, @NotNull ModelData data) {
+    public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
+                             List<BlockStateModelPart> parts) {
+        if (template == null || quadsByFace.isEmpty()) {
+            super.collectParts(level, pos, state, random, parts);
+            return;
+        }
         Block glass = state.getBlock();
         int[] masks = new int[FACES.length];
         for (Direction face : FACES) {
@@ -93,7 +131,7 @@ public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
                 masks[face.ordinal()] = frameMask(level, pos, glass, face);
             }
         }
-        return super.getModelData(level, pos, state, data).derive().with(FRAME_MASKS, masks).build();
+        parts.add(new FramePart(masks));
     }
 
     private static int frameMask(BlockAndTintGetter level, BlockPos pos, Block glass, Direction face) {
@@ -119,15 +157,34 @@ public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
         return level.getBlockState(pos).is(glass) && !level.getBlockState(pos.relative(face)).is(glass);
     }
 
-    @Override
-    public @NotNull List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side,
-                                            @NotNull RandomSource random, @NotNull ModelData data,
-                                            @Nullable RenderType renderType) {
-        int[] masks = data.get(FRAME_MASKS);
-        if (masks == null || side == null) {
-            return super.getQuads(state, side, random, data, renderType);
+    /** 一个方块位置上按各面掩码选出的边框面 */
+    private final class FramePart implements BlockStateModelPart {
+        private final int[] masks;
+
+        private FramePart(int[] masks) {
+            this.masks = masks;
         }
-        return quadsByFace.get(side).get(masks[side.ordinal()]);
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable Direction direction) {
+            return direction == null ? List.of() : quadsByFace.get(direction).get(masks[direction.ordinal()]);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean useAmbientOcclusion() {
+            return template.useAmbientOcclusion();
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return template.particleMaterial();
+        }
+
+        @Override
+        public int materialFlags() {
+            return template.materialFlags();
+        }
     }
 
     private record FaceAxes(Direction right, Direction down) {
@@ -157,14 +214,14 @@ public final class BlackFramedGlassModel extends BakedModelWrapper<BakedModel> {
     }
 
     private record Rect(int left, int top, int right, int bottom) {
-        private BakedQuad bake(FaceBakery bakery, TextureAtlasSprite sprite, Direction face, FaceAxes axes) {
+        private BakedQuad bake(BakedQuad.MaterialInfo material, Direction face, FaceAxes axes) {
             Vector3f from = new Vector3f();
             Vector3f to = new Vector3f(16);
             setBounds(from, to, axes.right(), left, right);
             setBounds(from, to, axes.down(), top, bottom);
-            BlockFaceUV uv = new BlockFaceUV(new float[]{left, top, right, bottom}, 0);
-            BlockElementFace elementFace = new BlockElementFace(face, -1, "#all", uv);
-            return bakery.bakeQuad(from, to, elementFace, sprite, face, BlockModelRotation.X0_Y0, null, true);
+            CuboidFace.UVs uvs = new CuboidFace.UVs(left, top, right, bottom);
+            return FaceBakery.bakeQuad(NO_INTERNING, from, to, uvs, Quadrant.R0, material, face,
+                BlockModelRotation.IDENTITY, null, ExtraFaceData.DEFAULT);
         }
 
         private static void setBounds(Vector3f from, Vector3f to, Direction axis, int min, int max) {

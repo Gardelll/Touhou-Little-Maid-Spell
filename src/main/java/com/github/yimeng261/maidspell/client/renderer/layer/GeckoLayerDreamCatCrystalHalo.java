@@ -1,112 +1,80 @@
 package com.github.yimeng261.maidspell.client.renderer.layer;
 
-import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.gecko.GeckoMaidRenderData;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.state.EntityMaidRenderState;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.GeoLayerRenderer;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.IGeoEntityRenderer;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.ILocationModel;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.util.RenderUtils;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.render.built.GeoLocatorType;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.client.model.AscensionHaloModel;
-import com.github.yimeng261.maidspell.task.SpellCombatFarTask;
-import com.github.yimeng261.maidspell.task.SpellCombatMeleeTask;
+import com.github.yimeng261.maidspell.client.renderer.MaidHaloLayers;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Unit;
 
-public class GeckoLayerDreamCatCrystalHalo<T extends Mob, R extends IGeoEntityRenderer<T>> extends GeoLayerRenderer<T, R> {
+public class GeckoLayerDreamCatCrystalHalo implements GeoLayerRenderer<EntityMaidRenderState, GeckoMaidRenderData> {
     private static final int LIGHT_LEVEL = 0xFF00F0;
     private static final float HALO_SCALE = 2.32F;
     private static final float BASE_ROTATION_DEGREES = 180.0F;
 
-    private static final ResourceLocation[] HALO_BASE = {
+    private static final Identifier[] HALO_BASE = {
             texture("dream_halo_1.png"),
             texture("dream_halo_2.png"),
             texture("dream_halo_3.png")
     };
-    private static final ResourceLocation[] HALO_PART_1 = {
+    private static final Identifier[] HALO_PART_1 = {
             texture("dream_halo_1_part_1.png"),
             texture("dream_halo_2_part_1.png"),
             texture("dream_halo_3_part_1.png")
     };
-    private static final ResourceLocation[] HALO_PART_2 = {
+    private static final Identifier[] HALO_PART_2 = {
             texture("dream_halo_1_part_2.png"),
             texture("dream_halo_2_part_2.png"),
             texture("dream_halo_3_part_2.png")
     };
 
-    private AscensionHaloModel model;
+    private final AscensionHaloModel model;
 
-    public GeckoLayerDreamCatCrystalHalo(R renderer) {
-        super(renderer);
+    public GeckoLayerDreamCatCrystalHalo(EntityRendererProvider.Context context) {
+        this.model = new AscensionHaloModel(context.bakeLayer(AscensionHaloModel.LAYER_LOCATION));
     }
 
     @Override
-    public GeoLayerRenderer<T, R> copy(R renderer) {
-        return new GeckoLayerDreamCatCrystalHalo<>(renderer);
-    }
-
-    @Override
-    public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity,
-                       float limbSwing, float limbSwingAmount, float partialTicks,
-                       float ageInTicks, float netHeadYaw, float headPitch) {
-        EntityMaid maid = IMaid.convertToMaid(entity);
-        if (maid == null || maid.isInvisible() || maid.isSleeping() || !MaidHaloRenderPriority.shouldRenderDreamHalo(maid)) {
+    public void submit(SubmitNodeCollector submitNode, PoseStack poseStack, EntityMaidRenderState state,
+                       GeckoMaidRenderData data, CameraRenderState camera) {
+        Integer haloIndex = state.getRenderData(MaidHaloLayers.DREAM_HALO);
+        if (haloIndex == null || state.isInvisible || state.sleeping) {
             return;
         }
 
-        if (model == null) {
-            model = new AscensionHaloModel(Minecraft.getInstance().getEntityModels().bakeLayer(AscensionHaloModel.LAYER_LOCATION));
-        }
+        float clockwiseRotation = state.ageInTicks * 2.4F;
+        float counterClockwiseRotation = -state.ageInTicks * 1.9F;
 
-        ILocationModel locationModel = getLocationModel(entity);
-        if (locationModel == null || locationModel.headBones().isEmpty()) {
-            return;
-        }
-
-        int haloIndex = getHaloIndex(maid);
-        float clockwiseRotation = ageInTicks * 2.4F;
-        float counterClockwiseRotation = -ageInTicks * 1.9F;
-
-        poseStack.pushPose();
-        RenderUtils.prepMatrixForLocator(poseStack, locationModel.headBones());
-        poseStack.translate(0, 0.44, 0.6);
-        renderLayer(poseStack, buffer, HALO_BASE[haloIndex], HALO_SCALE, 0.0F, BASE_ROTATION_DEGREES);
-        renderLayer(poseStack, buffer, HALO_PART_1[haloIndex], HALO_SCALE, 0.0006F, BASE_ROTATION_DEGREES + clockwiseRotation);
-        renderLayer(poseStack, buffer, HALO_PART_2[haloIndex], HALO_SCALE, -0.0006F, BASE_ROTATION_DEGREES + counterClockwiseRotation);
-        poseStack.popPose();
+        data.modelState.visitLocatorGroup(GeoLocatorType.HEAD, poseStack, locator -> {
+            locator.translate(0, 0.44, 0.6);
+            submitLayer(submitNode, locator, HALO_BASE[haloIndex], 0.0F, BASE_ROTATION_DEGREES);
+            submitLayer(submitNode, locator, HALO_PART_1[haloIndex], 0.0006F, BASE_ROTATION_DEGREES + clockwiseRotation);
+            submitLayer(submitNode, locator, HALO_PART_2[haloIndex], -0.0006F, BASE_ROTATION_DEGREES + counterClockwiseRotation);
+        });
     }
 
-    private void renderLayer(PoseStack poseStack, MultiBufferSource buffer, ResourceLocation texture,
-                             float scale, float zOffset, float rotationDegrees) {
-        VertexConsumer glowConsumer = buffer.getBuffer(RenderType.eyes(texture));
+    private void submitLayer(SubmitNodeCollector submitNode, PoseStack poseStack, Identifier texture,
+                             float zOffset, float rotationDegrees) {
         poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
+        poseStack.scale(HALO_SCALE, HALO_SCALE, HALO_SCALE);
         poseStack.translate(0.0F, 0.0F, zOffset);
-        if (rotationDegrees != 0.0F) {
-            poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rotationDegrees));
-        }
-        model.renderToBuffer(poseStack, glowConsumer, LIGHT_LEVEL, OverlayTexture.NO_OVERLAY, -1);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(rotationDegrees));
+        submitNode.submitModel(model, Unit.INSTANCE, poseStack, RenderTypes.eyes(texture),
+                LIGHT_LEVEL, OverlayTexture.NO_OVERLAY, 0, null);
         poseStack.popPose();
     }
 
-    private static int getHaloIndex(EntityMaid maid) {
-        ResourceLocation taskUid = maid.getTask().getUid();
-        if (SpellCombatFarTask.UID.equals(taskUid)) {
-            return 2;
-        }
-        if (SpellCombatMeleeTask.UID.equals(taskUid)) {
-            return 1;
-        }
-        return 0;
-    }
-
-    private static ResourceLocation texture(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo/" + path);
+    private static Identifier texture(String path) {
+        return Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "textures/entity/maid/halo/" + path);
     }
 }

@@ -6,7 +6,6 @@ import com.github.yimeng261.maidspell.item.bauble.transmogNecklace.TransmogHaloS
 import com.github.yimeng261.maidspell.item.bauble.transmogNecklace.TransmogNecklace;
 import com.github.yimeng261.maidspell.network.message.TransmogNecklaceMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -16,21 +15,21 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 @EventBusSubscriber(modid = MaidSpellMod.MOD_ID, value = Dist.CLIENT)
 public class TransmogNecklaceClientEvent {
     @SubscribeEvent
     public static void onMouseScrolled(ScreenEvent.MouseScrolled.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !Screen.hasShiftDown()) {
+        if (mc.player == null || !mc.hasShiftDown()) {
             return;
         }
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) {
             return;
         }
 
-        Slot hoveredSlot = screen.getSlotUnderMouse();
+        Slot hoveredSlot = screen.getHoveredSlot();
         if (hoveredSlot == null || hoveredSlot.container != mc.player.getInventory()) {
             return;
         }
@@ -48,9 +47,9 @@ public class TransmogNecklaceClientEvent {
         TransmogHaloStyle currentStyle = TransmogNecklace.getSelectedStyle(stack);
         TransmogHaloStyle nextStyle = event.getScrollDeltaY() > 0 ? currentStyle.previous() : currentStyle.next();
         TransmogNecklace.setSelectedStyle(stack, nextStyle);
-        PacketDistributor.sendToServer(new TransmogNecklaceMessage(inventorySlot, nextStyle.getSerializedIndex()));
+        ClientPacketDistributor.sendToServer(new TransmogNecklaceMessage(inventorySlot, nextStyle.getSerializedIndex()));
 
-        mc.player.displayClientMessage(Component.translatable("item.touhou_little_maid_spell.transmog_necklace.current_style", nextStyle.getDisplayName()), true);
+        mc.player.sendOverlayMessage(Component.translatable("item.touhou_little_maid_spell.transmog_necklace.current_style", nextStyle.getDisplayName()));
         mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45F, 1.1F);
         event.setCanceled(true);
     }

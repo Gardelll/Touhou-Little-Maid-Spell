@@ -10,6 +10,7 @@ import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
 import com.github.yimeng261.maidspell.network.message.RetreatTransitionAckMessage;
 import com.github.yimeng261.maidspell.network.message.RetreatTransitionMessage;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketHudUpdate;
+import com.github.yimeng261.maidspell.network.message.TransmogNecklaceMessage;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidList;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidData;
 import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidSnapshot;
@@ -39,6 +40,7 @@ public class NetworkHandler {
         registrar.playToServer(C2SEnderPocketHudRequest.TYPE, C2SEnderPocketHudRequest.STREAM_CODEC, toServer(C2SEnderPocketHudRequest::handle));
         registrar.playToServer(C2SEnderPocketMaidReady.TYPE, C2SEnderPocketMaidReady.STREAM_CODEC, toServer(C2SEnderPocketMaidReady::handle));
         registrar.playToServer(C2SEnderPocketTeleport.TYPE, C2SEnderPocketTeleport.STREAM_CODEC, toServer(C2SEnderPocketTeleport::handle));
+        registrar.playToServer(TransmogNecklaceMessage.TYPE, TransmogNecklaceMessage.STREAM_CODEC, toServer(TransmogNecklaceMessage::handle));
         registrar.playToServer(RetreatTransitionAckMessage.TYPE, RetreatTransitionAckMessage.STREAM_CODEC, toServer(RetreatTransitionAckMessage::handle));
         registrar.playToClient(S2CEnderPocketMaidList.TYPE, S2CEnderPocketMaidList.STREAM_CODEC);
         registrar.playToClient(S2CEnderPocketPushUpdate.TYPE, S2CEnderPocketPushUpdate.STREAM_CODEC);

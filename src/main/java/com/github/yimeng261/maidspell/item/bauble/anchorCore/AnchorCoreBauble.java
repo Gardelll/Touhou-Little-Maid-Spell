@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.anchorCore;
 
+import com.github.yimeng261.maidspell.event.AnchorTrackingEvents;
 import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -166,7 +167,7 @@ public class AnchorCoreBauble implements IMaidBauble {
             return;
         }
         MaidHardRemovalProtection.rememberProtected(maid);
-        // 接缝（客户端）：AnchorTrackingEvents.updateEquipped(maid, true);
+        AnchorTrackingEvents.updateEquipped(maid, true);
     }
 
     @Override
@@ -175,7 +176,7 @@ public class AnchorCoreBauble implements IMaidBauble {
             return;
         }
         MaidHardRemovalProtection.forgetRegistration(maid);
-        // 接缝（客户端）：AnchorTrackingEvents.updateEquipped(maid, false);
+        AnchorTrackingEvents.updateEquipped(maid, false);
         AnchoredEntityMaid anchoredEntityMaid = (AnchoredEntityMaid) maid;
         anchoredEntityMaid.maidSpell$setAnchored(false);
         releaseChunkLoading(maid);

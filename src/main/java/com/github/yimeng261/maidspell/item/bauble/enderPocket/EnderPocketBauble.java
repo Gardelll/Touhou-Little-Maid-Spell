@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 
+import com.github.yimeng261.maidspell.network.message.S2CEnderPocketPushUpdate;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
@@ -55,7 +56,7 @@ public class EnderPocketBauble implements IMaidBauble {
             List<EnderPocketService.EnderPocketMaidInfo> maidInfos =
                     EnderPocketService.getPlayerEnderPocketMaids(player);
 
-            // 接缝（客户端）：这里应发送 S2CEnderPocketPushUpdate(maidInfos, true)
+            player.connection.send(new S2CEnderPocketPushUpdate(maidInfos, true));
         } catch (Exception e) {
             Global.LOGGER.error("Failed to push ender pocket data to client for player: {}", player.getName().getString(), e);
         }
@@ -65,7 +66,9 @@ public class EnderPocketBauble implements IMaidBauble {
     private static class ClientHandler {
         public static void handleBaubleChange() {
             try {
-                // 接缝（客户端）：连接可用时应调 MaidBackpackEnderPocketIntegration.forceRefreshData()
+                if (net.minecraft.client.Minecraft.getInstance().getConnection() != null) {
+                    com.github.yimeng261.maidspell.client.event.MaidBackpackEnderPocketIntegration.forceRefreshData();
+                }
             } catch (Exception e) {
                 Global.LOGGER.error("Failed to handle bauble change on client side: {}", e.getMessage(), e);
             }

@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell.effect;
 
-import net.minecraft.core.particles.ParticleTypes;
+import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
@@ -48,8 +48,7 @@ public final class StaranchorStunEffect extends MobEffect {
             double angle = Math.PI * 2.0D * i / 48;
             double dx = Math.cos(angle);
             double dz = Math.sin(angle);
-            // 接缝（客户端）：粒子应换回 MaidSpellParticles.VOID_SPELL
-            level.sendParticles(ParticleTypes.PORTAL,
+            level.sendParticles(MaidSpellParticles.VOID_SPELL.get(),
                 center.x + dx * SHOCKWAVE_RADIUS, center.y, center.z + dz * SHOCKWAVE_RADIUS,
                 0, dx, 0.0D, dz, 0.15D);
         }

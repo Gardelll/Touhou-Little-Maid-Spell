@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.utils;
 
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
+import com.github.yimeng261.maidspell.network.message.MaidClientRemovalGuardMessage;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Global;
 import com.github.yimeng261.maidspell.coremod.AnchorSectionMembership;
@@ -220,7 +223,8 @@ public final class MaidHardRemovalProtection {
             return;
         }
 
-        // 接缝（客户端）：这里应向跟踪者发送 MaidClientRemovalGuardMessage(maid.getId(), maid.getUUID(), STOP_TRACKING)
+        PacketDistributor.sendToPlayersTrackingEntity(maid, new MaidClientRemovalGuardMessage(
+                maid.getId(), maid.getUUID(), MaidClientRemovalGuardMessage.Action.STOP_TRACKING));
     }
 
     private static boolean isProtectedMaid(EntityMaid maid) {
@@ -247,7 +251,14 @@ public final class MaidHardRemovalProtection {
             return;
         }
 
-        // 接缝（客户端）：这里应向跟踪者发送 MaidEntityRestoreMessage.remoteSnapshot(maid)，序列化失败时记警告并放弃
+        MaidEntityRestoreMessage message;
+        try {
+            message = MaidEntityRestoreMessage.remoteSnapshot(maid);
+        } catch (RuntimeException e) {
+            Global.LOGGER.warn("[MaidSpell] Failed to serialize maid {} for client restore", maid.getUUID(), e);
+            return;
+        }
+        PacketDistributor.sendToPlayersTrackingEntity(maid, message);
     }
 
     private static void syncPendingClientRestores(MinecraftServer server) {

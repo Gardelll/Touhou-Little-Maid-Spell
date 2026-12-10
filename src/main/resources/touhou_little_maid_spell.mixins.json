@@ -70,6 +70,7 @@
   ],
   "client": [
     "tlm.RemoteMaidClientPackageMixin",
+    "AnchorClientLevelMixin",
     "ClientPacketListenerMixin",
     "travelerstitles.TitleRenderManagerMixin"
   ],

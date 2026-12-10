@@ -1,5 +1,8 @@
 package com.github.yimeng261.maidspell.item.bauble.enderPocket;
 
+import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidSnapshot;
+import com.github.yimeng261.maidspell.network.message.S2CEnderPocketMaidData;
+import com.github.yimeng261.maidspell.network.message.MaidEntityRestoreMessage;
 import java.util.Set;
 import com.github.yimeng261.maidspell.utils.OwnerLookup;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -452,7 +455,7 @@ public class EnderPocketService {
             for (SynchedEntityData.DataItem<?> item : ((SynchedEntityDataAccessor) maid.getEntityData()).maidspell$getItemsById()) {
                 values.add(item.value());
             }
-            // 接缝（客户端）：这里应发送 S2CEnderPocketMaidData(maid.getId(), values)
+            player.connection.send(new S2CEnderPocketMaidData(maid.getId(), values));
         }
     }
 
@@ -532,8 +535,8 @@ public class EnderPocketService {
     private static boolean sendRemoteSnapshot(
             ServerPlayer player, RemoteSession session, EntityMaid maid, boolean acknowledge) {
         try {
-            // 接缝（客户端）：这里应发送 S2CEnderPocketMaidSnapshot(session.sessionId, acknowledge,
-            // MaidEntityRestoreMessage.remoteSnapshot(maid))
+            player.connection.send(new S2CEnderPocketMaidSnapshot(
+                    session.sessionId, acknowledge, MaidEntityRestoreMessage.remoteSnapshot(maid)));
             return true;
         } catch (Exception e) {
             Global.LOGGER.warn("[MaidSpell] Failed to synchronize Ender Pocket maid proxy player={} maid={}",

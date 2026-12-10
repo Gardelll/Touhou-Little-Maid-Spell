@@ -39,7 +39,8 @@ public class TransmogNecklace extends Item {
     /** 只在客户端一侧被调用，专用服因此不会加载界面类 */
     private static final class ClientOnly {
         private static void openScreen(int inventorySlot, TransmogHaloStyle currentStyle) {
-            // 接缝（客户端）：这里应打开 TransmogNecklaceScreen(inventorySlot, currentStyle)
+            net.minecraft.client.Minecraft.getInstance().setScreen(
+                    new com.github.yimeng261.maidspell.client.gui.TransmogNecklaceScreen(inventorySlot, currentStyle));
         }
     }
 

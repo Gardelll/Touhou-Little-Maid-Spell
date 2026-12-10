@@ -1,6 +1,7 @@
 package com.github.yimeng261.maidspell.utils;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.client.ClientMaidRemovalGuard;
 import net.neoforged.fml.loading.FMLEnvironment;
 
 import java.util.UUID;
@@ -45,30 +46,33 @@ public final class ClientMaidRemovalBridge {
         }
     }
 
-    // 接缝（客户端）：以下方法应逐个转调 ClientMaidRemovalGuard 的同名方法
+    /** 只在客户端一侧被调用，专用服因此不会加载客户端类 */
     private static final class ClientOnly {
         private ClientOnly() {
         }
 
         private static boolean protectsIndex(EntityMaid maid) {
-            return false;
+            return ClientMaidRemovalGuard.protectsIndex(maid);
         }
 
         private static boolean hasProtectedIndexes() {
-            return false;
+            return ClientMaidRemovalGuard.hasProtectedIndexes();
         }
 
         private static boolean isOnClientThread() {
-            return false;
+            return ClientMaidRemovalGuard.isOnClientThread();
         }
 
         private static void markProtected(int entityId, UUID uuid) {
+            ClientMaidRemovalGuard.markProtected(entityId, uuid);
         }
 
         private static void unmark(int entityId, UUID uuid) {
+            ClientMaidRemovalGuard.unmark(entityId, uuid);
         }
 
         private static void allowRemovalNow(int entityId, UUID uuid) {
+            ClientMaidRemovalGuard.allowRemovalNow(entityId, uuid);
         }
     }
 }

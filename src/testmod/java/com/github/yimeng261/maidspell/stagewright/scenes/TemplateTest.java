@@ -237,7 +237,7 @@ class TemplateTest {
         }
         ctx.check(category.get("icon").getAsString()).as("分类图标").isEqualTo(NS + "dream_cat_crystal");
         List<String> keys = new ArrayList<>(List.of(category.get("name").getAsString(), category.get("description").getAsString()));
-        Map<String, String> icons = Map.of("work_modes", NS + "blue_note", "baubles", NS + "flow_core", "structures", NS + "hairpin");
+        Map<String, String> icons = Map.of("work_modes", NS + "melee_task_icon", "baubles", NS + "flow_core", "structures", NS + "hairpin");
         icons.forEach((entry, icon) -> {
             JsonObject json = json(BOOK + "entries/wanfa_jietong/" + entry + ".json");
             if (json == null) {

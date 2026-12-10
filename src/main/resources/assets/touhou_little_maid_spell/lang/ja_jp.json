@@ -107,7 +107,7 @@
   "item.maidspell.ender_pocket.desc1": "エンダー空間へとつながる神秘的なウエストポーチ。",
   "item.maidspell.ender_pocket.desc2": "これを装備したメイドのインベントリ空間へと遠隔アクセスが可能となる。",
   "item.maidspell.ender_pocket.desc3": "割り当てたキーを押すことでメイド選択画面を開く。",
-  "key.categories.touhou_little_maid_spell": "東方リトルメイド: スペル",
+  "key.category.touhou_little_maid_spell.main": "東方リトルメイド: スペル",
   "key.touhou_little_maid_spell.open_ender_pocket": "エンダーウエストポーチを開く",
   "gui.maidspell.ender_pocket.title": "エンダーウエストポーチ",
   "gui.maidspell.ender_pocket.no_maids": "エンダーウエストポーチを装備したメイドがいません",

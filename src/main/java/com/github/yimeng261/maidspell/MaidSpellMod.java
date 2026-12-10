@@ -1,8 +1,10 @@
 package com.github.yimeng261.maidspell;
 
+import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidLegacyModelPackCleaner;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidModelPackInstaller;
+import com.github.yimeng261.maidspell.event.TravelerTitlesStructureEvents;
 import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.github.yimeng261.maidspell.effect.MaidSpellEffects;
 import com.github.yimeng261.maidspell.effect.StaranchorStunEffect;
@@ -16,6 +18,8 @@ import com.github.yimeng261.maidspell.player.ChunkLoadingData;
 import net.minecraft.core.Registry;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import com.github.yimeng261.maidspell.network.NetworkHandler;
+import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -55,6 +59,9 @@ public class MaidSpellMod {
         MaidSpellCreativeTab.register(modEventBus);
         MaidSpellEffects.register(modEventBus);
         modEventBus.addListener(FragrantIngenuityBauble::onRegisterEffects);
+        modEventBus.addListener(NetworkHandler::registerMessages);
+        NeoForge.EVENT_BUS.register(TravelerTitlesStructureEvents.class);
+        MaidSpellParticles.PARTICLES.register(modEventBus);
         CuriosCompat.init();
 
         // 配置文件按功能放进 config/<modid>/ 目录；旧的根目录配置先迁移，再注册新配置
@@ -64,6 +71,8 @@ public class MaidSpellMod {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.RETREAT_SPEC, MOD_ID + "/retreat.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMPAT_SPEC, MOD_ID + "/compat.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.WORLDGEN_SPEC, MOD_ID + "/worldgen.toml");
+        modContainer.registerConfig(ModConfig.Type.CLIENT, EnderPocketClientConfig.SPEC,
+                MOD_ID + "/client/ender_pocket.toml");
         if (dist.isClient()) {
             modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         }

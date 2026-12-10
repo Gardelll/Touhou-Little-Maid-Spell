@@ -2,19 +2,18 @@ package com.github.yimeng261.maidspell.client.particle;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 虚空法术粒子按年龄从八张独立贴图中取帧。
  * 粒子 JSON 须逐帧列出贴图，单张竖排图不会被自动拆帧。
  */
-public class VoidSpellParticle extends TextureSheetParticle {
+public class VoidSpellParticle extends SingleQuadParticle {
     private static final float BASE_QUAD_SIZE = 0.42F;
     private static final float SIZE_VARIATION = 0.35F;
     private static final int MIN_LIFETIME = 12;
@@ -26,7 +25,7 @@ public class VoidSpellParticle extends TextureSheetParticle {
 
     protected VoidSpellParticle(ClientLevel level, double x, double y, double z,
                                 double dx, double dy, double dz, SpriteSet sprites) {
-        super(level, x, y, z, dx, dy, dz);
+        super(level, x, y, z, dx, dy, dz, sprites.first());
         this.sprites = sprites;
 
         this.quadSize = BASE_QUAD_SIZE * (1.0F - SIZE_VARIATION * random.nextFloat());
@@ -51,17 +50,16 @@ public class VoidSpellParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     /** 虚空粒子自带发光感，不吃世界光照。 */
     @Override
-    protected int getLightColor(float partialTick) {
-        return LightTexture.FULL_BRIGHT;
+    protected int getLightCoords(float partialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -72,7 +70,7 @@ public class VoidSpellParticle extends TextureSheetParticle {
         @Override
         public VoidSpellParticle createParticle(SimpleParticleType type, ClientLevel level,
                                                 double x, double y, double z,
-                                                double dx, double dy, double dz) {
+                                                double dx, double dy, double dz, RandomSource random) {
             return new VoidSpellParticle(level, x, y, z, dx, dy, dz, this.sprites);
         }
     }

@@ -116,7 +116,7 @@
   "item.maidspell.ender_pocket.desc1": "A mysterious pouch connecting to ender space",
   "item.maidspell.ender_pocket.desc2": "Allows remote access to maid backpacks",
   "item.maidspell.ender_pocket.desc3": "Press bind key to open maid selection interface",
-  "key.categories.touhou_little_maid_spell": "Touhou Little Maid: Master of All Spells",
+  "key.category.touhou_little_maid_spell.main": "Touhou Little Maid: Master of All Spells",
   "key.touhou_little_maid_spell.open_ender_pocket": "Open Ender Pocket",
   "gui.maidspell.ender_pocket.title": "Ender Pocket",
   "gui.maidspell.ender_pocket.no_maids": "No maids wearing ender pocket",

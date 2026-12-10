@@ -116,7 +116,7 @@
   "item.maidspell.ender_pocket.desc1": "连接末影空间的神秘腰包",
   "item.maidspell.ender_pocket.desc2": "允许远程访问女仆背包",
   "item.maidspell.ender_pocket.desc3": "绑定按键打开女仆选择界面",
-  "key.categories.touhou_little_maid_spell": "车万女仆：万法皆通",
+  "key.category.touhou_little_maid_spell.main": "车万女仆：万法皆通",
   "key.touhou_little_maid_spell.open_ender_pocket": "打开末影腰包",
   "gui.maidspell.ender_pocket.title": "末影腰包",
   "gui.maidspell.ender_pocket.no_maids": "没有佩戴末影腰包的女仆",

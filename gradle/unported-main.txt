@@ -1,14 +1,16 @@
 # 尚未移植到 26.1 的主源集文件，路径相对 src/main/java。移植完就删掉对应的行。
 
-# 客户端
-com/github/yimeng261/maidspell/client/**
-com/github/yimeng261/maidspell/compat/jei/**
-com/github/yimeng261/maidspell/compat/travelerstitles/**
-com/github/yimeng261/maidspell/event/TravelerTitlesStructureEvents.java
-com/github/yimeng261/maidspell/mixin/ClientPacketListenerMixin.java
-com/github/yimeng261/maidspell/mixin/travelerstitles/**
-com/github/yimeng261/maidspell/network/**
-com/github/yimeng261/maidspell/particle/**
+# 客户端：已改到 26.1 接口，只因引用饰品块的类与物品而未参与编译，饰品块可用后删掉这几行
+com/github/yimeng261/maidspell/client/event/FoxLeafBeamRenderEvent.java
+com/github/yimeng261/maidspell/client/event/TransmogNecklaceClientEvent.java
+com/github/yimeng261/maidspell/client/gui/TransmogNecklaceScreen.java
+com/github/yimeng261/maidspell/client/renderer/MaidHaloLayers.java
+com/github/yimeng261/maidspell/client/renderer/layer/**
+com/github/yimeng261/maidspell/network/message/TransmogNecklaceMessage.java
+
+# 客户端：已改到 26.1 接口，只因引用世界块的方块与实体而未参与编译，世界块可用后删掉这几行
+com/github/yimeng261/maidspell/client/model/BlackFramedGlassModel.java
+com/github/yimeng261/maidspell/client/renderer/entity/WindSeekingBellRenderer.java
 
 # 世界
 com/github/yimeng261/maidspell/block/**

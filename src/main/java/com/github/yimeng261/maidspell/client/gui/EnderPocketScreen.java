@@ -2,20 +2,19 @@ package com.github.yimeng261.maidspell.client.gui;
 
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.client.KeyBinds;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.seam.EnderPocketService;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketOpenInventory;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketTeleport;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import java.util.List;
@@ -25,10 +24,9 @@ import java.util.UUID;
  * 末影腰包选择界面
  * 显示所有佩戴末影腰包的女仆列表，点击可打开对应女仆的背包
  */
-@OnlyIn(Dist.CLIENT)
 public class EnderPocketScreen extends Screen {
-    private static final ResourceLocation BACKGROUND_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("touhou_little_maid_spell", "textures/gui/ender_pocket.png");
+    private static final Identifier BACKGROUND_TEXTURE =
+            Identifier.fromNamespaceAndPath("touhou_little_maid_spell", "textures/gui/ender_pocket.png");
     private static final int ORIGINAL_GUI_WIDTH = 90;
     private static final int LEFT_CAP_WIDTH = 7;
     private static final int RIGHT_CAP_WIDTH = 7;
@@ -175,25 +173,21 @@ public class EnderPocketScreen extends Screen {
 
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 256 || KeyBinds.OPEN_ENDER_POCKET_GUI.getKey().getValue() == keyCode) { // ESC键
-                this.onClose();
-                return true;
+    public boolean keyPressed(KeyEvent event) {
+        if (event.isEscape() || KeyBinds.OPEN_ENDER_POCKET_GUI.matches(event)) {
+            this.onClose();
+            return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public void render(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderGui(guiGraphics);
-        for (Renderable renderable : this.renderables) {
-            renderable.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
     }
 
-    private void renderGui(GuiGraphics guiGraphics) {
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    private void renderGui(GuiGraphicsExtractor guiGraphics) {
         int startX = (this.width - GUI_WIDTH) / 2;
         int startY = (this.height - GUI_HEIGHT) / 2;
 
@@ -203,34 +197,36 @@ public class EnderPocketScreen extends Screen {
 
         // 渲染标题（无阴影）
         int titleX = this.width / 2 - this.font.width(this.title) / 2;
-        guiGraphics.drawString(this.font, this.title, titleX, startY + 6, 0x404040, false);
+        guiGraphics.text(this.font, this.title, titleX, startY + 6, 0xFF404040, false);
         if (maidInfos.isEmpty()) {
             Component noMaids = Component.translatable("gui.maidspell.ender_pocket.no_maids");
-            guiGraphics.drawCenteredString(this.font, noMaids, this.width / 2, startY + 70, 0x404040);
+            guiGraphics.centeredText(this.font, noMaids, this.width / 2, startY + 70, 0xFF404040);
         }
     }
 
     /**
      * 原贴图宽 90，左右边框保留，中间部分平铺拉伸到 GUI_WIDTH
      */
-    private static void renderExtendedBackground(GuiGraphics graphics, int x, int y) {
+    private static void renderExtendedBackground(GuiGraphicsExtractor graphics, int x, int y) {
         int targetInnerWidth = GUI_WIDTH - LEFT_CAP_WIDTH - RIGHT_CAP_WIDTH;
-        graphics.blit(BACKGROUND_TEXTURE, x, y, 0, 0,
-                LEFT_CAP_WIDTH, GUI_HEIGHT);
+        blitBackground(graphics, x, y, 0, LEFT_CAP_WIDTH);
 
         int renderedWidth = 0;
         while (renderedWidth < targetInnerWidth) {
             int tileWidth = Math.min(CENTER_SOURCE_WIDTH, targetInnerWidth - renderedWidth);
-            graphics.blit(BACKGROUND_TEXTURE, x + LEFT_CAP_WIDTH + renderedWidth, y,
-                    LEFT_CAP_WIDTH, 0, tileWidth, GUI_HEIGHT);
+            blitBackground(graphics, x + LEFT_CAP_WIDTH + renderedWidth, y, LEFT_CAP_WIDTH, tileWidth);
             renderedWidth += tileWidth;
         }
 
-        graphics.blit(BACKGROUND_TEXTURE, x + GUI_WIDTH - RIGHT_CAP_WIDTH, y,
-                ORIGINAL_GUI_WIDTH - RIGHT_CAP_WIDTH, 0, RIGHT_CAP_WIDTH, GUI_HEIGHT);
+        blitBackground(graphics, x + GUI_WIDTH - RIGHT_CAP_WIDTH, y, ORIGINAL_GUI_WIDTH - RIGHT_CAP_WIDTH, RIGHT_CAP_WIDTH);
     }
 
-    private void renderActionSeparators(GuiGraphics graphics, int x, int y) {
+    /** 从 256×256 的背景贴图里取一条竖带 */
+    private static void blitBackground(GuiGraphicsExtractor graphics, int x, int y, int u, int width) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE, x, y, u, 0, width, GUI_HEIGHT, 256, 256);
+    }
+
+    private void renderActionSeparators(GuiGraphicsExtractor graphics, int x, int y) {
         for (int row = 0; row < visibleRows(); row++) {
             if (!maidInfos.get(scrollOffset + row).hasAnchorCore) {
                 continue;
@@ -242,7 +238,7 @@ public class EnderPocketScreen extends Screen {
     }
 
     /** 列表可滚动时在右边框内画出当前位置 */
-    private void renderScrollbar(GuiGraphics graphics, int x, int y) {
+    private void renderScrollbar(GuiGraphicsExtractor graphics, int x, int y) {
         int max = maxScroll();
         if (max == 0) {
             return;
@@ -269,14 +265,14 @@ public class EnderPocketScreen extends Screen {
         }
 
         @Override
-        public void renderWidget(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
             if (this.isHovered()) {
                 guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, 0x80FFFFFF);
-                guiGraphics.renderOutline(this.getX(), this.getY(), this.width, this.height, 0xFFFFFFFF);
+                guiGraphics.outline(this.getX(), this.getY(), this.width, this.height, 0xFFFFFFFF);
             }
 
-            int textColor = this.active ? 0xFFFFFF : 0xA0A0A0;
-            guiGraphics.drawCenteredString(net.minecraft.client.Minecraft.getInstance().font, this.getMessage(),
+            int textColor = this.active ? 0xFFFFFFFF : 0xFFA0A0A0;
+            guiGraphics.centeredText(net.minecraft.client.Minecraft.getInstance().font, this.getMessage(),
                 this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, textColor);
         }
     }
@@ -293,23 +289,23 @@ public class EnderPocketScreen extends Screen {
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             hudVisible = !hudVisible;
             EnderPocketClientConfig.setMaidVisible(maidUuid, hudVisible);
             updateLabel();
         }
 
         @Override
-        public void renderWidget(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(@Nonnull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             if (isHovered()) {
                 graphics.fill(getX(), getY(), getX() + width, getY() + height, 0x50FFFFFF);
             }
             int boxX = getX() + 3;
             int boxY = getY() + 3;
             graphics.fill(boxX, boxY, boxX + 10, boxY + 10, 0xA040392D);
-            graphics.renderOutline(boxX, boxY, 10, 10, 0xFFE0CA9F);
+            graphics.outline(boxX, boxY, 10, 10, 0xFFE0CA9F);
             if (hudVisible) {
-                graphics.drawCenteredString(net.minecraft.client.Minecraft.getInstance().font,
+                graphics.centeredText(net.minecraft.client.Minecraft.getInstance().font,
                         "\u2713", getX() + 8, getY() + 3, 0xFFFFFFFF);
             }
         }

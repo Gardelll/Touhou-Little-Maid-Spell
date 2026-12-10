@@ -5,22 +5,22 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.AbstractM
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.backpack.IBackpackContainerScreen;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.client.gui.EnderPocketScreen.TransparentButton;
-import com.github.yimeng261.maidspell.item.MaidSpellItems;
-import com.github.yimeng261.maidspell.item.bauble.enderPocket.EnderPocketService;
+import com.github.yimeng261.maidspell.seam.EnderPocketService;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketMaidList;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketOpenInventory;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -34,12 +34,14 @@ import java.util.UUID;
  * 女仆背包界面中的末影腰包集成
  * 使用 MaidContainerGuiEvent 在背包界面中添加末影腰包功能
  */
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(modid = MaidSpellMod.MOD_ID, value = Dist.CLIENT)
 public class MaidBackpackEnderPocketIntegration {
 
-    private static final ResourceLocation ENDER_POCKET_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("touhou_little_maid_spell", "textures/gui/ender_pocket.png");
+    private static final Identifier ENDER_POCKET_TEXTURE =
+            Identifier.fromNamespaceAndPath("touhou_little_maid_spell", "textures/gui/ender_pocket.png");
+
+    private static final Identifier ENDER_POCKET_ID =
+            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "ender_pocket");
 
     // 末影腰包面板的尺寸
     private static final int PANEL_WIDTH = 90;
@@ -54,7 +56,6 @@ public class MaidBackpackEnderPocketIntegration {
     private static final int PANEL_OFFSET_Y = 30;       // 背包界面顶部偏移量
     private static final int TASK_LIST_OFFSET_X = -93;  // 任务列表打开时的额外偏移量
 
-    private static final Minecraft mc = Minecraft.getInstance();
 
     // 数据请求节流参数
     private static long lastRequestTime = 0;
@@ -120,12 +121,13 @@ public class MaidBackpackEnderPocketIntegration {
             buttonX, buttonY, TOGGLE_BUTTON_SIZE, TOGGLE_BUTTON_SIZE, isEnderPocketPanelEnabled
         ) {
             @Override
-            public void onPress() {
+            public void onPress(InputWithModifiers input) {
                 this.isStateTriggered = !this.isStateTriggered;
                 isEnderPocketPanelEnabled = this.isStateTriggered;
                 // 重新初始化界面以更新女仆列表按钮的显示
-                if (mc.screen != null) {
-                    mc.screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                Minecraft minecraft = Minecraft.getInstance();
+                if (minecraft.screen != null) {
+                    minecraft.screen.init(minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
                 }
             }
         };
@@ -179,7 +181,7 @@ public class MaidBackpackEnderPocketIntegration {
     /**
      * 渲染开关按钮的背景（按钮本身由事件系统渲染，这里只渲染额外的视觉效果）
      */
-    private static void renderToggleButton(GuiGraphics graphics, int guiLeft, int guiTop, AbstractMaidContainerGui<?> gui) {
+    private static void renderToggleButton(GuiGraphicsExtractor graphics, int guiLeft, int guiTop, AbstractMaidContainerGui<?> gui) {
         // 按钮的渲染由 AbstractButton 自己处理，这里不需要额外渲染
     }
 
@@ -195,7 +197,7 @@ public class MaidBackpackEnderPocketIntegration {
      */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        Screen currentScreen = mc.screen;
+        Screen currentScreen = Minecraft.getInstance().screen;
 
         // 检测界面是否从女仆背包界面切换到其他界面
         if (lastScreen instanceof IBackpackContainerScreen &&
@@ -231,38 +233,35 @@ public class MaidBackpackEnderPocketIntegration {
      * 请求末影腰包数据（直接版本）
      */
     private static void requestEnderPocketData() {
-        mc.getConnection().send(new C2SEnderPocketMaidList(true));
+        Minecraft.getInstance().getConnection().send(new C2SEnderPocketMaidList(true));
     }
 
 
     /**
      * 渲染末影腰包面板
      */
-    private static void renderEnderPocketPanel(GuiGraphics graphics, int guiLeft, int guiTop, int mouseX, int mouseY, AbstractMaidContainerGui<?> gui) {
+    private static void renderEnderPocketPanel(GuiGraphicsExtractor graphics, int guiLeft, int guiTop, int mouseX, int mouseY, AbstractMaidContainerGui<?> gui) {
         // 计算面板位置
         int panelX = calculatePanelX(guiLeft, gui);
         int panelY = calculatePanelY(guiTop);
 
         // 渲染面板背景
-        RenderSystem.enableBlend();
-        graphics.blit(ENDER_POCKET_TEXTURE, panelX, panelY, 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, ENDER_POCKET_TEXTURE, panelX, panelY, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
 
         // 渲染标题
         Component title = Component.translatable("gui.maidspell.ender_pocket.title");
-        graphics.drawCenteredString(mc.font, title, panelX + PANEL_WIDTH / 2, panelY + 6, 0x404040);
+        graphics.centeredText(Minecraft.getInstance().font, title, panelX + PANEL_WIDTH / 2, panelY + 6, 0xFF404040);
 
         // 渲染女仆列表
         if (!currentMaidInfos.isEmpty()){
             renderMaidButtons(graphics, panelX, panelY, mouseX, mouseY, gui);
         }
-
-        RenderSystem.disableBlend();
     }
 
     /**
      * 渲染女仆按钮列表
      */
-    private static void renderMaidButtons(GuiGraphics graphics, int panelX, int panelY,
+    private static void renderMaidButtons(GuiGraphicsExtractor graphics, int panelX, int panelY,
                                         int mouseX, int mouseY, AbstractMaidContainerGui<?> gui) {
         int buttonWidth = PANEL_WIDTH - 12;
         int buttonHeight = 16;
@@ -288,19 +287,18 @@ public class MaidBackpackEnderPocketIntegration {
             if (isCurrentMaid) {
                 // 当前女仆使用黄色高亮背景
                 graphics.fill(buttonX, buttonY, buttonX + buttonWidth, buttonY + buttonHeight, 0x80FFFF00);
-                graphics.renderOutline(buttonX, buttonY, buttonWidth, buttonHeight, 0xFFFFFF00);
+                graphics.outline(buttonX, buttonY, buttonWidth, buttonHeight, 0xFFFFFF00);
             } else if (isHovered) {
                 // 悬停时使用白色半透明背景
                 graphics.fill(buttonX, buttonY, buttonX + buttonWidth, buttonY + buttonHeight, 0x80FFFFFF);
-                graphics.renderOutline(buttonX, buttonY, buttonWidth, buttonHeight, 0xFFFFFFFF);
+                graphics.outline(buttonX, buttonY, buttonWidth, buttonHeight, 0xFFFFFFFF);
             }
 
             // 渲染女仆名称（组件由客户端按当前语言解析）
             Component maidName = maidInfo.maidName;
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             // 当前女仆使用不同的文字颜色
-            int textColor = isCurrentMaid ? 0xFFFF00 : 0xFFFFFF;
-            graphics.drawCenteredString(mc.font, maidName,
+            int textColor = isCurrentMaid ? 0xFFFFFF00 : 0xFFFFFFFF;
+            graphics.centeredText(Minecraft.getInstance().font, maidName,
                                       buttonX + buttonWidth / 2, buttonY + (buttonHeight - 8) / 2, textColor);
         }
     }
@@ -309,7 +307,7 @@ public class MaidBackpackEnderPocketIntegration {
      * 处理女仆按钮点击（通过事件系统调用）
      */
     private static void handleMaidButtonClick(UUID maidUuid) {
-        mc.getConnection().send(new C2SEnderPocketOpenInventory(maidUuid));
+        Minecraft.getInstance().getConnection().send(new C2SEnderPocketOpenInventory(maidUuid));
     }
 
 
@@ -389,13 +387,13 @@ public class MaidBackpackEnderPocketIntegration {
 
         private ItemStack getEnderPocketIcon() {
             if (enderPocketIcon == null) {
-                enderPocketIcon = new ItemStack(MaidSpellItems.ENDER_POCKET.get());
+                enderPocketIcon = new ItemStack(BuiltInRegistries.ITEM.getValue(ENDER_POCKET_ID));
             }
             return enderPocketIcon;
         }
 
         @Override
-        public void renderWidget(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
             // 渲染按钮背景
             int bgColor;
             if (this.isStateTriggered) {
@@ -414,14 +412,14 @@ public class MaidBackpackEnderPocketIntegration {
             if (this.isHovered()) {
                 borderColor = 0xFFFFFFFF;
             }
-            guiGraphics.renderOutline(this.getX(), this.getY(), this.width, this.height, borderColor);
+            guiGraphics.outline(this.getX(), this.getY(), this.width, this.height, borderColor);
 
             // 使用物品渲染方法渲染末影腰包图标（自动处理动画帧）
             // 计算居中位置，物品图标16x16，按钮20x20
             int iconX = this.getX() + (this.width - 16) / 2;
             int iconY = this.getY() + (this.height - 14) / 2;
 
-            guiGraphics.renderItem(getEnderPocketIcon(), iconX, iconY);
+            guiGraphics.item(getEnderPocketIcon(), iconX, iconY);
         }
 
         @Override

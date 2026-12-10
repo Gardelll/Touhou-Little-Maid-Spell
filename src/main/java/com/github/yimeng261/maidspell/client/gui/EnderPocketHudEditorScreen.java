@@ -2,10 +2,11 @@ package com.github.yimeng261.maidspell.client.gui;
 
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.client.overlay.EnderPocketHudOverlay;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -68,8 +69,8 @@ public final class EnderPocketHudEditorScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(@Nonnull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         int toolbarTop = height - TOOLBAR_HEIGHT;
         EnderPocketHudOverlay.renderEditorPreview(graphics, hudX, hudY, toolbarTop - 4);
         graphics.fill((width - TOOLBAR_WIDTH) / 2 - 4, toolbarTop,
@@ -77,44 +78,44 @@ public final class EnderPocketHudEditorScreen extends Screen {
     }
 
     @Override
-    public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(@Nonnull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int toolbarTop = height - TOOLBAR_HEIGHT;
-        graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
+        graphics.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
         int left = (width - TOOLBAR_WIDTH) / 2;
-        graphics.drawString(font, "X", left + 3, toolbarTop + 10, 0xFFFFFFFF, false);
-        graphics.drawString(font, "Y", left + 71, toolbarTop + 10, 0xFFFFFFFF, false);
+        graphics.text(font, "X", left + 3, toolbarTop + 10, 0xFFFFFFFF, false);
+        graphics.text(font, "Y", left + 71, toolbarTop + 10, 0xFFFFFFFF, false);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && isOverPreview(mouseX, mouseY)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && isOverPreview(event.x(), event.y())) {
             dragging = true;
-            dragOffsetX = (int) mouseX - hudX;
-            dragOffsetY = (int) mouseY - hudY;
+            dragOffsetX = (int) event.x() - hudX;
+            dragOffsetY = (int) event.y() - hudY;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (dragging && button == 0) {
-            hudX = (int) mouseX - dragOffsetX;
-            hudY = (int) mouseY - dragOffsetY;
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (dragging && event.button() == 0) {
+            hudX = (int) event.x() - dragOffsetX;
+            hudY = (int) event.y() - dragOffsetY;
             clampPosition();
             updateInputValues();
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0) {
             dragging = false;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override

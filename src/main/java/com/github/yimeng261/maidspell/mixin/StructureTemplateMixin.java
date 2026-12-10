@@ -3,6 +3,7 @@ package com.github.yimeng261.maidspell.mixin;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.HiddenRetreatMaidRegistry;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.MaidOriginData;
+import com.github.yimeng261.maidspell.worldgen.AbsentTemplateContent;
 import com.github.yimeng261.maidspell.worldgen.accessor.StructureTemplateAccessor;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -28,6 +29,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -43,9 +45,20 @@ public abstract class StructureTemplateMixin implements StructureTemplateAccesso
     @Unique
     private boolean maidSpell$ownTemplate;
 
+    @Shadow
+    @Final
+    public List<StructureTemplate.Palette> palettes;
+
+    @Shadow
+    @Final
+    private List<StructureTemplate.StructureEntityInfo> entityInfoList;
+
     @Override
     public void maidspell$setOwnTemplate(boolean own) {
         this.maidSpell$ownTemplate = own;
+        if (own) {
+            AbsentTemplateContent.strip(this.palettes, this.entityInfoList);
+        }
     }
 
     @Shadow

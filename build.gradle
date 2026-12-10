@@ -108,6 +108,8 @@ stagewright {
             systemProperties.put('junit.jupiter.execution.parallel.enabled', 'false')
             // AppleSkin 与 Jade 还在用旧的模组描述语言键，NeoForge 在开发环境为此弹加载警告页，客户端会停在那里进不了标题界面
             systemProperties.put('neoforge.warnings.mods.info.description.hide', 'true')
+            // Spell Engine 与 Runes 的类上带 @OnlyIn，NeoForge 在开发环境为此弹同一种加载警告页
+            systemProperties.put('neoforge.warnings.onlyin.hide', 'true')
             // 场景各用一份运行目录、各占一个游戏进程，可同时跑；带客户端的场景仍逐个跑
             maxParallelScenes = 3
             worldDriverVersion = '0.1.0-alpha.71+26.1.2'

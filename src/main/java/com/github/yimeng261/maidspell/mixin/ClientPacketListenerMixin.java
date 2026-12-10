@@ -1,21 +1,18 @@
 package com.github.yimeng261.maidspell.mixin;
 
-import com.github.yimeng261.maidspell.Global;
-import com.github.yimeng261.maidspell.client.ClientMaidRemovalGuard;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.entity.AnchoredEntityMaid;
-import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+
+import java.util.Set;
 
 /**
  * 装备锚定核心的女仆传送跳过平滑动画
@@ -25,54 +22,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ClientPacketListener.class)
 public class ClientPacketListenerMixin {
-    @Shadow
-    private ClientLevel level;
-
-    @Redirect(method = "handleTeleportEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;lerpTo(DDDFFI)V"))
-    private void injectHandleTeleportEntity(Entity entity, double x, double y, double z, float yRot, float xRot, int steps) {
-        if (!(entity instanceof EntityMaid maid)) {
-            entity.lerpTo(x, y, z, yRot, xRot, steps);
-            return;
+    // 方法里第一处调用是把传送转给玩家自己，第二处才是实体的传送
+    @ModifyArg(
+            method = "handleTeleportEntity",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z",
+                    ordinal = 1
+            ),
+            index = 3
+    )
+    private boolean maidspell$snapAnchoredMaidOutsideLoadedChunks(PositionMoveRotation change, Set<Relative> relatives,
+                                                                 Entity entity, boolean interpolate) {
+        if (!interpolate || !(entity instanceof EntityMaid maid)) {
+            return interpolate;
         }
         ChunkPos chunkPos = maid.chunkPosition();
         ClientLevel clientLevel = (ClientLevel) maid.level();
-        if (!clientLevel.getChunkSource().storage.inRange(chunkPos.x, chunkPos.z) && AnchoredEntityMaid.isMaidAnchored(maid)) {
-            entity.setPos(x, y, z);
-            entity.setYRot(yRot % 360.0F);
-            entity.setXRot(xRot % 360.0F);
-            return;
-        }
-        entity.lerpTo(x, y, z, yRot, xRot, steps);
-    }
-
-    @Inject(
-            method = "handleRemoveEntities(Lnet/minecraft/network/protocol/game/ClientboundRemoveEntitiesPacket;)V",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V",
-                    shift = At.Shift.AFTER
-            ),
-            cancellable = true
-    )
-    private void maidspell$blockAnchoredMaidClientRemoval(ClientboundRemoveEntitiesPacket packet, CallbackInfo ci) {
-        IntList entityIds = packet.getEntityIds();
-        boolean handledAny = false;
-
-        for (int entityId : entityIds) {
-            Entity entity = this.level.getEntity(entityId);
-            if (entity != null && ClientMaidRemovalGuard.shouldBlockRemoval(entity, entityId)) {
-                handledAny = true;
-                Global.LOGGER.debug("[MaidSpell] Blocked client removal packet for protected maid id={} uuid={}",
-                        entityId, entity.getUUID());
-                continue;
-            }
-
-            this.level.removeEntity(entityId, Entity.RemovalReason.DISCARDED);
-            handledAny = true;
-        }
-
-        if (handledAny) {
-            ci.cancel();
-        }
+        return clientLevel.getChunkSource().storage.inRange(chunkPos.x(), chunkPos.z())
+                || !(maid instanceof AnchoredEntityMaid anchored && anchored.maidSpell$isAnchored());
     }
 }

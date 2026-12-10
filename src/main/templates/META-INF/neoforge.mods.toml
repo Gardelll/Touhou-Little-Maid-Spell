@@ -89,7 +89,7 @@ license = "${mod_license}"
 [[dependencies."${mod_id}"]]
     modId = "travelerstitles"
     type = "optional"
-    versionRange = "[1.21.1-NeoForge-5.1.0,)"
+    versionRange = "[26.1.2-NeoForge-6.1.0,)"
     ordering = "AFTER"
     side = "CLIENT"
 

@@ -4,7 +4,7 @@ import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.network.message.TravelerTitlesStructureMessage;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -26,7 +26,7 @@ import java.util.UUID;
 public final class TravelerTitlesStructureEvents {
     /** 玩家停留在同一区块时结构查询按间隔进行，跨区块或换维度时立即查询。 */
     private static final int CHECK_INTERVAL_TICKS = 20;
-    private static final List<ResourceLocation> TITLED_STRUCTURES = List.of(
+    private static final List<Identifier> TITLED_STRUCTURES = List.of(
             id("relic_sanctum"),
             id("fallen_sanctum"),
             id("stellar_endshore"),
@@ -40,7 +40,7 @@ public final class TravelerTitlesStructureEvents {
         ResourceKey<Level> dimension;
         ChunkPos chunkPos;
         int lastCheckTick = Integer.MIN_VALUE;
-        ResourceLocation lastStructure;
+        Identifier lastStructure;
     }
 
     private TravelerTitlesStructureEvents() {
@@ -65,12 +65,12 @@ public final class TravelerTitlesStructureEvents {
             return;
         }
 
-        ResourceLocation current = findStructure(player);
+        Identifier current = findStructure(player);
         if (state == null) {
             state = new PlayerStructureState();
             PLAYER_STATES.put(playerId, state);
         }
-        ResourceLocation previous = state.lastStructure;
+        Identifier previous = state.lastStructure;
         state.dimension = dimension;
         state.chunkPos = chunkPos;
         state.lastCheckTick = currentTick;
@@ -96,12 +96,12 @@ public final class TravelerTitlesStructureEvents {
         PLAYER_STATES.clear();
     }
 
-    private static ResourceLocation findStructure(ServerPlayer player) {
-        var registry = player.serverLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
-        var structureManager = player.serverLevel().structureManager();
+    private static Identifier findStructure(ServerPlayer player) {
+        var registry = player.level().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        var structureManager = player.level().structureManager();
 
-        for (ResourceLocation id : TITLED_STRUCTURES) {
-            Structure structure = registry.get(id);
+        for (Identifier id : TITLED_STRUCTURES) {
+            Structure structure = registry.getValue(id);
             if (structure != null && structureManager
                     .getStructureWithPieceAt(player.blockPosition(), structure)
                     .isValid()) {
@@ -111,7 +111,7 @@ public final class TravelerTitlesStructureEvents {
         return null;
     }
 
-    private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
     }
 }

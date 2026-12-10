@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell.mixin.travelerstitles;
 
-import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
+import com.github.yimeng261.maidspell.seam.TheRetreatDimension;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -15,7 +15,7 @@ public abstract class TitleRenderManagerMixin {
     @ModifyVariable(method = "updateDimensionTitle", at = @At(value = "STORE", ordinal = 0),
             ordinal = 0, remap = false, require = 0)
     private String maidspell$useSharedRetreatTitle(String dimensionNameKey, Level world) {
-        if (TheRetreatDimension.isPrivateRetreatDimension(world.dimension().location())) {
+        if (TheRetreatDimension.isPrivateRetreatDimension(world.dimension().identifier())) {
             return "travelerstitles.touhou_little_maid_spell.the_retreat";
         }
         return dimensionNameKey;

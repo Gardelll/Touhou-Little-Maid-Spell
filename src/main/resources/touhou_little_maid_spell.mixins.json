@@ -69,7 +69,9 @@
     "tlm.SoulBookMaidSettleMixin"
   ],
   "client": [
-    "tlm.RemoteMaidClientPackageMixin"
+    "tlm.RemoteMaidClientPackageMixin",
+    "ClientPacketListenerMixin",
+    "travelerstitles.TitleRenderManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

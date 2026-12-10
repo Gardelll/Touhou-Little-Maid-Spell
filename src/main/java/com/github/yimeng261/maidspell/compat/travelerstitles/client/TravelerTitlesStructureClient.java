@@ -3,7 +3,7 @@ package com.github.yimeng261.maidspell.compat.travelerstitles.client;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -17,7 +17,7 @@ import java.util.Map;
 public final class TravelerTitlesStructureClient {
     private static final String TRAVELER_TITLES_MOD_ID = "travelerstitles";
     private static final String TITLE_KEY_PREFIX = "travelerstitles.structure.";
-    private static final Map<ResourceLocation, String> TITLE_KEYS = Map.of(
+    private static final Map<Identifier, String> TITLE_KEYS = Map.of(
             id("relic_sanctum"), TITLE_KEY_PREFIX + "touhou_little_maid_spell.relic_sanctum",
             id("fallen_sanctum"), TITLE_KEY_PREFIX + "touhou_little_maid_spell.fallen_sanctum",
             id("stellar_endshore"), TITLE_KEY_PREFIX + "touhou_little_maid_spell.stellar_endshore",
@@ -26,7 +26,7 @@ public final class TravelerTitlesStructureClient {
     );
 
     @Nullable
-    private static ResourceLocation activeStructure;
+    private static Identifier activeStructure;
     @Nullable
     private static RendererAccess rendererAccess;
     private static boolean rendererUnavailableLogged;
@@ -34,7 +34,7 @@ public final class TravelerTitlesStructureClient {
     private TravelerTitlesStructureClient() {
     }
 
-    public static void setStructure(@Nullable ResourceLocation structureId) {
+    public static void setStructure(@Nullable Identifier structureId) {
         if (!ModList.get().isLoaded(TRAVELER_TITLES_MOD_ID)) {
             return;
         }
@@ -119,8 +119,8 @@ public final class TravelerTitlesStructureClient {
         }
     }
 
-    private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, path);
     }
 
     private record RendererAccess(Object renderer, Field enabled, Method setColor, Method displayTitle) {

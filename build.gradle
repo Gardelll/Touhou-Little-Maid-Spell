@@ -58,6 +58,12 @@ repositories {
             includeGroup "com.geckolib"
         }
     }
+    maven {
+        url = "https://maven.ftb.dev/releases"
+        content {
+            includeGroup "dev.ftb.mods"
+        }
+    }
 }
 
 base {
@@ -240,6 +246,14 @@ dependencies {
     runtimeOnly("maven.modrinth:structure-pool-api:${structure_pool_api_version}")
     runtimeOnly("maven.modrinth:wizards:${wizards_version}")
     runtimeOnly("maven.modrinth:paladins-and-priests:${paladins_and_priests_version}")
+
+    // 给归隐之地做了适配的模组；mixin 按类名字符串注入，编译用不到，带 -PretreatCompatMods 时才装进开发运行时
+    if (project.hasProperty('retreatCompatMods')) {
+        runtimeOnly("maven.modrinth:explorers-compass:${explorers_compass_version}")
+        runtimeOnly("dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}") { transitive = false }
+        runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+        runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
+    }
 }
 
 // coremod 改写的离线检查：对开发运行时的全部模组 jar、testmod 的样例类，以及曾因改写而注入失败的 Create 与 Sable

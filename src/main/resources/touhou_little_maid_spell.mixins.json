@@ -80,6 +80,7 @@
     "SpringFeatureMixin",
     "StructureTemplateMixin",
     "StructureTemplateManagerMixin",
+    "TemplateSourceMixin",
     "WorldCarverMixin",
     "ftbquests.DimensionTaskMixin",
     "ftbquests.KnownServerRegistriesMixin",

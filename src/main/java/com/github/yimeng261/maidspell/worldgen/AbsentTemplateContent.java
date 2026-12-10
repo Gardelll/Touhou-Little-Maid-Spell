@@ -6,16 +6,19 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.List;
 
 /**
- * 模板里放着未安装模组的物品与属性；原版对它们逐条解码失败，每放置一次模板就整段警告一遍，
+ * 模板里放着未安装模组的物品、属性与数据附件；原版对它们逐条解码失败，每放置一次模板就整段警告一遍，
  * 而且一个实体只要有一条属性认不出，它存下的全部属性都会被丢弃。模板加载后在内存里先剔掉这些条目，模板文件本身不动。
  */
 public final class AbsentTemplateContent {
     /** 属性注册名里已取消的类别前缀；模组实体的存档不经原版数据升级，模板里还留着带前缀的旧名。 */
     private static final List<String> LEGACY_ATTRIBUTE_PREFIXES = List.of("generic.", "player.", "zombie.");
+    private static final String ATTACHMENTS = "neoforge:attachments";
+    private static final String POTION_CONTENTS = "minecraft:potion_contents";
 
     private AbsentTemplateContent() {
     }
@@ -25,13 +28,18 @@ public final class AbsentTemplateContent {
             for (StructureTemplate.StructureBlockInfo block : palette.blocks()) {
                 if (block.nbt() != null) {
                     stripAbsentSlotItems(block.nbt());
+                    stripAbsentAttachments(block.nbt());
                 }
             }
         }
         for (StructureTemplate.StructureEntityInfo entity : entities) {
             stripAbsentSlotItems(entity.nbt);
-            repairAttributes(entity.nbt);
+            repairEntity(entity.nbt);
         }
+    }
+
+    public static boolean isRegisteredBlock(Identifier blockId) {
+        return BuiltInRegistries.BLOCK.containsKey(blockId);
     }
 
     /** 只处理按槽位存放的物品列表：删掉一项不影响其余各项的位置。 */
@@ -55,18 +63,53 @@ public final class AbsentTemplateContent {
         if (!stack.contains("Slot") || !stack.contains("count")) {
             return false;
         }
-        Identifier itemId = Identifier.tryParse(stack.getStringOr("id", ""));
-        return itemId != null && !BuiltInRegistries.ITEM.containsKey(itemId);
+        return isAbsentStack(stack);
     }
 
-    private static void repairAttributes(CompoundTag entity) {
+    /**
+     * 物品本身未注册，或者是原版药水瓶、药箭一类却装着未注册的药水：后者解码时只丢掉药水组件，
+     * 留下一件没有任何效果的物品，实质上仍是未安装模组的内容。
+     */
+    public static boolean isAbsentStack(CompoundTag stack) {
+        Identifier itemId = Identifier.tryParse(stack.getStringOr("id", ""));
+        if (itemId == null) {
+            return false;
+        }
+        return !BuiltInRegistries.ITEM.containsKey(itemId) || hasAbsentPotion(stack.getCompoundOrEmpty("components"));
+    }
+
+    /** 药水组件既可以写成带 potion 字段的复合标签，也可以直接写成药水编号。 */
+    private static boolean hasAbsentPotion(CompoundTag components) {
+        String potion = components.getString(POTION_CONTENTS)
+                .orElseGet(() -> components.getCompoundOrEmpty(POTION_CONTENTS).getStringOr("potion", ""));
+        Identifier potionId = potion.isEmpty() ? null : Identifier.tryParse(potion);
+        return potionId != null && !BuiltInRegistries.POTION.containsKey(potionId);
+    }
+
+    private static void repairEntity(CompoundTag entity) {
         entity.getList("attributes").ifPresent(attributes -> attributes.removeIf(element ->
                 element instanceof CompoundTag attribute && !resolveAttribute(attribute)));
+        // 装备按部位名存放，其中一件认不出会连累整套装备读不出来
+        entity.getCompound("equipment").ifPresent(equipment -> equipment.keySet().removeIf(slot ->
+                equipment.get(slot) instanceof CompoundTag stack && isAbsentStack(stack)));
+        stripAbsentAttachments(entity);
         for (Tag passenger : entity.getListOrEmpty("Passengers")) {
             if (passenger instanceof CompoundTag passengerTag) {
-                repairAttributes(passengerTag);
+                repairEntity(passengerTag);
             }
         }
+    }
+
+    private static void stripAbsentAttachments(CompoundTag holder) {
+        holder.getCompound(ATTACHMENTS).ifPresent(attachments -> {
+            attachments.keySet().removeIf(key -> {
+                Identifier attachmentId = Identifier.tryParse(key);
+                return attachmentId != null && !NeoForgeRegistries.ATTACHMENT_TYPES.containsKey(attachmentId);
+            });
+            if (attachments.isEmpty()) {
+                holder.remove(ATTACHMENTS);
+            }
+        });
     }
 
     /** 认得出的属性留下（旧名改成现名），认不出的返回 false。 */

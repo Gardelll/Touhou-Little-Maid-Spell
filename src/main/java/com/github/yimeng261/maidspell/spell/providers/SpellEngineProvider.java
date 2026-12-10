@@ -7,6 +7,7 @@ import com.github.yimeng261.maidspell.compat.spell_engine.MaidCastPlan;
 import com.github.yimeng261.maidspell.compat.spell_engine.MaidSpellEngineCastController;
 import com.github.yimeng261.maidspell.compat.spell_engine.SpellEngineBridge;
 import com.github.yimeng261.maidspell.spell.data.MaidSpellEngineSpellData;
+import com.github.yimeng261.maidspell.utils.IdMatcher;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
@@ -17,8 +18,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * Spell Engine 的法术提供者：女仆带着有法术容器的物品（法杖、剑、法术书等）时施放容器里的主动法术。
@@ -26,7 +25,6 @@ import java.util.regex.PatternSyntaxException;
  */
 public class SpellEngineProvider extends ISpellBookProvider<MaidSpellEngineSpellData, Holder<Spell>> {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String REGEX_PREFIX = "regex:";
 
     /**
      * 本模组调用的是 Spell Engine 的内部实现，它改版后可能对不上；出错后整个提供者停用，免得每次施法都抛错
@@ -35,8 +33,7 @@ public class SpellEngineProvider extends ISpellBookProvider<MaidSpellEngineSpell
 
     /** 按配置列表实例缓存的黑名单；重载配置时列表会整个换掉，据此失效 */
     private List<String> blacklistSource;
-    private Set<String> blacklistedIds = Set.of();
-    private List<Pattern> blacklistedPatterns = List.of();
+    private IdMatcher blacklist = IdMatcher.empty();
 
     @SuppressWarnings("unchecked")
     public SpellEngineProvider() {
@@ -56,6 +53,12 @@ public class SpellEngineProvider extends ISpellBookProvider<MaidSpellEngineSpell
             disable(maid, e);
             return List.of();
         }
+    }
+
+    /** 带法术容器的物品分属很多物品类（各种法杖、剑、法术书），算作同一种法术书 */
+    @Override
+    public String getExclusiveGroup(ItemStack spellBook) {
+        return SpellEngineBridge.MOD_ID;
     }
 
     @Override
@@ -163,44 +166,10 @@ public class SpellEngineProvider extends ISpellBookProvider<MaidSpellEngineSpell
     private boolean isBlacklisted(String spellId) {
         List<String> source = Config.spellBlacklist;
         if (source != blacklistSource) {
-            compileBlacklist(source);
+            blacklist = IdMatcher.from(source);
+            blacklistSource = source;
         }
-        if (blacklistedIds.contains(spellId)) {
-            return true;
-        }
-        for (Pattern pattern : blacklistedPatterns) {
-            if (pattern.matcher(spellId).matches()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** 完整注册名精确匹配，{@code regex:} 前缀的条目按正则整串匹配；写错的正则跳过并记警告 */
-    private synchronized void compileBlacklist(List<String> source) {
-        Set<String> ids = new HashSet<>();
-        List<Pattern> patterns = new ArrayList<>();
-        for (String entry : source) {
-            if (entry == null || entry.isBlank()) {
-                continue;
-            }
-            if (!entry.startsWith(REGEX_PREFIX)) {
-                ids.add(entry);
-                continue;
-            }
-            String regex = entry.substring(REGEX_PREFIX.length());
-            if (regex.isBlank()) {
-                continue;
-            }
-            try {
-                patterns.add(Pattern.compile(regex));
-            } catch (PatternSyntaxException e) {
-                LOGGER.warn("Invalid regex in spell blacklist, skipped: {}", entry, e);
-            }
-        }
-        blacklistedIds = ids;
-        blacklistedPatterns = patterns;
-        blacklistSource = source;
+        return blacklist.matches(spellId);
     }
 
     private void disable(EntityMaid maid, LinkageError error) {

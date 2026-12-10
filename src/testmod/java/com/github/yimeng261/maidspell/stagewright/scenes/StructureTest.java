@@ -815,6 +815,9 @@ class StructureTest {
         return WITHDRAWN_TEMPLATE_PREFIXES.stream().anyMatch(template::startsWith);
     }
 
+    /** 模板文件里按旧名字写、加载时改成现行方块的方块：铁链由原版数据修复改名，女仆床由本模组按床头记的颜色拆分。 */
+    private static final Set<String> CONVERTED_ON_LOAD_BLOCKS = Set.of("minecraft:chain", "touhou_little_maid:maid_bed");
+
     /** 模板里的方块都来自已注册的方块（没有声明依赖的模组方块会变成空气）；可选装饰模组与旧联动模组没装时除外。 */
     private static void onlyRegisteredBlocks(Stage ctx) {
         List<String> missing = new ArrayList<>();
@@ -832,7 +835,8 @@ class StructureTest {
                 for (ListTag palette : palettes) {
                     for (Tag entry : palette) {
                         String block = ((CompoundTag) entry).getStringOr("Name", "");
-                        if (!BuiltInRegistries.BLOCK.containsKey(Identifier.parse(block)) && !WorldExtract.absentOptional(block)) {
+                        if (!BuiltInRegistries.BLOCK.containsKey(Identifier.parse(block)) && !WorldExtract.absentOptional(block)
+                                && !CONVERTED_ON_LOAD_BLOCKS.contains(block)) {
                             missing.add(template + ": " + block);
                         }
                     }
@@ -925,7 +929,7 @@ class StructureTest {
         return templates;
     }
 
-    /** 模板里物品框、容器、实体背包等处的物品都已注册（没有声明依赖的模组物品读档时会被丢掉）。 */
+    /** 模板里物品框、容器、实体背包等处的物品都已注册（没有声明依赖的模组物品读档时会被丢掉）；可选装饰模组与旧联动模组没装时除外。 */
     private static void onlyRegisteredItems(Stage ctx) {
         Set<String> missing = new TreeSet<>();
         loadedTemplates(ctx).forEach((id, template) -> {
@@ -944,7 +948,7 @@ class StructureTest {
             if (compound.getString("id").isPresent()
                     && (compound.contains("count") || compound.contains("Count"))) {
                 Identifier item = Identifier.tryParse(compound.getStringOr("id", ""));
-                if (item == null || !BuiltInRegistries.ITEM.containsKey(item)) {
+                if (item == null || !BuiltInRegistries.ITEM.containsKey(item) && !WorldExtract.absentOptional(item.toString())) {
                     missing.add(template + ": " + compound.getStringOr("id", ""));
                 }
             }

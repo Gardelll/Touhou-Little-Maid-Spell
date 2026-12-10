@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -35,6 +36,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -59,6 +61,25 @@ public final class WorldExtract {
      */
     private static final Set<String> LEGACY_INTEGRATION_MODS = Set.of("irons_spellbooks", "goety", "farmersdelight",
             "youkaishomecoming", "youkaisfeasts");
+
+    /** 快照里的女仆床是不分颜色的一种方块，现在按颜色拆成了多种；比对时只看有没有床，颜色不比。 */
+    private static final String MAID_BED = "touhou_little_maid:maid_bed";
+    private static final Pattern COLORED_MAID_BED = Pattern.compile("touhou_little_maid:[a-z_]+_maid_bed");
+
+    private static final String POTION_STAND = "minecraft:brewing_stand|items=minecraft:potion*1";
+    private static final String TWO_POTION_STAND = POTION_STAND + ",minecraft:potion*1";
+    private static final String THREE_POTION_STAND = TWO_POTION_STAND + ",minecraft:potion*1";
+
+    /**
+     * 装着旧联动模组药水的酿造台：药水种类未注册的格子放置时整格剔除，而快照只记物品不记药水种类，
+     * 这里按模板文件里的实际药水逐台写明剔除后的样子（一瓶不剩的为 null）。
+     */
+    private static final Map<String, List<String[]>> LEGACY_POTION_STANDS = Map.of(
+            Checks.NS + "cherry_cabin", List.<String[]>of(new String[]{TWO_POTION_STAND, POTION_STAND}),
+            Checks.NS + "enchantress_footsteps/outpost/watchtower", List.<String[]>of(new String[]{POTION_STAND, null}),
+            Checks.NS + "enchantress_footsteps/village/snowy_house", List.<String[]>of(new String[]{POTION_STAND, null}),
+            Checks.NS + "hidden_retreat/hidden_retreat_building", List.of(new String[]{THREE_POTION_STAND, TWO_POTION_STAND},
+                    new String[]{THREE_POTION_STAND, null}));
 
     /** 方块、方块实体或物品 id 属于没装的可选装饰模组或旧联动模组时为 true。 */
     public static boolean absentOptional(String id) {
@@ -85,9 +106,16 @@ public final class WorldExtract {
         List<Map<String, String>> maids = new ArrayList<>();
         for (StructureStage.Piece piece : ownPieces(placed)) {
             StructureSnapshots.Template template = StructureSnapshots.TEMPLATES.get(piece.template());
-            template.specialBlocks().stream().filter(block -> !absentOptional(block) && registered(BuiltInRegistries.BLOCK, block))
+            template.specialBlocks().stream()
+                    .filter(block -> block.equals(MAID_BED) || !absentOptional(block) && registered(BuiltInRegistries.BLOCK, block))
                     .forEach(special::add);
-            template.containers().stream().map(WorldExtract::registeredContainer).filter(Objects::nonNull).forEach(containers::add);
+            List<String> templateContainers = new ArrayList<>(template.containers());
+            for (String[] change : LEGACY_POTION_STANDS.getOrDefault(piece.template(), List.of())) {
+                if (templateContainers.remove(change[0]) && change[1] != null) {
+                    templateContainers.add(change[1]);
+                }
+            }
+            templateContainers.stream().map(WorldExtract::registeredContainer).filter(Objects::nonNull).forEach(containers::add);
             template.entities().stream().map(WorldExtract::registeredEntity).filter(Objects::nonNull).forEach(entities::add);
             template.maids().stream().map(WorldExtract::registeredMaid).forEach(maids::add);
         }
@@ -177,7 +205,7 @@ public final class WorldExtract {
         for (Block block : seen) {
             Identifier id = BuiltInRegistries.BLOCK.getKey(block);
             if (!id.getNamespace().equals("minecraft")) {
-                out.add(id.toString());
+                out.add(COLORED_MAID_BED.matcher(id.toString()).matches() ? MAID_BED : id.toString());
             }
         }
         return out;
@@ -293,13 +321,16 @@ public final class WorldExtract {
             effects.add(active.getCompoundOrEmpty(i).getStringOr("id", ""));
         }
         Map<String, String> f = new LinkedHashMap<>();
-        f.put("model_id", n.getStringOr("model_id", ""));
-        f.put("favorability", numeric(n, "MaidFavorability"));
+        // 女仆的模型、好感、任务、背包与日程存在数据附件里；日程按小写名字保存，快照记的是枚举名
+        CompoundTag attachments = n.getCompoundOrEmpty("neoforge:attachments");
+        CompoundTag task = attachments.getCompoundOrEmpty("touhou_little_maid:task");
+        f.put("model_id", attachments.getCompoundOrEmpty("touhou_little_maid:profile").getStringOr("model_id", ""));
+        f.put("favorability", numeric(attachments.getCompoundOrEmpty("touhou_little_maid:stats"), "favorability"));
         f.put("sitting", numeric(n, "Sitting"));
-        f.put("task", n.getStringOr("MaidTask", ""));
+        f.put("task", task.getStringOr("task_id", ""));
         f.put("structureSpawn", numeric(n, "StructureSpawn"));
-        f.put("backpack", n.getStringOr("MaidBackpackType", ""));
-        f.put("scheduleMode", n.getStringOr("MaidScheduleMode", ""));
+        f.put("backpack", attachments.getCompoundOrEmpty("touhou_little_maid:backpack").getStringOr("type", ""));
+        f.put("scheduleMode", task.getStringOr("schedule", "").toUpperCase(Locale.ROOT));
         f.put("hand", String.join(",", equipmentIds(n, HAND_SLOTS, "HandItems")));
         f.put("armor", String.join(",", equipmentIds(n, ARMOR_SLOTS, "ArmorItems")));
         f.put("inventory", slots(n.getCompoundOrEmpty("MaidInventory")));

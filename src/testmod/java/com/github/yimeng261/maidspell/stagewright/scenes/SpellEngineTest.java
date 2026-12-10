@@ -14,6 +14,7 @@ import com.github.yimeng261.maidspell.task.SpellCombatMeleeTask;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -125,8 +126,11 @@ class SpellEngineTest {
             friends[2] = Owners.maid(ctx, owner, -2, 0, 0);
             // 冻结只对生命上限不高的目标生效，僵尸的生命上限压在这条线以下
             enemy[0] = SpellEngineFixtures.dummy(ctx, 3, 0, 60);
-            return SpellEngineFixtures.caster(ctx, owner, 0, 0,
+            EntityMaid caster = SpellEngineFixtures.caster(ctx, owner, 0, 0,
                     SpellEngineFixtures.staff(ctx, FROST_STAFF, FROST_NOVA), SpellCombatMeleeTask.UID);
+            // 近战任务会让女仆绕着敌人横移，绕到远侧时友军就出了新星半径；把移动速度压成 0，她留在原地施法
+            caster.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            return caster;
         });
         float[] before = ctx.get(() -> new float[]{friends[0].getHealth(), friends[1].getHealth(), friends[2].getHealth()});
         // 近战任务里女仆同时会普攻，敌人掉血不代表新星已经放出；等新星进入冷却

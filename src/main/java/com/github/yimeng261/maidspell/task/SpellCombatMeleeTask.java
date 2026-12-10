@@ -60,8 +60,6 @@ public class SpellCombatMeleeTask implements IRangedAttackTask {
     public static final int LOOK_PRIORITY = 1;
     /** 战斗行为的优先级，附属模组加入的战斗行为宜用同一优先级 */
     public static final int COMBAT_PRIORITY = 2;
-    /** 枪械行为排在施法行为之后，同一刻施法先起手，枪械行为再据此判断是否让出 */
-    private static final int GUN_PRIORITY = 5;
 
     public static void setSpellRange(Float range){
         SPELL_RANGE = range;

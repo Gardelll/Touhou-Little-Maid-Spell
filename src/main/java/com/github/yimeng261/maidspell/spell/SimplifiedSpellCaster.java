@@ -1,6 +1,5 @@
 package com.github.yimeng261.maidspell.spell;
 
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunCommonUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.github.yimeng261.maidspell.Config;
@@ -13,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 
 /**
@@ -123,12 +121,6 @@ public class SimplifiedSpellCaster {
         // 执行法术施放
         if (spellBookManager != null) {
             spellBookManager.castSpell(maid);
-        }
-
-        ItemStack mainHand = maid.getMainHandItem();
-        // 持枪时射击交给枪械行为，不用枪托近战。
-        if (GunCommonUtil.isGun(mainHand)) {
-            return;
         }
 
         if (distance <= MELEE_RANGE+1 && maid.level() instanceof ServerLevel serverLevel) {

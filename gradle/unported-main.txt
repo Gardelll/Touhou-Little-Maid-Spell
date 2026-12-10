@@ -1,8 +1,5 @@
 # 尚未移植到 26.1 的主源集文件，路径相对 src/main/java。移植完就删掉对应的行。
 
-# 主链路里暂缓的文件，车万女仆 26.1 没有它依赖的枪械射击行为
-com/github/yimeng261/maidspell/task/SpellCombatGunBehavior.java
-
 # 客户端
 com/github/yimeng261/maidspell/client/**
 com/github/yimeng261/maidspell/compat/jei/**

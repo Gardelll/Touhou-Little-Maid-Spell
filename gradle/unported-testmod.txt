@@ -72,7 +72,3 @@ com/github/yimeng261/maidspell/stagewright/client/EnderPocketClientTest.java
 com/github/yimeng261/maidspell/stagewright/client/ModelPackClientTest.java
 com/github/yimeng261/maidspell/stagewright/client/ScreenFlowClientTest.java
 com/github/yimeng261/maidspell/stagewright/scenes/BookTest.java
-
-# 只依赖施法主链路
-com/github/yimeng261/maidspell/stagewright/scenes/AllyTest.java
-com/github/yimeng261/maidspell/stagewright/scenes/ModelPackTest.java

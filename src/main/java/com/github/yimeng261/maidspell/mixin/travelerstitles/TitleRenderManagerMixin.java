@@ -1,6 +1,6 @@
 package com.github.yimeng261.maidspell.mixin.travelerstitles;
 
-import com.github.yimeng261.maidspell.seam.TheRetreatDimension;
+import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;

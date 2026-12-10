@@ -1,7 +1,7 @@
 package com.github.yimeng261.maidspell.network.message;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.github.yimeng261.maidspell.seam.RetreatTransition;
+import com.github.yimeng261.maidspell.dimension.RetreatTransition;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -33,6 +33,9 @@ public record RetreatTransitionAckMessage(UUID token, Stage stage) implements Cu
     }
 
     public void handle(ServerPlayer player) {
-        RetreatTransition.onAcknowledged(player, this);
+        switch (stage) {
+            case COVERED -> RetreatTransition.onCovered(player, token);
+            case TERRAIN_READY -> RetreatTransition.onTerrainReady(player, token);
+        }
     }
 }

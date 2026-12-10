@@ -1,5 +1,9 @@
 package com.github.yimeng261.maidspell.network;
 
+import java.util.UUID;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.resources.Identifier;
+import com.github.yimeng261.maidspell.dimension.RetreatTransition;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketHudRequest;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketMaidList;
 import com.github.yimeng261.maidspell.network.message.C2SEnderPocketMaidReady;
@@ -51,6 +55,25 @@ public class NetworkHandler {
         registrar.playToClient(MaidEntityRestoreMessage.TYPE, MaidEntityRestoreMessage.STREAM_CODEC);
         registrar.playToClient(TravelerTitlesStructureMessage.TYPE, TravelerTitlesStructureMessage.STREAM_CODEC);
         registrar.playToClient(RetreatTransitionMessage.TYPE, RetreatTransitionMessage.STREAM_CODEC);
+        RetreatTransition.connectClientScreen(new RetreatTransition.ClientScreen() {
+            @Override
+            public void begin(ServerPlayer player, UUID token, Identifier targetDimension) {
+                PacketDistributor.sendToPlayer(player,
+                        new RetreatTransitionMessage(token, RetreatTransitionMessage.Stage.BEGIN, targetDimension));
+            }
+
+            @Override
+            public void reveal(ServerPlayer player, UUID token) {
+                PacketDistributor.sendToPlayer(player,
+                        new RetreatTransitionMessage(token, RetreatTransitionMessage.Stage.REVEAL, null));
+            }
+
+            @Override
+            public void cancel(ServerPlayer player, UUID token) {
+                PacketDistributor.sendToPlayer(player,
+                        new RetreatTransitionMessage(token, RetreatTransitionMessage.Stage.CANCEL, null));
+            }
+        });
     }
 
     /** 只处理服务端玩家发来的包。 */

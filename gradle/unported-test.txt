@@ -1,5 +1,3 @@
 # 尚未移植到 26.1 的离线测试，路径相对 src/test/java。移植完就删掉对应的行。
 
 # 饰品
-com/github/yimeng261/maidspell/bootstrap/CoremodRewriteInvariantTest.java
-com/github/yimeng261/maidspell/utils/truedamage/VitalityCodecAndPipelineTest.java

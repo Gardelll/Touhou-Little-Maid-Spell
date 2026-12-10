@@ -60,6 +60,32 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+// coremod 源集是 hurt 头部插桩的 Java coremod，单独打成 FMLModType: LIBRARY 的 jar（NeoForge 只从 PLUGIN 层加载 ICoreMod），
+// 发布时嵌套进主 jar，开发运行时以 jar 形式放进 main 的运行时类路径。
+sourceSets {
+    coremod
+}
+
+// coremod 作为本项目的一个特性变体，主 jar 通过 jarJar 按能力名引用它；不随 maven 发布
+def coremodCapability = "${mod_group_id}:${mod_id}_coremod"
+java {
+    registerFeature('coremod') {
+        usingSourceSet(sourceSets.coremod)
+        capability(mod_group_id, "${mod_id}_coremod", mod_version)
+    }
+}
+components.java.withVariantsFromConfiguration(configurations.coremodApiElements) { skip() }
+components.java.withVariantsFromConfiguration(configurations.coremodRuntimeElements) { skip() }
+
+tasks.named('coremodJar', Jar) {
+    archiveBaseName = "${mod_id}_coremod"
+    archiveClassifier = ''
+    manifest.attributes(
+            'FMLModType': 'LIBRARY',
+            'Automatic-Module-Name': "${mod_id}.coremod"
+    )
+}
+
 // StageWright 测试套件：插件建 testmod 源集与各拓扑的运行，场景文件在 src/testmod/resources/stagewright/scenes/
 stagewright {
     tests {
@@ -78,6 +104,7 @@ stagewright {
 neoForge {
     // 指定 NeoForge 版本
     version = project.neo_version
+    addModdingDependenciesTo sourceSets.coremod
     addModdingDependenciesTo sourceSets.test
 
     // 这个文件会自动加载
@@ -160,6 +187,12 @@ def unportedPatterns = { String listName ->
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
+    // hurt 头部插桩 coremod：发布时嵌套进主 jar；开发运行时放在类路径上，由 FML 按 jar 清单识别为 LIBRARY
+    jarJar(project(':')) {
+        capabilities { requireCapability(coremodCapability) }
+    }
+    runtimeOnly files(tasks.named('coremodJar'))
+
     // 车万女仆
     implementation("com.github.TouhouLittleMaid:TouhouLittleMaid-26.1:${tlm_jitpack_version}")
 
@@ -173,13 +206,34 @@ dependencies {
     // 开发运行时的辅助模组
     runtimeOnly("maven.modrinth:appleskin:${appleskin_version}")
     runtimeOnly("maven.modrinth:c2me-neoforge:${c2me_version}")
+}
 
+// coremod 改写的离线检查：对开发运行时的全部模组 jar、testmod 的样例类，以及曾因改写而注入失败的 Create 与 Sable
+// 跑扫描与改写，逐方法断言原指令都还在。不启动游戏
+configurations {
+    coremodSamples { transitive = false }
+}
+dependencies {
+    testImplementation sourceSets.coremod.output
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    coremodSamples 'maven.modrinth:create:UjX6dr61' // 6.0.10
+    coremodSamples 'maven.modrinth:sable:fg9dTRz9' // 2.0.6
 }
 tasks.named('test', Test) {
     useJUnitPlatform()
+    // 类路径上的 log4j 会在工作目录建 logs/
+    def testDir = layout.buildDirectory.dir('coremod-test').get().asFile
+    workingDir = testDir
+    doFirst { testDir.mkdirs() }
+    def samples = files(configurations.coremodSamples,
+            sourceSets.main.runtimeClasspath.filter { it.name.endsWith('.jar') },
+            { sourceSets.testmod.output.classesDirs })
+    inputs.files(samples).withPropertyName('coremodSamples')
+    jvmArgumentProviders.add({ ["-Dmaidspell.coremodSamples=${samples.asPath}".toString()] } as CommandLineArgumentProvider)
+    // 工作目录在构建目录下，读源码树里的资源要靠这个绝对路径
+    systemProperty 'maidspell.projectDir', projectDir.absolutePath
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

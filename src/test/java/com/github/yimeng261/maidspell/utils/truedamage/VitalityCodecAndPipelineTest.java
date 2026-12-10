@@ -216,7 +216,7 @@ class VitalityCodecAndPipelineTest {
             if (!(tag instanceof IntTag i)) {
                 return OptionalDouble.empty();
             }
-            int bits = invMul * (i.getAsInt() - offset);
+            int bits = invMul * (i.intValue() - offset);
             float hp = Float.intBitsToFloat(bits);
             return Float.isFinite(hp) ? OptionalDouble.of(hp) : OptionalDouble.empty();
         };
@@ -330,10 +330,10 @@ class VitalityCodecAndPipelineTest {
 
         CompoundTag patched = VitalityCodec.patchLeafCopy(root, List.of("state", "hp"), FloatTag.valueOf(25.0f));
         assertNotNull(patched);
-        assertEquals(100.0f, root.getCompound("state").getFloat("hp"));
-        assertEquals(25.0f, patched.getCompound("state").getFloat("hp"));
-        assertEquals("second", patched.getCompound("state").getString("phase"));
-        assertEquals(42, patched.getInt("unrelated"));
+        assertEquals(100.0f, root.getCompoundOrEmpty("state").getFloatOr("hp", 0.0F));
+        assertEquals(25.0f, patched.getCompoundOrEmpty("state").getFloatOr("hp", 0.0F));
+        assertEquals("second", patched.getCompoundOrEmpty("state").getStringOr("phase", ""));
+        assertEquals(42, patched.getIntOr("unrelated", 0));
     }
 
     @Test

@@ -1,12 +1,13 @@
 package com.github.yimeng261.maidspell.bootstrap;
 
-import cpw.mods.modlauncher.api.ITransformer;
-import cpw.mods.modlauncher.api.ITransformerVotingContext;
-import cpw.mods.modlauncher.api.TargetType;
-import cpw.mods.modlauncher.api.TransformerVoteResult;
-import net.neoforged.fml.loading.LoadingModList;
+import net.neoforged.fml.jarcontents.JarContents;
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
-import net.neoforged.neoforgespi.coremod.ICoreMod;
+import net.neoforged.neoforgespi.transformation.ClassProcessorProvider;
+import net.neoforged.neoforgespi.transformation.ProcessorName;
+import net.neoforged.neoforgespi.transformation.SimpleClassProcessor;
+import net.neoforged.neoforgespi.transformation.SimpleMethodProcessor;
+import net.neoforged.neoforgespi.transformation.SimpleTransformationContext;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -43,9 +44,9 @@ import java.util.stream.Stream;
 /**
  * 女仆法术的 hurt 头部插桩 Java coremod。
  *
- * <p>NeoForge 在构建游戏模块层之前向 PLUGIN 层的 {@link ICoreMod} 索取转换器，此时模组清单已确定。
+ * <p>NeoForge 在构建游戏类加载器之前向插件层的 {@link ClassProcessorProvider} 索取类处理器，此时模组清单已确定。
  * 这里扫描清单里每个模组文件（含 Minecraft 本体与嵌套模组）的类头，找出所有直接声明了非抽象
- * {@code hurt(DamageSource, float)} 的 LivingEntity 子类，为它们的 hurt 方法头部插入
+ * {@code hurtServer(ServerLevel, DamageSource, float)} 的 LivingEntity 子类，为它们的 hurtServer 方法头部插入
  * {@code HurtHeadCoremodHooks} 的进入调用，并在每个返回前和异常离开方法时插入退出调用。
  *
  * <p>同一轮扫描还读取除原版、NeoForge 与本模组以外的类的方法体，找出直接改动实体索引（tick 表、UUID 表、
@@ -54,14 +55,15 @@ import java.util.stream.Stream;
  * <p>本类只以字符串引用 Minecraft 与模组主体的类，不会提前加载游戏类；钩子类在模组主体里，
  * 插桩后的方法第一次执行时才由游戏层解析。
  */
-public final class HurtHeadCoreMod implements ICoreMod {
+public final class HurtHeadCoreMod implements ClassProcessorProvider {
     private static final Logger LOGGER = LoggerFactory.getLogger("MaidSpell/HurtHeadCoreMod");
-    private static final String LABEL = "maidspell_hurt_head";
-    private static final String ANCHOR_LABEL = "maidspell_anchor_index_writes";
+    private static final ProcessorName HURT_PROCESSOR = new ProcessorName("touhou_little_maid_spell", "hurt_head");
+    private static final ProcessorName ANCHOR_PROCESSOR = new ProcessorName("touhou_little_maid_spell", "anchor_index_writes");
     private static final String OBJECT = "java/lang/Object";
     private static final String LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
-    private static final String HURT_NAME = "hurt";
-    private static final String HURT_DESC = "(Lnet/minecraft/world/damagesource/DamageSource;F)Z";
+    private static final String HURT_NAME = "hurtServer";
+    private static final String HURT_DESC =
+            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z";
     private static final String HOOK_OWNER = "com/github/yimeng261/maidspell/coremod/HurtHeadCoremodHooks";
     private static final String HOOK_ENTER = "maidspell$enterHurtHook";
     private static final String HOOK_ENTER_DESC =
@@ -72,16 +74,16 @@ public final class HurtHeadCoreMod implements ICoreMod {
     private static final String HOOK_EXIT_WITH_RESULT_DESC = "(Lnet/minecraft/world/entity/LivingEntity;Ljava/lang/Boolean;)Z";
 
     @Override
-    public Iterable<? extends ITransformer<?>> getTransformers() {
+    public void createProcessors(Context context, Collector collector) {
         long start = System.nanoTime();
         HierarchyScan scan = new HierarchyScan();
         int scannedFiles = 0;
-        for (ModFileInfo modFileInfo : LoadingModList.get().getModFiles()) {
-            scan.scanRoot(modFileInfo.getFile().getSecureJar().getRootPath());
+        for (ModFileInfo modFileInfo : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
+            scan.scanContents(modFileInfo.getFile().getContents());
             scannedFiles++;
         }
         Set<String> targets = scan.findTargets();
-        LOGGER.info("[MaidSpell/Coremod] 扫描 {} 个模组文件、{} 个类，耗时 {} ms，共 {} 个 LivingEntity 子类声明了 hurt，将插桩",
+        LOGGER.info("[MaidSpell/Coremod] 扫描 {} 个模组文件、{} 个类，耗时 {} ms，共 {} 个 LivingEntity 子类声明了 hurtServer，将插桩",
                 scannedFiles, scan.superClasses.size(), (System.nanoTime() - start) / 1_000_000L, targets.size());
         if (!targets.contains(LIVING_ENTITY.replace('/', '.'))) {
             LOGGER.warn("[MaidSpell/Coremod] 扫描结果里没有 LivingEntity 本体，hurt 头部钩子可能不完整");
@@ -89,19 +91,17 @@ public final class HurtHeadCoreMod implements ICoreMod {
         if (LOGGER.isDebugEnabled()) {
             targets.forEach(target -> LOGGER.debug("[MaidSpell/Coremod] hurt 插桩目标: {}", target));
         }
-        List<ITransformer<?>> transformers = new ArrayList<>();
         if (!targets.isEmpty()) {
-            transformers.add(new HurtMethodTransformer(targets));
+            collector.add(new HurtMethodProcessor(targets));
         }
         LOGGER.info("[MaidSpell/Coremod] 实体索引写入扫描命中 {} 个类", scan.anchorWriters.size());
         if (!scan.anchorWriters.isEmpty()) {
-            transformers.add(new AnchorWriterTransformer(scan.anchorWriters));
+            collector.add(new AnchorWriterProcessor(scan.anchorWriters));
         }
-        return List.copyOf(transformers);
     }
 
     /**
-     * 只读类头和方法签名，记录父类关系与声明了 hurt 的类。
+     * 只读类头和方法签名，记录父类关系与声明了 hurtServer 的类。
      */
     static final class HierarchyScan {
         private final Map<String, String> superClasses = new HashMap<>();
@@ -111,20 +111,33 @@ public final class HurtHeadCoreMod implements ICoreMod {
 
         void scanRoot(Path root) {
             try (Stream<Path> paths = Files.walk(root)) {
-                paths.filter(path -> {
-                            String name = path.toString();
-                            return name.endsWith(".class")
-                                    && !name.endsWith("module-info.class")
-                                    && !name.contains("META-INF/versions/");
-                        })
-                        .forEach(this::readClass);
+                paths.filter(path -> isScannedClassFile(path.toString()))
+                        .forEach(path -> readClass(path, () -> Files.newInputStream(path)));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warn("[MaidSpell/Coremod] 扫描 {} 失败: {}", root, exception.toString());
             }
         }
 
-        private void readClass(Path classFile) {
-            try (InputStream input = Files.newInputStream(classFile)) {
+        void scanContents(JarContents contents) {
+            try {
+                contents.visitContent((relativePath, resource) -> {
+                    if (isScannedClassFile(relativePath)) {
+                        readClass(relativePath, resource::open);
+                    }
+                });
+            } catch (RuntimeException exception) {
+                LOGGER.warn("[MaidSpell/Coremod] 扫描 {} 失败: {}", contents, exception.toString());
+            }
+        }
+
+        private static boolean isScannedClassFile(String name) {
+            return name.endsWith(".class")
+                    && !name.endsWith("module-info.class")
+                    && !name.contains("META-INF/versions/");
+        }
+
+        private void readClass(Object classFile, ClassBytes bytes) {
+            try (InputStream input = bytes.open()) {
                 ClassReader reader = new ClassReader(input);
                 boolean scanWrites = AnchorWriteSites.isCandidateClass(reader.getClassName());
                 IndexAccess access = new IndexAccess();
@@ -207,6 +220,11 @@ public final class HurtHeadCoreMod implements ICoreMod {
         }
     }
 
+    @FunctionalInterface
+    private interface ClassBytes {
+        InputStream open() throws IOException;
+    }
+
     /** 一个类对实体索引的访问情况；只有确实可能改动索引的类才交给改写。 */
     private static final class IndexAccess {
         private boolean directIndexAccess;
@@ -251,80 +269,60 @@ public final class HurtHeadCoreMod implements ICoreMod {
         }
     }
 
-    private static final class AnchorWriterTransformer implements ITransformer<ClassNode> {
-        private final Set<Target<ClassNode>> targets = new HashSet<>();
+    private static final class AnchorWriterProcessor extends SimpleClassProcessor {
+        private final Set<Target> targets = new HashSet<>();
 
-        private AnchorWriterTransformer(Set<String> classNames) {
+        private AnchorWriterProcessor(Set<String> classNames) {
             for (String className : classNames) {
-                this.targets.add(Target.targetClass(className));
+                this.targets.add(new Target(className));
             }
         }
 
         @Override
-        public ClassNode transform(ClassNode classNode, ITransformerVotingContext context) {
-            return AnchorWriteSites.rewrite(classNode);
+        public void transform(ClassNode classNode, SimpleTransformationContext context) {
+            AnchorWriteSites.rewrite(classNode);
         }
 
         @Override
-        public TransformerVoteResult castVote(ITransformerVotingContext context) {
-            return TransformerVoteResult.YES;
-        }
-
-        @Override
-        public Set<Target<ClassNode>> targets() {
+        public Set<Target> targets() {
             return this.targets;
         }
 
         @Override
-        public TargetType<ClassNode> getTargetType() {
-            return TargetType.CLASS;
-        }
-
-        @Override
-        public String[] labels() {
-            return new String[]{ANCHOR_LABEL};
+        public ProcessorName name() {
+            return ANCHOR_PROCESSOR;
         }
     }
 
-    private static final class HurtMethodTransformer implements ITransformer<MethodNode> {
-        private final Set<Target<MethodNode>> targets = new HashSet<>();
+    private static final class HurtMethodProcessor extends SimpleMethodProcessor {
+        private final Set<Target> targets = new HashSet<>();
 
-        private HurtMethodTransformer(Set<String> classNames) {
+        private HurtMethodProcessor(Set<String> classNames) {
             for (String className : classNames) {
-                this.targets.add(Target.targetMethod(className, HURT_NAME, HURT_DESC));
+                this.targets.add(new Target(className, HURT_NAME, HURT_DESC));
             }
         }
 
         @Override
-        public MethodNode transform(MethodNode methodNode, ITransformerVotingContext context) {
+        public void transform(MethodNode methodNode, SimpleTransformationContext context) {
+            String className = context.type().getClassName();
             try {
                 if (instrumentHurt(methodNode)) {
-                    LOGGER.debug("[MaidSpell/Coremod] 已插桩 hurt: {}（{}）", context.getClassName(), context.getReason());
+                    LOGGER.debug("[MaidSpell/Coremod] 已插桩 hurt: {}", className);
                 }
             } catch (RuntimeException exception) {
-                LOGGER.error("[MaidSpell/Coremod] 插桩 {} 的 hurt 失败", context.getClassName(), exception);
+                LOGGER.error("[MaidSpell/Coremod] 插桩 {} 的 hurt 失败", className, exception);
             }
-            return methodNode;
         }
 
         @Override
-        public TransformerVoteResult castVote(ITransformerVotingContext context) {
-            return TransformerVoteResult.YES;
-        }
-
-        @Override
-        public Set<Target<MethodNode>> targets() {
+        public Set<Target> targets() {
             return this.targets;
         }
 
         @Override
-        public TargetType<MethodNode> getTargetType() {
-            return TargetType.METHOD;
-        }
-
-        @Override
-        public String[] labels() {
-            return new String[]{LABEL};
+        public ProcessorName name() {
+            return HURT_PROCESSOR;
         }
     }
 
@@ -358,8 +356,8 @@ public final class HurtHeadCoreMod implements ICoreMod {
         LabelNode continueLabel = new LabelNode();
         InsnList injection = new InsnList();
         injection.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        injection.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        injection.add(new VarInsnNode(Opcodes.FLOAD, 2));
+        injection.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        injection.add(new VarInsnNode(Opcodes.FLOAD, 3));
         injection.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, HOOK_ENTER, HOOK_ENTER_DESC, false));
         injection.add(new InsnNode(Opcodes.DUP));
         injection.add(new JumpInsnNode(Opcodes.IFNULL, continueLabel));

@@ -50,7 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CoremodRewriteInvariantTest {
     private static final String HOOK_PACKAGE = "com/github/yimeng261/maidspell/coremod/";
     private static final String ANCHOR_LINK_OWNER = HOOK_PACKAGE + "AnchorWriteHooks";
-    private static final String HURT_DESC = "(Lnet/minecraft/world/damagesource/DamageSource;F)Z";
+    private static final String HURT_DESC =
+            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z";
     /** 这些类要是没被选中，说明扫描范围变了，下面的检查就没覆盖到这次要防的情形。 */
     private static final Set<String> EXPECTED_ANCHOR_WRITERS = Set.of(
             "com.simibubi.create.content.contraptions.AbstractContraptionEntity",
@@ -107,7 +108,7 @@ class CoremodRewriteInvariantTest {
             ClassNode instrumented = read(className);
             for (int i = 0; i < original.methods.size(); i++) {
                 MethodNode method = instrumented.methods.get(i);
-                if (method.name.equals("hurt") && method.desc.equals(HURT_DESC) && HurtHeadCoreMod.instrumentHurt(method)) {
+                if (method.name.equals("hurtServer") && method.desc.equals(HURT_DESC) && HurtHeadCoreMod.instrumentHurt(method)) {
                     compare(original.name, original.methods.get(i), method, insn -> false, failures);
                 }
             }

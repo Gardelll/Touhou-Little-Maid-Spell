@@ -143,19 +143,30 @@ class DreamCrystalTest {
 
     // ---- 范围强化 ----
 
-    /** 20 格内的其他女仆获得攻击加成，20 格外的没有；佩戴者走远后约 2 秒内加成消失。 */
-    @DisplayName("20 格内其他女仆获得攻击加成，20 格外没有，佩戴者走远后加成消失")
+    /** 20 格内的友方女仆获得攻击加成，20 格外的没有；佩戴者走远后约 2 秒内加成消失。 */
+    @DisplayName("20 格内同一主人的其他女仆获得攻击加成，20 格外没有，佩戴者走远后加成消失")
     @Test
     void rangeBoost(Game game, @Plot.Size(x = 128, y = 32, z = 128) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.flat(game, plot, reporter).fastForward();
         plot.fill(-64, 0, -64, 63, 0, 63, Blocks.GRASS_BLOCK);
+        // 范围强化只给友方女仆，三只女仆同属一个主人
+        ServerPlayer owner = ctx.get(() -> Owners.visitor(ctx, "TlmsCrystalRangeOwner", 0, 0, 2));
         EntityMaid wearer = ctx.get(() -> {
             EntityMaid spawned = Actors.sittingMaid(ctx, 0, 0, 0);
+            Owners.own(spawned, owner);
             Actors.equipBauble(spawned, CRYSTAL);
             return spawned;
         });
-        EntityMaid near = ctx.get(() -> Actors.sittingMaid(ctx, 10, 0, 0));
-        EntityMaid far = ctx.get(() -> Actors.sittingMaid(ctx, 0, 0, 24));
+        EntityMaid near = ctx.get(() -> {
+            EntityMaid spawned = Actors.sittingMaid(ctx, 10, 0, 0);
+            Owners.own(spawned, owner);
+            return spawned;
+        });
+        EntityMaid far = ctx.get(() -> {
+            EntityMaid spawned = Actors.sittingMaid(ctx, 0, 0, 24);
+            Owners.own(spawned, owner);
+            return spawned;
+        });
         ctx.await(40, "近处的女仆获得攻击加成", () -> boosted(near));
         ctx.run(() -> {
             ctx.check(boosted(far)).as("24 格外的女仆有攻击加成").isFalse();
@@ -196,8 +207,11 @@ class DreamCrystalTest {
             ctx.check(crystal.has(MaidSpellDataComponents.DREAM_CRYSTAL_INVULNERABLE_UNTIL.get())).as("到期后仍留着截止时间").isFalse();
             Actors.setMaidHealth(maid, maid.getMaxHealth());
             maid.invulnerableTime = 0;
+            // 梦云水晶定时给的随机正面效果里有伤害吸收与抗性提升，会把这一击抵掉
+            maid.removeAllEffects();
+            maid.setAbsorptionAmount(0);
             maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().mobAttack(Actors.spawn(ctx, "minecraft:zombie", 0, 0, 3, true)), 4);
-            ctx.check(maid.getHealth()).as("无敌到期后受伤").isLessThan(maid.getMaxHealth());
+            ctx.check(maid.getHealth() + maid.getAbsorptionAmount()).as("无敌到期后受伤（生命与伤害吸收之和）").isLessThan(maid.getMaxHealth());
         });
     }
 

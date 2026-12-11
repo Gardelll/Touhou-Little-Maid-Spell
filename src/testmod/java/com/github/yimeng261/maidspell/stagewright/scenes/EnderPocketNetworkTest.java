@@ -14,6 +14,7 @@ import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,9 @@ class EnderPocketNetworkTest {
         ProxyHealthProbe.awaitHealth(ctx, player, maid.getId(), full, 40);
         float half = ctx.get(() -> {
             float health = maid.getMaxHealth() / 2;
+            // 车万女仆未满血时每刻有小概率自己回 1 点血，赶在下一次推送之前就会让代理收到多 1 点的值；
+            // 把生命上限一起压到半血，她处在满血状态就不会回血
+            maid.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
             Actors.setMaidHealth(maid, health);
             return health;
         });

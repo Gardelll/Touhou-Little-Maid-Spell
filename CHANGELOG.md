@@ -7,7 +7,7 @@
 - 支持 Minecraft 26.1.2：需要 NeoForge 26.1.2.95 及以上、车万女仆 2.0.0 及以上 /
   Now runs on Minecraft 26.1.2: requires NeoForge 26.1.2.95 or newer and Touhou Little Maid 2.0.0 or newer
 
-- 新增 Ars Magica: Legacy 兼容（1.7.1 及以上）：女仆可使用主手、副手或背包里的法术物品、法术书与奥术法术书，两种法术书只取快捷栏 8 格里的法术。施法不消耗法力；冷却按法术的法力消耗折算，默认每点法力 1 tick，最短 1 秒、最长 60 秒，折算系数可在 `compat.toml` 的 `arsMagicaCooldownTicksPerMana` 调整。光束、引导等持续型法术每次最多持续 3 秒，伤害频率与玩家手持时相同，女仆的光束在客户端可见。女仆的法术不伤害主人与友军，对友军只有治疗与有益效果生效，减益、击退、点燃、驱散等不生效；女仆的召唤物视为主人一方。女仆的法术默认不改动方块，可在配置中开启。法术黑名单 `spellBlacklist` 对这个模组按法术部件的注册名匹配，默认已列入闪现、回城、随机传送等自我传送类部件、风暴，以及照明、时间、天气等纯功能类部件 /
+- 新增 Ars Magica: Legacy 兼容（1.7.1 及以上）：女仆可使用主手、副手或背包里的法术物品、法术书与奥术法术书，两种法术书只取快捷栏 8 格里的法术。施法不消耗法力；冷却按法术的法力消耗折算，默认每点法力 1 tick，最短 1 秒、最长 60 秒，折算系数可在 `compat.toml` 的 `arsMagicaCooldownTicksPerMana` 调整。光束、引导等持续型法术每次最多持续 3 秒，伤害频率与玩家手持时相同，女仆的光束在客户端可见。女仆的法术不伤害主人与友军，对友军只有治疗与有益效果生效，减益、击退、点燃、驱散等不生效；女仆的召唤物视为主人一方。女仆的法术默认不改动方块，可在 `compat.toml` 的 `arsMagicaAllowBlockChanges` 开启。法术黑名单 `spellBlacklist` 对这个模组按法术部件的注册名匹配，默认已列入闪现、回城、随机传送等自我传送类部件、风暴，以及照明、时间、天气等纯功能类部件 /
   Added Ars Magica: Legacy compatibility (1.7.1 or newer): maids use spell items, Spell Books and Arcane Spell Books
   in their main hand, offhand or backpack, and only the spells in a book's 8 active slots are used. Casting spends no
   mana; the cooldown is derived from the spell's mana cost, 1 tick per point of mana by default, never shorter than
@@ -15,8 +15,8 @@
   spells such as beams and channels last at most 3 seconds per cast and deal damage as often as they do for a
   player, and a maid's beam is visible on clients. A maid's spells never damage her owner or allies; on allies only
   healing and beneficial effects apply, while debuffs, knockback, ignition, dispel and the like do not. Her summons
-  count as being on her owner's side. A maid's spells do not change blocks by default, which can be enabled in the
-  config. For this mod the `spellBlacklist` matches the registry names of spell parts, and by default it lists
+  count as being on her owner's side. A maid's spells do not change blocks by default, which can be enabled with
+  `arsMagicaAllowBlockChanges` in `compat.toml`. For this mod the `spellBlacklist` matches the registry names of spell parts, and by default it lists
   self-teleporting parts such as Blink, Recall and Random Teleport, Storm, and pure utility parts such as light, time
   and weather
 

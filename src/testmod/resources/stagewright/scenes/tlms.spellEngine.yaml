@@ -1,2 +1,5 @@
 # 专用服，Spell Engine 适配器的场景：装齐 Spell Engine、Wizards 与 Paladins & Priests
 topology: dedicatedServer
+mods:
+  # 只供 Traveler's Titles 联动的场景用
+  exclude: [travelerstitles, yungsapi]

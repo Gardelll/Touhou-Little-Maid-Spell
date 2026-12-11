@@ -1,5 +1,8 @@
 # 集成服：客户端自建单人世界，测试与客户端同一 JVM
 topology: integratedServer
+mods:
+  # 只供 Traveler's Titles 联动的场景用
+  exclude: [travelerstitles, yungsapi]
 files:
   # 跳过首次启动的辅助功能引导页、失焦不暂停、静音
   options.txt: |

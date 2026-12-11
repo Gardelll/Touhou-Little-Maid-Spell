@@ -243,6 +243,13 @@ dependencies {
     }
 }
 
+// Traveler's Titles 及其前置只进测试套件的运行时，开发运行时不装；不测它的场景在各自的场景文件里排除这两个模组。
+// testmod 源集由 StageWright 插件稍后才建，它的配置不能按名字直接取
+configurations.matching { it.name == 'testmodRuntimeOnly' }.configureEach { testmodRuntimeOnly ->
+    project.dependencies.add(testmodRuntimeOnly.name, "maven.modrinth:travelers-titles:${travelers_titles_version}")
+    project.dependencies.add(testmodRuntimeOnly.name, "maven.modrinth:yungs-api:${yungs_api_version}")
+}
+
 // coremod 改写的离线检查：对开发运行时的全部模组 jar、testmod 的样例类，以及曾因改写而注入失败的 Create 与 Sable
 // 跑扫描与改写，逐方法断言原指令都还在。不启动游戏
 configurations {

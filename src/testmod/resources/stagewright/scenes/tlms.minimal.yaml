@@ -3,4 +3,5 @@ topology: dedicatedServer
 mods:
   exclude: [patchouli, curios, jade, appleskin, c2me, arsmagicalegacy, geckolib,
             spell_engine, spell_power, cloth_config, player_animation_library, runes, bundleapi,
-            armor_model_api, structure_pool_api, wizards, paladins]
+            armor_model_api, structure_pool_api, wizards, paladins,
+            travelerstitles, yungsapi]

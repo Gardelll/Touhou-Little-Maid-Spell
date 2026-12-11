@@ -1,2 +1,5 @@
 # 专用服，Ars Magica: Legacy 适配器的场景：装齐开发运行时的全部模组，其中有 Ars Magica: Legacy 及其前置
 topology: dedicatedServer
+mods:
+  # 只供 Traveler's Titles 联动的场景用
+  exclude: [travelerstitles, yungsapi]

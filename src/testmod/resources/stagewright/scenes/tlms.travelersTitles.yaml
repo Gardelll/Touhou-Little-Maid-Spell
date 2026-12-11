@@ -1,0 +1,9 @@
+# 集成服，另装 Traveler's Titles 与前置 YUNG's API：核对进入归隐之地与本模组结构时的标题；其余场景都排除这两个模组
+topology: integratedServer
+files:
+  # 跳过首次启动的辅助功能引导页、失焦不暂停、静音
+  options.txt: |
+    onboardAccessibility:false
+    pauseOnLostFocus:false
+    narrator:0
+    soundCategory_master:0.0

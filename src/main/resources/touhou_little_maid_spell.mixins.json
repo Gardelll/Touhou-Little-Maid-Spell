@@ -97,6 +97,7 @@
     "tlm.RemoteMaidClientPackageMixin",
     "AnchorClientLevelMixin",
     "ClientPacketListenerMixin",
+    "GameRendererMixin",
     "travelerstitles.TitleRenderManagerMixin",
     "explorerscompass.StructureUtilsMixin"
   ],

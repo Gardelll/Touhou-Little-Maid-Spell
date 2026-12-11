@@ -11,13 +11,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.UUID;
@@ -76,20 +73,16 @@ public final class RetreatTransitionClient {
         frameTime = advance();
     }
 
-    // 没有界面时接在 HUD 之后
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onRenderHud(RenderGuiEvent.Post event) {
-        if (Minecraft.getInstance().screen == null) {
-            draw(event.getGuiGraphics());
+    /**
+     * 把本帧的转场画面追加到已收集的全部界面内容之上；不在转场中时什么都不做。
+     * 由 {@code GameRendererMixin} 在一帧的界面收集末尾调用。
+     */
+    public static void drawOverGui(GuiGraphicsExtractor graphics) {
+        double time = frameTime;
+        if (Double.isNaN(time)) {
+            return;
         }
-    }
-
-    // 有界面时接在最上层界面之后，原版的加载地形界面也会被盖住
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onRenderScreen(ScreenEvent.Render.Post event) {
-        if (event.getScreen() == Minecraft.getInstance().screen) {
-            draw(event.getGuiGraphics());
-        }
+        draw(graphics, time);
     }
 
     /** 推进转场并返回本帧要画的时间点，不画时返回 NaN。 */
@@ -165,11 +158,7 @@ public final class RetreatTransitionClient {
                 && minecraft.level.getChunkSource().hasChunk(position.getX() >> 4, position.getZ() >> 4);
     }
 
-    private static void draw(GuiGraphicsExtractor graphics) {
-        double time = frameTime;
-        if (Double.isNaN(time)) {
-            return;
-        }
+    private static void draw(GuiGraphicsExtractor graphics, double time) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         // 任意宽高比都按比例放大后居中裁切，像素画不变形

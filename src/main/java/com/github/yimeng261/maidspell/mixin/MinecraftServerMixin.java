@@ -4,7 +4,6 @@ import java.util.function.BooleanSupplier;
 import com.github.yimeng261.maidspell.utils.FriendlyDamageHealthGuard;
 import com.github.yimeng261.maidspell.MaidSpellMod;
 import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
-import com.github.yimeng261.maidspell.dimension.RetreatLevelData;
 import com.github.yimeng261.maidspell.dimension.RetreatManager;
 import com.github.yimeng261.maidspell.dimension.accessor.MinecraftServerAccessor;
 import com.google.common.collect.ImmutableList;
@@ -21,6 +20,7 @@ import net.minecraft.util.thread.ReentrantBlockableEventLoop;
 import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.storage.WorldData;
@@ -164,7 +164,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<R
             ServerLevelData overworldLevelData = (ServerLevelData) overworld.getLevelData();
             WorldData worldData = server.getWorldData();
             long seed = maidspell$stableDimensionSeed(overworld.getSeed(), key);
-            RetreatLevelData retreatLevelData = new RetreatLevelData(worldData, overworldLevelData);
+            DerivedLevelData retreatLevelData = new DerivedLevelData(worldData, overworldLevelData);
             LevelStem seededStem = new LevelStem(templateStem.type(), templateStem.generator(), OptionalLong.of(seed));
 
             // 游戏时间与定时函数队列是全服一份，由主世界推进，这里不再推进

@@ -164,7 +164,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<R
             ServerLevelData overworldLevelData = (ServerLevelData) overworld.getLevelData();
             WorldData worldData = server.getWorldData();
             long seed = maidspell$stableDimensionSeed(overworld.getSeed(), key);
-            RetreatLevelData retreatLevelData = new RetreatLevelData(worldData, overworldLevelData, seed);
+            RetreatLevelData retreatLevelData = new RetreatLevelData(worldData, overworldLevelData);
             LevelStem seededStem = new LevelStem(templateStem.type(), templateStem.generator(), OptionalLong.of(seed));
 
             // 游戏时间与定时函数队列是全服一份，由主世界推进，这里不再推进

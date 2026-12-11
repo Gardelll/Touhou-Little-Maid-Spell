@@ -29,7 +29,8 @@ import org.junit.jupiter.api.parallel.ResourceLock;
  * 它失败时，问题在运行环境、场景配置或辅助类，不在被测功能。
  */
 @DisplayName("测试底座：每个场景下模组加载、任务注册与辅助类可用")
-@Scene({"tlms", "tlms.minimal", "tlms.integrated", "tlms.integratedShared", "tlms.withClient"})
+@Scene({"tlms", "tlms.minimal", "tlms.integrated", "tlms.integratedShared", "tlms.withClient",
+        "tlms.arsmagica", "tlms.spellEngine", "tlms.spellEngineClient", "tlms.travelersTitles", "tlms.minimalClient"})
 @ResourceLock(Players.HOST_PLAYER)
 class HarnessSmokeTest {
     @DisplayName("本模组已加载，近战与远程两个法术战斗任务都注册到了车万女仆")

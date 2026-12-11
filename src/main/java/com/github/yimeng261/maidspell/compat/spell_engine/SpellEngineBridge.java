@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell.compat.spell_engine;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
+import com.github.yimeng261.maidspell.spell.SupportSpellRecipients;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
@@ -173,14 +174,11 @@ public final class SpellEngineBridge {
     }
 
     /**
-     * 女仆的辅助法术可以照顾的对象，女仆自己排在最前。谁算受益者只在这里决定，其余判断都从这里取。
+     * 女仆的辅助法术可以照顾的对象，女仆自己排在最前。谁算受益者由公共规则决定，其余判断都从这里取。
      */
     private static List<LivingEntity> beneficiaries(EntityMaid maid) {
-        LivingEntity owner = maid.getOwner();
-        if (owner == null || !owner.isAlive() || owner.level() != maid.level()) {
-            return List.of(maid);
-        }
-        return List.of(maid, owner);
+        LivingEntity owner = SupportSpellRecipients.ownerRecipient(maid);
+        return owner == null ? List.of(maid) : List.of(maid, owner);
     }
 
     /** 女仆以外的受益者是否够得着：在法术射程内，且 Spell Engine 的敌我表允许；指向型还要看得见 */

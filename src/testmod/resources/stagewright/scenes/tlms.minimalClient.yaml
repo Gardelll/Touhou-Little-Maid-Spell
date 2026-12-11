@@ -1,0 +1,14 @@
+# 集成服，只装车万女仆：可选联动全部缺席时客户端能进游戏并渲染女仆，不加载法术模组的桥接类
+topology: integratedServer
+mods:
+  exclude: [patchouli, curios, jade, appleskin, c2me, arsmagicalegacy, geckolib,
+            spell_engine, spell_power, cloth_config, player_animation_library, runes, bundleapi,
+            armor_model_api, structure_pool_api, wizards, paladins,
+            travelerstitles, yungsapi]
+files:
+  # 跳过首次启动的辅助功能引导页、失焦不暂停、静音
+  options.txt: |
+    onboardAccessibility:false
+    pauseOnLostFocus:false
+    narrator:0
+    soundCategory_master:0.0

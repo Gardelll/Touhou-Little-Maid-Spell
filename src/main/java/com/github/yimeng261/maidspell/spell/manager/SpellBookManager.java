@@ -5,6 +5,7 @@ import com.github.yimeng261.maidspell.api.IAuthoritativeHealth;
 import com.github.yimeng261.maidspell.api.ISpellBookProvider;
 import com.github.yimeng261.maidspell.api.RegisterSpellBookProvidersEvent;
 import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
+import com.github.yimeng261.maidspell.item.MaidSpellItems;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,6 +37,8 @@ public class SpellBookManager {
     private static final int UNLOAD_RETENTION_TICKS = 100;
     private static final SpellBookManager INSTANCE = new SpellBookManager();
     private static final Map<UUID, Long> pendingRemovalDeadlines = new ConcurrentHashMap<>();
+    /** 上一次清点法术物品时戴着法术超限核心的女仆；饰品变动后与现状不一致才重新清点。 */
+    private static final Set<UUID> countedWithOverlimitCore = ConcurrentHashMap.newKeySet();
 
     private static final Map<String, ISpellBookProvider<?, ?>> providerMap = new ConcurrentHashMap<>();
     
@@ -157,6 +161,7 @@ public class SpellBookManager {
 
     public static void clearAll() {
         pendingRemovalDeadlines.clear();
+        countedWithOverlimitCore.clear();
         for (ISpellBookProvider<?, ?> provider : INSTANCE.getProviders()) {
             try {
                 provider.clearAllData();
@@ -182,6 +187,7 @@ public class SpellBookManager {
     public void onMaidLeave(EntityMaid maid, MinecraftServer server) {
         releaseMaidRuntimeReferences(maid);
         UUID maidId = maid.getUUID();
+        countedWithOverlimitCore.remove(maidId);
         if (hasMaidData(maidId)) {
             pendingRemovalDeadlines.put(maidId, (long) server.getTickCount() + UNLOAD_RETENTION_TICKS);
         }
@@ -229,6 +235,7 @@ public class SpellBookManager {
     }
 
     private void removeMaidData(UUID maidId) {
+        countedWithOverlimitCore.remove(maidId);
         for (ISpellBookProvider<?, ?> provider : getProviders()) {
             try {
                 provider.removeData(maidId);
@@ -398,7 +405,27 @@ public class SpellBookManager {
         return IAuthoritativeHealth.validCombatTarget(target);
     }
 
+    /**
+     * 饰品变动后调用：法术超限核心戴上或摘下了就重新清点。互斥组的限制只在登记时判断，
+     * 不重新清点的话戴上后同组的其余物品不会补登记，摘下后多出的也不会失效。
+     */
+    public void recountIfOverlimitCoreChanged(EntityMaid maid) {
+        if (wearsOverlimitCore(maid) != countedWithOverlimitCore.contains(maid.getUUID())) {
+            initSpellBooks(maid);
+        }
+    }
+
+    private static boolean wearsOverlimitCore(EntityMaid maid) {
+        return BaubleStateManager.hasBauble(maid, MaidSpellItems.SPELL_OVERLIMIT_CORE);
+    }
+
+    /** 清空后按主手、副手、背包、Curios 的顺序重新登记；同一互斥组不戴法术超限核心时留下顺序靠前的那件。 */
     public void initSpellBooks(EntityMaid maid){
+        if (wearsOverlimitCore(maid)) {
+            countedWithOverlimitCore.add(maid.getUUID());
+        } else {
+            countedWithOverlimitCore.remove(maid.getUUID());
+        }
         ResourceHandler<ItemResource> wrapper = maid.getAvailableInv(true);
         List<ItemStack> curioStacks = collectCurioStacks(maid);
         for (ISpellBookProvider<?, ?> provider : getProviders()) {

@@ -1,6 +1,7 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.inventory.container.backpack.BaubleContainer;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.api.IMaidSpellData;
 import com.github.yimeng261.maidspell.api.ISpellBookProvider;
@@ -55,6 +56,7 @@ class SpellEngineTest {
     private static final String CIRCLE_OF_HEALING = "paladins:circle_of_healing";
     private static final String SPELL_BOOK = "spell_engine:spell_book";
     private static final String OVERLIMIT_CORE = "touhou_little_maid_spell:spell_overlimit_core";
+    private static final String ROCK_CRYSTAL = "touhou_little_maid_spell:rock_crystal";
     private static final String FROZEN = "wizards:frozen";
     /** 女仆索敌、走位到施法距离、读条并打出第一发的上限 */
     private static final int FIRST_CAST_TICKS = 300;
@@ -277,7 +279,7 @@ class SpellEngineTest {
         });
     }
 
-    @DisplayName("法杖与法术书同属一个互斥组，只认先拿到的一件；戴上法术超限核心后重新拿起第二件，两件都生效")
+    @DisplayName("法杖与法术书同属一个互斥组，只认先拿到的一件；戴上法术超限核心后两件立即都生效，核心被别的饰品换下后只留主手那件")
     @Test
     void exclusiveGroupKeepsOneUntilOverlimit(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.flat(game, plot, reporter);
@@ -304,15 +306,45 @@ class SpellEngineTest {
             ctx.check(ItemStack.isSameItemSameComponents(items.getFirst(), maid.getMainHandItem())).as("登记的是先拿到的法杖").isTrue();
             ctx.check(maid.getOffhandItem().isEmpty()).as("法术书不在副手").isFalse();
             Maids.equip(maid, OVERLIMIT_CORE);
-            maid.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-        });
-        ctx.ticks(3);
-        ctx.run(() -> maid.setItemSlot(EquipmentSlot.OFFHAND, book[0]));
-        ctx.await(20, "戴上法术超限核心后两件法术物品都登记", () -> spellItems(provider, maid).size() == 2);
-        ctx.run(() -> {
-            List<ItemStack> items = spellItems(provider, maid);
+            // 戴上的同一刻就重新清点，不必等女仆的 tick，也不必重新拿一次
+            items = spellItems(provider, maid);
+            ctx.check(items.size()).as("戴上法术超限核心后登记的法术物品数").isEqualTo(2);
             ctx.check(registered(items, maid.getMainHandItem()) && registered(items, maid.getOffhandItem()))
                     .as("登记的正是主手的法杖与副手的法术书").isTrue();
+            // 玩家拿着别的饰品点在核心上直接换下它：只有戴上的回调，没有摘下的回调
+            BaubleContainer.BaubleSlot.create(maid, 0, 0, 0).setByPlayer(Actors.stack(ROCK_CRYSTAL));
+            ctx.check(maid.getMaidBauble().containsItem(Actors.stack(OVERLIMIT_CORE).getItem())).as("核心还在饰品栏").isFalse();
+            items = spellItems(provider, maid);
+            ctx.check(items.size()).as("核心被换下后登记的法术物品数").isEqualTo(1);
+            ctx.check(ItemStack.isSameItemSameComponents(items.getFirst(), maid.getMainHandItem())).as("留下的是主手的法杖").isTrue();
+        });
+    }
+
+    /** 重新清点按主手、副手、背包的顺序登记，所以摘下核心后留下的是顺序靠前的那件，与拿到的先后无关。 */
+    @DisplayName("先拿法术书、后拿法杖时只认法术书；戴上再摘下法术超限核心后，留下的是排在前面的主手法杖")
+    @Test
+    void overlimitCoreTakeOffKeepsFirstInSlotOrder(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = ctx.get(() -> SpellFixtures.provider(ctx, MOD_ID));
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -2, 0, -2);
+            EntityMaid placed = Owners.maid(ctx, owner, 0, 0, 0);
+            placed.setItemSlot(EquipmentSlot.OFFHAND, SpellEngineFixtures.staff(ctx, SPELL_BOOK, FROST_NOVA));
+            return placed;
+        });
+        ctx.await(20, "法术书登记进女仆的法术数据", () -> spellItems(provider, maid).size() == 1);
+        ctx.run(() -> maid.setItemSlot(EquipmentSlot.MAINHAND, SpellEngineFixtures.staff(ctx, FIRE_STAFF, SCORCH)));
+        ctx.ticks(5);
+        ctx.run(() -> {
+            List<ItemStack> items = spellItems(provider, maid);
+            ctx.check(items.size()).as("没戴法术超限核心时登记的法术物品数").isEqualTo(1);
+            ctx.check(ItemStack.isSameItemSameComponents(items.getFirst(), maid.getOffhandItem())).as("登记的是先拿到的法术书").isTrue();
+            Maids.equip(maid, OVERLIMIT_CORE);
+            ctx.check(spellItems(provider, maid).size()).as("戴上法术超限核心后登记的法术物品数").isEqualTo(2);
+            Maids.takeOff(maid, 0);
+            items = spellItems(provider, maid);
+            ctx.check(items.size()).as("摘下法术超限核心后登记的法术物品数").isEqualTo(1);
+            ctx.check(ItemStack.isSameItemSameComponents(items.getFirst(), maid.getMainHandItem())).as("留下的是主手的法杖").isTrue();
         });
     }
 

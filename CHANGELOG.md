@@ -29,10 +29,12 @@
   1 second. Maids show a casting pose, the looping cast sound and beams while casting. A maid's spells never damage
   her owner or allies
 
-- 法术超限核心的互斥规则改为按法术模组划分：未装备时，同一个法术模组的法术物品女仆只认一件（Ars Magica: Legacy 的法术物品、法术书与奥术法术书合计一件，Spell Engine 的法杖、剑与法术书合计一件，两个模组之间互不影响）；装备后不受限制 /
+- 法术超限核心的互斥规则改为按法术模组划分：未装备时，同一个法术模组的法术物品女仆只认一件（Ars Magica: Legacy 的法术物品、法术书与奥术法术书合计一件，Spell Engine 的法杖、剑与法术书合计一件，两个模组之间互不影响）；装备后不受限制。戴上或摘下核心时立即重新清点：戴上后同一模组的其余法术物品马上可用，摘下后每个模组只留主手、副手、背包顺序里最靠前的一件 /
   The Spell Overlimit Core now groups spell items by spell mod: without it a maid uses only one spell item per spell
   mod (one among Ars Magica: Legacy's spell items, Spell Books and Arcane Spell Books, and one among Spell Engine's
-  staves, swords and spell books, with the two mods counted separately); with it there is no limit
+  staves, swords and spell books, with the two mods counted separately); with it there is no limit. Putting the
+  core on or taking it off recounts the spell items at once: with it on, the other items of the same mod become
+  usable immediately, and once it is off each mod keeps only the first item in main hand, offhand, backpack order
 
 - 公开接口版本升到 2：`ISpellBookProvider` 新增 `getExclusiveGroup`，`IMaidSpellData` 新增按互斥组添加法术书的 `addSpellBook` 重载，供其他附属模组声明自己的法术物品互斥组；已有接口保持不变 /
   The public API version is now 2: `ISpellBookProvider` gains `getExclusiveGroup` and `IMaidSpellData` gains an

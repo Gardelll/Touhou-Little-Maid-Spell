@@ -231,7 +231,7 @@ class ArsMagicaLegacyTest {
         });
     }
 
-    @DisplayName("同时带单个法术物品与法术书时只认先拿到的一件；戴上法术超限核心后重新拿起第二件，两件都生效")
+    @DisplayName("同时带单个法术物品与法术书时只认先拿到的一件；戴上法术超限核心后两件立即都生效，摘下后只留主手那件")
     @Test
     void exclusiveGroupKeepsOneUntilOverlimit(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.flat(game, plot, reporter);
@@ -250,15 +250,12 @@ class ArsMagicaLegacyTest {
             ctx.check(books.getFirst().is(AMItems.SPELL.get())).as("登记的是先拿到的单个法术物品").isTrue();
             ctx.check(maid.getOffhandItem().isEmpty()).as("法术书不在副手").isFalse();
             Maids.equip(maid, NS + "spell_overlimit_core");
-            maid.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-        });
-        ctx.ticks(3);
-        ctx.run(() -> maid.setItemSlot(EquipmentSlot.OFFHAND, book));
-        ctx.await(20, "戴上法术超限核心后两件法术物品都登记", () -> data(provider, maid.getUUID()).getSpellBooks().size() == 2);
-        ctx.run(() -> {
-            List<ItemStack> books = data(provider, maid.getUUID()).getSpellBooks();
-            ctx.check(books.stream().map(ItemStack::getItem).toList()).as("登记的法术物品")
-                    .isEqualTo(List.of(AMItems.SPELL.get(), AMItems.SPELL_BOOK.get()));
+            // 戴上的同一刻就重新清点，不必等女仆的 tick，也不必重新拿一次
+            ctx.check(data(provider, maid.getUUID()).getSpellBooks().stream().map(ItemStack::getItem).toList())
+                    .as("戴上法术超限核心后登记的法术物品").isEqualTo(List.of(AMItems.SPELL.get(), AMItems.SPELL_BOOK.get()));
+            Maids.takeOff(maid, 0);
+            ctx.check(data(provider, maid.getUUID()).getSpellBooks().stream().map(ItemStack::getItem).toList())
+                    .as("摘下法术超限核心后登记的法术物品").isEqualTo(List.of(AMItems.SPELL.get()));
         });
     }
 

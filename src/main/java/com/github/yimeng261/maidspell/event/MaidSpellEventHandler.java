@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import java.util.UUID;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBackpackChangeEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBaubleChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -152,6 +153,24 @@ public class MaidSpellEventHandler {
         SpellBookManager manager = SpellBookManager.getOrCreateManager(maid);
         manager.removeSpellItem(maid,event.getItemStack());
         LOGGER.debug("itemstack: {} take off", event.getItemStack());
+    }
+
+    @SubscribeEvent
+    public static void onMaidBaublePutOn(MaidBaubleChangeEvent.PutOn event) {
+        onMaidBaubleChange(event);
+    }
+
+    @SubscribeEvent
+    public static void onMaidBaubleTakeOff(MaidBaubleChangeEvent.TakeOff event) {
+        onMaidBaubleChange(event);
+    }
+
+    /** 别的饰品直接换下法术超限核心时只有戴上事件，所以两种事件都按女仆的现状判断，不看事件里的物品。 */
+    private static void onMaidBaubleChange(MaidBaubleChangeEvent event) {
+        EntityMaid maid = event.getMaid();
+        if (!maid.level().isClientSide()) {
+            SpellBookManager.getOrCreateManager(maid).recountIfOverlimitCoreChanged(maid);
+        }
     }
 
     /**

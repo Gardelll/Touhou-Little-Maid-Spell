@@ -1,9 +1,8 @@
 package com.github.yimeng261.maidspell.player;
 
 import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.mojang.serialization.Codec;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
@@ -23,11 +22,10 @@ import java.util.function.BiConsumer;
  * 登录写进主人身上后清掉。同一只女仆只留最后一次变更。存在主世界的 data/ 目录。
  */
 public class AnchorPendingChangeData extends SavedData {
-    private static final Codec<AnchorPendingChangeData> CODEC =
-            CompoundTag.CODEC.xmap(AnchorPendingChangeData::load, AnchorPendingChangeData::save);
-    private static final SavedDataType<AnchorPendingChangeData> TYPE = new SavedDataType<>(
-            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "anchor_pending_changes"),
-            AnchorPendingChangeData::new, CODEC);
+    private static final String LEGACY_DATA_NAME = MaidSpellMod.MOD_ID + "_anchor_pending_removals";
+    private static final SavedDataType<AnchorPendingChangeData> TYPE = LegacyNbtSavedData.type(
+            "anchor_pending_changes", AnchorPendingChangeData::new, AnchorPendingChangeData::load,
+            AnchorPendingChangeData::save);
 
     /** 主人 → 女仆 → 新位置；空表示删除 */
     private final Map<UUID, Map<UUID, Optional<ChunkLoadingData.LevelAndChunkPos>>> changesByOwner = new HashMap<>();
@@ -64,7 +62,7 @@ public class AnchorPendingChangeData extends SavedData {
     }
 
     public static AnchorPendingChangeData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacyNbtSavedData.computeIfAbsent(server.overworld(), TYPE, LEGACY_DATA_NAME);
     }
 
     /** 记下一条变更：{@code pos} 为空表示删除，覆盖这只女仆之前的变更 */

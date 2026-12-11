@@ -3,19 +3,33 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.MaidSpellMod;
+import com.github.yimeng261.maidspell.event.FestivalGreetingData;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
+import com.github.yimeng261.maidspell.player.AnchorPendingChangeData;
+import com.github.yimeng261.maidspell.player.ChunkLoadingData;
 import com.github.yimeng261.maidspell.spell.manager.AllianceManager;
 import com.github.yimeng261.maidspell.stagewright.support.BaubleRecords;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Maids;
+import com.github.yimeng261.maidspell.stagewright.support.Reflect;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import com.github.yimeng261.maidspell.utils.PortableTimerMath;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -26,7 +40,13 @@ import org.junit.jupiter.api.TestReporter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
@@ -197,5 +217,112 @@ class StateMigrationTest {
         }
         ctx.ticks(5);
         ctx.run(() -> ctx.check(BaubleRecords.springBloomExpiries(moved.inNether())).as("换女仆、换维度后的层").isEqualTo(moved.before()));
+    }
+
+    // ---- 旧位置的存档数据 ----
+
+    /** 1.21.1 的存档数据版本号，旧文件外层带着它。 */
+    private static final int LEGACY_DATA_VERSION = 3955;
+
+    @DisplayName("旧位置的节日祝福记录读入后记录还在，文件搬到新位置")
+    @Test
+    void festivalGreetingsAdoptedFromLegacyFile(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        UUID player = UUID.nameUUIDFromBytes("TlmsLegacyGreetingPlayer".getBytes());
+        CompoundTag playerTag = new CompoundTag();
+        // 旧版用四个整数的数组存 UUID
+        playerTag.putIntArray("UUID", UUIDUtil.uuidToIntArray(player));
+        CompoundTag festivals = new CompoundTag();
+        festivals.putIntArray("spring_festival", new int[]{2025, 2026});
+        playerTag.put("Festivals", festivals);
+        ListTag players = new ListTag();
+        players.add(playerTag);
+        CompoundTag legacy = new CompoundTag();
+        legacy.put("Players", players);
+        ctx.run(() -> adoptLegacyFile(ctx, FestivalGreetingData.class, "maidspell_festival_greetings", legacy,
+                FestivalGreetingData::get, data -> {
+                    ctx.check(data.hasReceivedGreeting(player, "spring_festival", 2025)).as("旧记录里 2025 年的祝福").isTrue();
+                    ctx.check(data.hasReceivedGreeting(player, "spring_festival", 2026)).as("旧记录里 2026 年的祝福").isTrue();
+                    ctx.check(data.hasReceivedGreeting(player, "spring_festival", 2024)).as("旧记录里没有的年份").isFalse();
+                }));
+    }
+
+    @DisplayName("旧位置的锚定待变更记录读入后记录还在，文件搬到新位置")
+    @Test
+    void anchorPendingChangesAdoptedFromLegacyFile(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        UUID owner = UUID.nameUUIDFromBytes("TlmsLegacyAnchorOwner".getBytes());
+        UUID removed = UUID.nameUUIDFromBytes("TlmsLegacyAnchorRemovedMaid".getBytes());
+        UUID moved = UUID.nameUUIDFromBytes("TlmsLegacyAnchorMovedMaid".getBytes());
+        CompoundTag position = new CompoundTag();
+        position.putString("levelKey", "minecraft:the_nether");
+        position.putInt("chunkX", 3);
+        position.putInt("chunkZ", -4);
+        CompoundTag maids = new CompoundTag();
+        maids.put(removed.toString(), new CompoundTag());
+        maids.put(moved.toString(), position);
+        CompoundTag changes = new CompoundTag();
+        changes.put(owner.toString(), maids);
+        CompoundTag legacy = new CompoundTag();
+        legacy.put("Changes", changes);
+        ctx.run(() -> adoptLegacyFile(ctx, AnchorPendingChangeData.class,
+                MaidSpellMod.MOD_ID + "_anchor_pending_removals", legacy, AnchorPendingChangeData::get, data -> {
+                    Map<UUID, Map<UUID, Optional<ChunkLoadingData.LevelAndChunkPos>>> read = new HashMap<>();
+                    data.forEach((key, value) -> read.put(key, new HashMap<>(value)));
+                    ctx.check(read).as("旧文件里的待变更").isEqualTo(Map.of(owner, Map.of(
+                            removed, Optional.empty(),
+                            moved, Optional.of(new ChunkLoadingData.LevelAndChunkPos(Level.NETHER, 3, -4)))));
+                }));
+    }
+
+    /**
+     * 在主世界的旧数据目录放一份 1.21 写法的文件（外层是 data 与 DataVersion），让这份数据重新从盘上读一次：
+     * 内容交给 {@code checks}，旧文件应已搬到新位置。结束时把内存里与盘上原有的数据都放回去。在服务端线程里一口气做完。
+     */
+    private static <T extends SavedData> void adoptLegacyFile(Stage ctx, Class<T> dataClass, String legacyName,
+                                                              CompoundTag legacyData,
+                                                              Function<MinecraftServer, T> getter, Consumer<T> checks) {
+        MinecraftServer server = ctx.server();
+        ServerLevel overworld = server.overworld();
+        SavedDataType<T> type = Reflect.field(null, dataClass, "TYPE");
+        Map<SavedDataType<?>, Optional<SavedData>> cache =
+                Reflect.field(overworld.getDataStorage(), SavedDataStorage.class, "cache");
+        Path current = LegacyNbtSavedData.file(overworld, type);
+        Path aside = current.resolveSibling(current.getFileName() + ".aside");
+        Path legacyFile = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(legacyName + ".dat");
+        boolean hadCached = cache.containsKey(type);
+        Optional<SavedData> cached = cache.remove(type);
+        try {
+            if (Files.exists(current)) {
+                Files.move(current, aside);
+            }
+            CompoundTag root = new CompoundTag();
+            root.put("data", legacyData);
+            root.putInt("DataVersion", LEGACY_DATA_VERSION);
+            Files.createDirectories(legacyFile.getParent());
+            NbtIo.writeCompressed(root, legacyFile);
+
+            T loaded = getter.apply(server);
+            checks.accept(loaded);
+            ctx.check(Files.exists(legacyFile)).as("读入后旧位置 " + legacyFile + " 仍有文件").isFalse();
+            ctx.check(Files.exists(current)).as("读入后新位置 " + current + " 有文件").isTrue();
+        } catch (IOException e) {
+            throw new IllegalStateException("布置旧存档数据文件失败", e);
+        } finally {
+            if (hadCached) {
+                cache.put(type, cached);
+            } else {
+                cache.remove(type);
+            }
+            try {
+                Files.deleteIfExists(legacyFile);
+                Files.deleteIfExists(current);
+                if (Files.exists(aside)) {
+                    Files.move(aside, current);
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("还原存档数据文件失败", e);
+            }
+        }
     }
 }

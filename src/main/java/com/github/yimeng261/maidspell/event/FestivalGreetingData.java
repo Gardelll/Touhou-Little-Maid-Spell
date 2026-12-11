@@ -1,10 +1,8 @@
 package com.github.yimeng261.maidspell.event;
 
-import com.github.yimeng261.maidspell.MaidSpellMod;
-import com.mojang.serialization.Codec;
+import com.github.yimeng261.maidspell.utils.LegacyNbtSavedData;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
@@ -17,11 +15,9 @@ import java.util.*;
  * 记录每个玩家在每个节日是否已经收到过祝福
  */
 public class FestivalGreetingData extends SavedData {
-    private static final Codec<FestivalGreetingData> CODEC =
-            CompoundTag.CODEC.xmap(FestivalGreetingData::load, FestivalGreetingData::save);
-    private static final SavedDataType<FestivalGreetingData> TYPE = new SavedDataType<>(
-            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "festival_greetings"),
-            FestivalGreetingData::new, CODEC);
+    private static final String LEGACY_DATA_NAME = "maidspell_festival_greetings";
+    private static final SavedDataType<FestivalGreetingData> TYPE = LegacyNbtSavedData.type(
+            "festival_greetings", FestivalGreetingData::new, FestivalGreetingData::load, FestivalGreetingData::save);
 
     // 存储格式：玩家UUID -> (节日ID -> 已发送年份列表)
     private final Map<UUID, Map<String, Set<Integer>>> playerGreetings = new HashMap<>();
@@ -114,7 +110,7 @@ public class FestivalGreetingData extends SavedData {
      * 获取服务器的节日祝福数据实例
      */
     public static FestivalGreetingData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacyNbtSavedData.computeIfAbsent(server.overworld(), TYPE, LEGACY_DATA_NAME);
     }
 }
 

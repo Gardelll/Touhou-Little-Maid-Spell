@@ -46,6 +46,7 @@ class SpellEngineTest {
     private static final String SCORCH = "wizards:fire_scorch";
     private static final String FROST_NOVA = "wizards:frost_nova";
     private static final String ARCANE_BEAM = "wizards:arcane_beam";
+    private static final String ARCANE_BLAST = "wizards:arcane_blast";
     private static final String HEAL = "paladins:heal";
     private static final String FROZEN = "wizards:frozen";
     /** 女仆索敌、走位到施法距离、读条并打出第一发的上限 */
@@ -244,6 +245,29 @@ class SpellEngineTest {
         ctx.await(FIRST_CAST_TICKS, "受伤的女仆被治疗术回血", () -> maid.getHealth() > wounded);
         SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, HEAL, 20);
         ctx.run(() -> ctx.check(enemy[0].getHealth()).as("敌人的生命没有被治疗").isEqualTo(100F));
+    }
+
+    @DisplayName("没有自带冷却的法术按它声明的吟唱时长折算冷却：奥秘冲击吟唱 1.5 秒，冷却 30 tick，共享冷却组同步写入")
+    @Test
+    void zeroCooldownSpellUsesItsCastTime(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -2, 0, -2);
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 8, 0);
+            return SpellEngineFixtures.caster(ctx, owner, 0, 0,
+                    SpellEngineFixtures.staff(ctx, ARCANE_STAFF, ARCANE_BLAST), SpellCombatFarTask.UID);
+        });
+        SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, ARCANE_BLAST, FIRST_CAST_TICKS);
+        ctx.run(() -> {
+            int remaining = MaidSpellHooks.getCooldownRemaining(maid, MOD_ID, ARCANE_BLAST);
+            int group = MaidSpellHooks.getCooldownRemaining(maid, MOD_ID, "spell_engine:cooldown_group/weapon");
+            ctx.record("cooldownRemaining", remaining);
+            int expected = (int) Math.round(30 * Config.coolDownMultiplier);
+            ctx.check(remaining).as("奥秘冲击的剩余冷却（吟唱 1.5 秒折算）").isBetween(expected - 6, expected);
+            ctx.check(group).as("共享冷却组的剩余冷却").isBetween(expected - 6, expected);
+            ctx.check(enemy[0].getHealth() < enemy[0].getMaxHealth()).as("敌人掉血").isTrue();
+        });
     }
 
     @DisplayName("法术黑名单：按完整注册名或 regex: 正则列入的法术女仆不施放")

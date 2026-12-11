@@ -33,7 +33,7 @@ import java.util.function.Consumer;
  * 冷却写进本模组的冷却表。
  */
 public final class MaidSpellEngineCastController {
-    /** 法术自己没有冷却，或这次施放没有打出任何效果时写入的冷却，免得女仆每个攻击间隔都重放同一个法术 */
+    /** 冷却的下限，也是这次施放没有打出任何效果时写入的冷却，免得女仆每个攻击间隔都重放同一个法术 */
     public static final int MINIMUM_COOLDOWN_TICKS = 20;
 
     private enum Stage {
@@ -274,13 +274,26 @@ public final class MaidSpellEngineCastController {
 
     /** 法术自带的冷却（按比例冷却的法术乘以读条进度），连同它所在的共享冷却组一起写入 */
     private static void applyCooldown(EntityMaid maid, MaidCastPlan castPlan, float progress) {
-        Holder<Spell> entry = castPlan.spell();
+        writeCooldown(maid, castPlan, cooldownTicks(maid, castPlan.spell(), progress));
+    }
+
+    /**
+     * 一次生效的施法该写入的冷却。法术自己没有冷却时拿它声明的吟唱时长顶上：这类法术对玩家靠读条限速，
+     * 取不计急速的声明值，女仆的施法频率才不随急速属性浮动。
+     *
+     * @param progress 读条走完的比例，只影响按比例冷却的法术
+     */
+    public static int cooldownTicks(LivingEntity caster, Holder<Spell> entry, float progress) {
         Spell spell = entry.value();
-        float seconds = SpellParameters.getCooldownDuration(maid, entry);
-        if (spell.cost != null && spell.cost.cooldown != null && spell.cost.cooldown.proportional) {
-            seconds *= Math.clamp(progress, 0F, 1F);
+        float seconds = SpellParameters.getCooldownDuration(caster, entry);
+        if (seconds > 0) {
+            if (spell.cost.cooldown.proportional) {
+                seconds *= Math.clamp(progress, 0F, 1F);
+            }
+        } else if (spell.active != null && spell.active.cast != null) {
+            seconds = spell.active.cast.duration;
         }
-        writeCooldown(maid, castPlan, Math.max(Math.round(seconds * 20F), MINIMUM_COOLDOWN_TICKS));
+        return Math.max(Math.round(seconds * 20F), MINIMUM_COOLDOWN_TICKS);
     }
 
     private static void applyMinimumCooldown(EntityMaid maid, MaidCastPlan castPlan) {

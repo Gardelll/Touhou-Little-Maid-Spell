@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * Spell Engine 的法术提供者：女仆带着有法术容器的物品（法杖、剑、法术书等）时施放容器里的主动法术。
- * 支持瞬发、吟唱与引导，不施放蓄力法术；不扣符文与耐久，冷却取法术自带的冷却值。
+ * 支持瞬发、吟唱与引导，不施放蓄力法术；不扣符文与耐久，冷却取法术自带的冷却值，法术没有冷却时按它的吟唱时长折算。
  */
 public class SpellEngineProvider extends ISpellBookProvider<MaidSpellEngineSpellData, Holder<Spell>> {
     private static final Logger LOGGER = LogUtils.getLogger();

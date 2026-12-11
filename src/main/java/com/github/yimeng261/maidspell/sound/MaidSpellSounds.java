@@ -23,10 +23,4 @@ public class MaidSpellSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> STELLAR_WITCH_MUSIC = SOUNDS.register("music.stellar_witch",
             () -> SoundEvent.createVariableRangeEvent(
                     Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "music.stellar_witch")));
-
-    /** 星途终岸唱片的曲目。 */
-    public static final DeferredHolder<SoundEvent, SoundEvent> STARFALL_ENDSHORE_MUSIC =
-            SOUNDS.register("music.starfall_endshore",
-                    () -> SoundEvent.createVariableRangeEvent(
-                            Identifier.fromNamespaceAndPath(MaidSpellMod.MOD_ID, "music.starfall_endshore")));
 }

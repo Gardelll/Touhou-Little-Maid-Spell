@@ -103,13 +103,17 @@ final class MusicDiscFixtures {
         }
     }
 
-    /** 「星途终岸」唱片不注册，曲目也不登记；物品名与曲目名的语言条目仍保留。 */
+    /** 「星途终岸」唱片与它的音效事件不注册，曲目也不登记；音频文件、物品名与曲目名的语言条目仍保留。 */
     static void stellarEndshoreDiscAbsent(Stage ctx) {
         Identifier disc = Identifier.parse(NS + "music_disc_stellar_endshore");
         ctx.check(BuiltInRegistries.ITEM.containsKey(disc)).as(disc + " 已注册").isFalse();
         Identifier song = Identifier.parse(NS + "stellar_endshore");
         ctx.check(ctx.server().registryAccess().lookupOrThrow(Registries.JUKEBOX_SONG).containsKey(song))
                 .as("曲目 " + song + " 已登记").isFalse();
+        Identifier soundEvent = Identifier.parse(NS + "music.starfall_endshore");
+        ctx.check(BuiltInRegistries.SOUND_EVENT.containsKey(soundEvent)).as("音效事件 " + soundEvent + " 已注册").isFalse();
+        String audio = "/assets/" + MaidSpellMod.MOD_ID + "/sounds/music/starfall_endshore_bgm.ogg";
+        ctx.check(MaidSpellMod.class.getResource(audio) != null).as("保留音频文件 " + audio).isTrue();
         for (String code : List.of("zh_cn", "en_us", "ja_jp")) {
             Map<String, String> lang = Lang.read(code);
             ctx.check(lang.containsKey("item." + MaidSpellMod.MOD_ID + ".music_disc_stellar_endshore"))

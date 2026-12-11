@@ -191,7 +191,7 @@ class SpellEngineTest {
         });
     }
 
-    @DisplayName("引导法术奥术光束：开始后女仆处于施法中并对外给出施法进程，期间敌人掉血，结束后进入冷却、进程清空")
+    @DisplayName("引导法术奥秘射线：开始后女仆处于施法中并对外给出施法进程，期间敌人掉血，结束后进入冷却、进程清空")
     @Test
     void channelStartsAndEnds(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
         Stage ctx = Stage.flat(game, plot, reporter);
@@ -203,7 +203,7 @@ class SpellEngineTest {
                     SpellEngineFixtures.staff(ctx, ARCANE_STAFF, ARCANE_BEAM), SpellCombatFarTask.UID);
         });
         ISpellBookProvider<?, ?> provider = ctx.get(() -> SpellFixtures.provider(ctx, MOD_ID));
-        ctx.await(FIRST_CAST_TICKS, "女仆开始引导奥术光束",
+        ctx.await(FIRST_CAST_TICKS, "女仆开始引导奥秘射线",
                 () -> provider.isCasting(maid) && SpellEngineProbe.castingSpellId(maid).equals(ARCANE_BEAM));
         ctx.run(() -> ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD_ID, ARCANE_BEAM)).as("引导期间还没有进入冷却").isFalse());
         int started = ctx.tick();

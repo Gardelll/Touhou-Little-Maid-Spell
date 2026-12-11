@@ -28,7 +28,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.SpellEngineFixtu
 class SpellEngineClientTest {
     private static final String ARCANE_BEAM = "wizards:arcane_beam";
 
-    @DisplayName("女仆引导奥术光束时客户端一侧读到同一个法术的施法进程，引导结束后客户端一侧清空")
+    @DisplayName("女仆引导奥秘射线时客户端一侧读到同一个法术的施法进程，引导结束后客户端一侧清空")
     @Test
     @Requires(Requires.Capability.CLIENT)
     void channelProcessReachesClient(Game game, @Plot.Size(32) @Plot.Centered Plot plot, Player host, TestReporter reporter) {
@@ -42,7 +42,7 @@ class SpellEngineClientTest {
         });
         ISpellBookProvider<?, ?> provider = ctx.get(() -> SpellFixtures.provider(ctx, MOD_ID));
         CastProcessProbe.awaitSpell(ctx, owner, maid.getId(), "", 100);
-        ctx.await(300, "女仆开始引导奥术光束",
+        ctx.await(300, "女仆开始引导奥秘射线",
                 () -> provider.isCasting(maid) && SpellEngineProbe.castingSpellId(maid).equals(ARCANE_BEAM));
         CastProcessProbe.awaitSpell(ctx, owner, maid.getId(), ARCANE_BEAM, 60);
         ctx.await(140, "引导结束", () -> !provider.isCasting(maid));

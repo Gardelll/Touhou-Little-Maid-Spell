@@ -1,5 +1,118 @@
 # Changelog / 变更日志
 
+## 1.9.3-alpha.1-neoforge+mc26.1.2
+
+### 新增功能 / New Features
+
+- 支持 Minecraft 26.1.2：需要 NeoForge 26.1.2.95 及以上、车万女仆 2.0.0 及以上 /
+  Now runs on Minecraft 26.1.2: requires NeoForge 26.1.2.95 or newer and Touhou Little Maid 2.0.0 or newer
+
+- 新增 Ars Magica: Legacy 兼容（1.7.1 及以上）：女仆可使用主手、副手或背包里的法术物品、法术书与奥术法术书，两种法术书只取快捷栏 8 格里的法术。施法不消耗法力；冷却按法术的法力消耗折算，默认每点法力 1 tick，最短 1 秒、最长 60 秒，折算系数可在 `compat.toml` 的 `arsMagicaCooldownTicksPerMana` 调整。光束、引导等持续型法术每次最多持续 3 秒，伤害频率与玩家手持时相同，女仆的光束在客户端可见。女仆的法术不伤害主人与友军，对友军只有治疗与有益效果生效，减益、击退、点燃、驱散等不生效；女仆的召唤物视为主人一方。女仆的法术默认不改动方块，可在配置中开启。法术黑名单 `spellBlacklist` 对这个模组按法术部件的注册名匹配，默认已列入闪现、回城、随机传送等自我传送类部件、风暴，以及照明、时间、天气等纯功能类部件 /
+  Added Ars Magica: Legacy compatibility (1.7.1 or newer): maids use spell items, Spell Books and Arcane Spell Books
+  in their main hand, offhand or backpack, and only the spells in a book's 8 active slots are used. Casting spends no
+  mana; the cooldown is derived from the spell's mana cost, 1 tick per point of mana by default, never shorter than
+  1 second or longer than 60 seconds, and the factor is `arsMagicaCooldownTicksPerMana` in `compat.toml`. Continuous
+  spells such as beams and channels last at most 3 seconds per cast and deal damage as often as they do for a
+  player, and a maid's beam is visible on clients. A maid's spells never damage her owner or allies; on allies only
+  healing and beneficial effects apply, while debuffs, knockback, ignition, dispel and the like do not. Her summons
+  count as being on her owner's side. A maid's spells do not change blocks by default, which can be enabled in the
+  config. For this mod the `spellBlacklist` matches the registry names of spell parts, and by default it lists
+  self-teleporting parts such as Blink, Recall and Random Teleport, Storm, and pure utility parts such as light, time
+  and weather
+
+- 新增 Spell Engine 兼容（1.10.9 及以上），适用于 Wizards、Paladins & Priests 等以 Spell Engine 为前置的模组：女仆可使用主手、副手或背包里带法术的法杖、剑、法术书等物品，支持瞬发、吟唱与引导法术；蓄力法术、近战挥砍、射箭类与被动法术不会施放。施法不消耗符文与耐久；冷却取法术自带的冷却，自带冷却为 0 的法术按它的吟唱时长计冷却，最短 1 秒。女仆施法时有吟唱姿势、循环吟唱声与光束表现。女仆的法术不伤害主人与友军 /
+  Added Spell Engine compatibility (1.10.9 or newer), covering Wizards, Paladins & Priests and other mods built on
+  Spell Engine: maids use staves, swords, spell books and other items that carry spells in their main hand, offhand
+  or backpack, and cast instant spells, spells with a cast time and channelled spells; charge-type spells, melee
+  swings, bow spells and passive spells are not cast. Casting spends no runes or durability; the cooldown is the
+  spell's own, and a spell whose own cooldown is 0 gets a cooldown equal to its cast time, never shorter than
+  1 second. Maids show a casting pose, the looping cast sound and beams while casting. A maid's spells never damage
+  her owner or allies
+
+- 法术超限核心的互斥规则改为按法术模组划分：未装备时，同一个法术模组的法术物品女仆只认一件（Ars Magica: Legacy 的法术物品、法术书与奥术法术书合计一件，Spell Engine 的法杖、剑与法术书合计一件，两个模组之间互不影响）；装备后不受限制 /
+  The Spell Overlimit Core now groups spell items by spell mod: without it a maid uses only one spell item per spell
+  mod (one among Ars Magica: Legacy's spell items, Spell Books and Arcane Spell Books, and one among Spell Engine's
+  staves, swords and spell books, with the two mods counted separately); with it there is no limit
+
+- 公开接口版本升到 2：`ISpellBookProvider` 新增 `getExclusiveGroup`，`IMaidSpellData` 新增按互斥组添加法术书的 `addSpellBook` 重载，供其他附属模组声明自己的法术物品互斥组；已有接口保持不变 /
+  The public API version is now 2: `ISpellBookProvider` gains `getExclusiveGroup` and `IMaidSpellData` gains an
+  `addSpellBook` overload that takes an exclusive group, so other addons can declare the exclusive group of their
+  spell items; existing API members are unchanged
+
+### 优化 / Improvements
+
+- 辅助法术默认也对主人生效：女仆的治疗法术会同时参考主人的生命值并对主人施放，不再需要法术白名单；其他玩家不受益 /
+  Supportive spells now benefit the owner by default: a maid's healing spells also watch her owner's health and are
+  cast on the owner without needing the Spell Whitelist; other players do not benefit
+
+- 法术强化核心与梦云水晶同步、强化的属性改为配置所列命名空间下的全部属性，默认只有 `spell_power`（Spell Engine 系列模组的法术强度属性）；女仆身上没有的属性会跳过 /
+  The Spell Enhancement Core and the Dreamcloud Crystal now sync and boost every attribute whose namespace is listed
+  in the config, `spell_power` by default (the spell power attributes of the Spell Engine family); attributes a maid
+  does not have are skipped
+
+- 馥郁巧思与梦云水晶的效果黑名单、白名单默认值补上了 Spell Engine 系列模组与 Ars Magica: Legacy 的状态效果，原有条目保留 /
+  The default effect blacklists and whitelists of Fragrant Ingenuity and the Dreamcloud Crystal now also cover the
+  status effects of the Spell Engine family and of Ars Magica: Legacy; existing entries are kept
+
+- 归隐之地的昼夜与天气改为跟随主世界，不再各自计时：Minecraft 26.1 的时间与天气全服共用一份。每个归隐之地的地形种子不受影响 /
+  Time of day and weather in The Retreat now follow the Overworld instead of running on their own, because
+  Minecraft 26.1 keeps one clock and one weather state for the whole server. Each Retreat still generates from its
+  own seed
+
+- 观星罗盘改为在观星塔的战利品箱中获得，战斗曲唱片改为在隐世樱花树的战利品箱中获得 /
+  The Starwatch Compass is now found in Starwatch Tower loot chests, and the battle theme music disc in Hidden
+  Cherry Tree loot chests
+
+- 任务说明与手册《万法皆通》的简介改为这一版实际支持的法术模组与法术物品 /
+  The task descriptions and the introduction of the guide book category now describe the spell mods and spell items
+  this version actually supports
+
+### 升级说明 / Upgrade Notes
+
+- 这一版只适配 Ars Magica: Legacy 与 Spell Engine 系列模组。Iron's Spells 'n Spellbooks、Goety、Ars Nouveau、Psi、SlashBlade: Resharped、UsefulMagic、妖怪们的归家与万象的适配暂未提供，依赖它们的内容也随之缺席：星之魔女及与她有关的挑战、对话、缔约和法术，归星、星芒短剑、星陨石、仪式剑柄、星之魔女法帽，观星术士、入魔骑士、精灵守卫、圣素构造体、暗影刺客五种结构生物（结构照常生成，它们原来的位置留空），法术白名单、弧光十字，以及把不洁之帽当作女仆饰品的支持 /
+  This version only supports Ars Magica: Legacy and the Spell Engine family. Support for Iron's Spells 'n
+  Spellbooks, Goety, Ars Nouveau, Psi, SlashBlade: Resharped, UsefulMagic, Youkai's Homecoming and Omnira is not
+  available yet, and neither is the content that depends on them: the Stellar Witch with her challenges, dialogue,
+  oath and spells; the Returning Star, Starglint Dagger, Star Meteorite, Ritual Hilt and Stellar Witch's Hat; the
+  five structure mobs Astro Mancer, Corrupted Knight, Elf Templar, Holy Construct and Shadow Assassin (their
+  structures still generate, with those spots left empty); the Spell Whitelist and the Arc Cross; and the Unholy Hat
+  as a maid bauble
+
+- 枪械支持暂未提供：车万女仆 2.0.0 没有持枪射击的基础行为，26.1 上也没有对应的枪械模组 /
+  Gun support is not available yet: Touhou Little Maid 2.0.0 has no gun-shooting base behaviour and the gun mods have
+  no 26.1 release
+
+- 魔女足迹-墓园、阴阳祭坛、妖精女仆咖啡厅三个结构这一版不生成 /
+  The Enchantress' Footsteps - Graveyard, Yin-Yang Altar and Fairy Maid Cafe structures do not generate in this
+  version
+
+- 星云核心与「星海 - Stellar Endshore」唱片这一版不再注册，旧存档里已有的会消失；梦云水晶的合成不需要星云核心 /
+  The Nebula Core and the "星海 - Stellar Endshore" music disc are not registered in this version, and existing ones
+  disappear from old worlds; crafting the Dreamcloud Crystal does not need a Nebula Core
+
+- Traveler's Titles（需要 26.1.2-NeoForge-6.1.0 及以上）、Explorer's Compass、FTB Quests 的联动保留；Enigmatic Addons、Legendary Monsters、农夫乐事与妖怪们的飨宴没有 26.1 版本，对应联动暂未提供 /
+  The Traveler's Titles (26.1.2-NeoForge-6.1.0 or newer), Explorer's Compass and FTB Quests integrations are kept;
+  Enigmatic Addons, Legendary Monsters, Farmer's Delight and Youkai's Feasts have no 26.1 release, so their
+  integrations are not available yet
+
+- 旧存档：车万女仆 2.0.0 换了女仆的存档结构且不升级旧版本的女仆数据，1.21 存档里的女仆不会带到 26.1。本模组自己的存档数据（归隐之地维度记录、隐世之境女仆认领记录、结构位置记录、节日祝福记录、锚定核心的待变更记录等）会在首次读取时从旧位置自动搬到新位置；归隐之地原先各自保存的时间与天气不再读取 /
+  Old worlds: Touhou Little Maid 2.0.0 changed how maids are saved and does not upgrade maid data from older
+  versions, so maids in a 1.21 world are not carried over to 26.1. This mod's own saved data (Retreat dimension
+  records, Hidden Retreat maid claims, structure positions, festival greeting records, pending Anchor Core changes
+  and so on) is moved from its old location to the new one the first time it is read; the time and weather each
+  Retreat used to save are no longer read
+
+- 内置的旧版资源包编号变为 `mod/touhou_little_maid_spell:legacy_pack`，以前的启用状态不会沿用，需要在资源包界面重新启用一次 /
+  The bundled legacy resource pack is now identified as `mod/touhou_little_maid_spell:legacy_pack`; its previous
+  enabled state is not carried over, so enable it again on the resource pack screen
+
+- 进入归隐之地的转场雾气着色器 `shaders/core/retreat_fog.fsh` 的输入格式变了，`shaders/core/retreat_fog.json` 已移除；覆盖过这个着色器的资源包需要按新格式重写，沿用旧格式时转场会退回纯色遮屏 /
+  The input format of the Retreat transition fog shader `shaders/core/retreat_fog.fsh` has changed and
+  `shaders/core/retreat_fog.json` is gone; resource packs that override the shader must be rewritten for the new
+  format, and with an old-format shader the transition falls back to a plain colour cover
+
+---
+
 ## 1.9.3-neoforge
 
 ### 新增功能 / New Features

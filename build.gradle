@@ -64,6 +64,13 @@ repositories {
             includeGroup "dev.ftb.mods"
         }
     }
+    maven {
+        name = "Redlance"
+        url = "https://repo.redlance.org/public"
+        content {
+            includeGroup "com.zigythebird.playeranim"
+        }
+    }
 }
 
 base {
@@ -226,7 +233,9 @@ dependencies {
     runtimeOnly("maven.modrinth:spell-engine:${spell_engine_version}")
     runtimeOnly("maven.modrinth:spell-power:${spell_power_version}")
     runtimeOnly("maven.modrinth:cloth-config:${cloth_config_version}")
-    runtimeOnly("maven.modrinth:player-animation-library:${player_animation_library_version}")
+    // 官方仓库里核心库是单独的构件，两个都要装；声明的传递依赖要么游戏自带、要么已内嵌在构件里，不跟进
+    runtimeOnly("com.zigythebird.playeranim:PlayerAnimationLibNeo:${player_animation_library_version}") { transitive = false }
+    runtimeOnly("com.zigythebird.playeranim:PlayerAnimationLibCore:${player_animation_library_version}") { transitive = false }
     runtimeOnly("maven.modrinth:runes:${runes_version}")
     runtimeOnly("maven.modrinth:bundle-api:${bundle_api_version}")
     runtimeOnly("maven.modrinth:armor-model-api:${armor_model_api_version}")

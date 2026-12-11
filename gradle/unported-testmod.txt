@@ -1,1 +1,0 @@
-# 尚未移植到 26.1 的 StageWright 场景测试，路径相对 src/testmod/java。移植完就删掉对应的行。

@@ -595,6 +595,7 @@
   "touhou_little_maid_spell.configuration.compat": "模组联动",
   "touhou_little_maid_spell.configuration.autoInstallTlmModelPack": "自动安装女仆模型包",
   "touhou_little_maid_spell.configuration.arsMagicaCooldownTicksPerMana": "Ars Magica: Legacy 法术冷却折算 (每点法力消耗折算的 tick，默认: 1.0)",
+  "touhou_little_maid_spell.configuration.arsMagicaAllowBlockChanges": "允许女仆的 Ars Magica: Legacy 法术改动方块 (默认: 关闭；打开后点燃法术会点着地面，火会烧到主人与其他女仆)",
   "touhou_little_maid_spell.configuration.worldgen": "世界生成",
   "touhou_little_maid_spell.configuration.enableStarfallGarden": "生成星落之庭",
   "touhou_little_maid_spell.configuration.section.touhou.little.maid.spell.combat.toml": "战斗",

@@ -22,6 +22,7 @@ import at.minecraftschurli.mods.arsmagicalegacy.spell.component.Heal;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Projectile;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Touch;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.Config;
 import com.github.yimeng261.maidspell.api.MaidSpellAllies;
 import com.github.yimeng261.maidspell.compat.EntityOwnerGetter;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
@@ -198,7 +199,7 @@ public final class ArsMagicaLegacyBridge {
      * 女仆一方的法术部件是否该跳过这次命中。
      * <ul>
      *     <li>命中友军：只让治疗与有益效果通过。伤害本身由友伤事件拦截，这里拦的是不经伤害事件的减益、击退、点燃等</li>
-     *     <li>命中方块：以方块为对象的部件一律不生效。点燃的地面、挖开的坑不分敌我，会烧到、困住主人一方</li>
+     *     <li>命中方块：以方块为对象的部件不生效，除非配置放行。点燃的地面、挖开的坑不分敌我，会烧到、困住主人一方</li>
      * </ul>
      */
     public static boolean skipsComponent(SpellComponent component, SpellCastContext context) {
@@ -207,7 +208,8 @@ public final class ArsMagicaLegacyBridge {
             return false;
         }
         if (context.hitResult() instanceof BlockHitResult) {
-            return component instanceof SpellComponent.CastBlock || component instanceof SpellComponent.CastBoth;
+            return !Config.arsMagicaAllowBlockChanges
+                    && (component instanceof SpellComponent.CastBlock || component instanceof SpellComponent.CastBoth);
         }
         return context.hitResult() instanceof EntityHitResult hit && hit.getEntity() != caster
                 && MaidSpellAllies.areFriendly(caster, hit.getEntity()) && !isBeneficial(component);

@@ -27,6 +27,7 @@ import com.github.yimeng261.maidspell.task.SpellCombatFarTask;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffects;
@@ -47,7 +48,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却与黑名单、不伤主人一方、
+ * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却与黑名单、不伤主人一方、不改方块、
  * 持续型法术的开始与结束。
  * 法术用代码拼出来，最简单的三种：法术弹加魔法伤害、光束加魔法伤害、带范围与点燃的法术弹。
  */
@@ -223,6 +224,40 @@ class ArsMagicaLegacyTest {
             ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, blinkId)).as("清空黑名单后施放了自身闪现").isTrue();
             ctx.check(Math.abs(maid.getZ() - startZ)).as("清空黑名单后女仆被自己的闪现带走的距离").isGreaterThan(1.0);
         });
+    }
+
+    /** 范围点燃法术命中僵尸时，范围形状也会落到周围的地面上；点燃部件对方块的那一半只在配置放行时生效。 */
+    @DisplayName("女仆的法术默认不改动方块；打开配置后，范围点燃法术会点着目标周围的地面")
+    @Test
+    void blockChangesFollowConfig(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = SpellFixtures.provider(ctx, MOD);
+        ctx.check(Config.arsMagicaAllowBlockChanges).as("改动方块的配置默认值").isFalse();
+        EntityMaid maid = caster(ctx, provider, ArsMagicaFixtures.spellItem(ArsMagicaFixtures.blast()));
+        ctx.cleanup(() -> {
+            Config.arsMagicaAllowBlockChanges = false;
+            clearFire(ctx);
+        });
+        for (boolean allowed : new boolean[]{false, true}) {
+            Mob zombie = ctx.get(() -> Actors.spawn(ctx, "minecraft:zombie", 0, 0, 5, true));
+            ctx.run(() -> {
+                Config.arsMagicaAllowBlockChanges = allowed;
+                maid.lookAt(EntityAnchorArgument.Anchor.EYES, zombie.getEyePosition());
+                ctx.check(ArsMagicaApi.spellHelper().cast(ArsMagicaFixtures.blast(), ctx.level(), maid, false, false, 1, 1).isSuccess())
+                        .as("女仆朝僵尸施放范围点燃法术（配置" + (allowed ? "打开" : "关闭") + "）").isTrue();
+            });
+            ctx.await(40, "女仆的法术弹打伤僵尸", () -> zombie.getHealth() < zombie.getMaxHealth());
+            ctx.ticks(5);
+            ctx.run(() -> {
+                ctx.check(zombie.getRemainingFireTicks()).as("僵尸着火的剩余刻数").isGreaterThan(0);
+                if (allowed) {
+                    ctx.check(fireBlocks(ctx)).as("配置打开时点燃的地面格数").isGreaterThan(0);
+                } else {
+                    ctx.check(fireBlocks(ctx)).as("配置关闭时点燃的地面格数").isEqualTo(0);
+                }
+                zombie.discard();
+            });
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ import com.github.yimeng261.maidspell.client.model.AscensionHaloModel;
 import com.github.yimeng261.maidspell.client.overlay.EnderPocketHudOverlay;
 import com.github.yimeng261.maidspell.client.particle.VoidSpellParticle;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.client.MaidBeamRenderer;
+import com.github.yimeng261.maidspell.compat.spell_engine.client.MaidCastClientEffects;
 import com.github.yimeng261.maidspell.compat.travelerstitles.client.TravelerTitlesStructureClient;
 import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import net.minecraft.network.chat.Component;
@@ -34,12 +35,19 @@ public class MaidSpellClientMod {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(MaidSpellClientMod::registerTravelerTitlesCompat);
         event.enqueueWork(MaidSpellClientMod::registerArsMagicaLegacyCompat);
+        event.enqueueWork(MaidSpellClientMod::registerSpellEngineCompat);
     }
 
     /** 光束渲染引用 Ars Magica: Legacy 的客户端类，只在装了它时登记，否则不会加载到那个类 */
     private static void registerArsMagicaLegacyCompat() {
         if (ModList.get().isLoaded("arsmagicalegacy")) {
             NeoForge.EVENT_BUS.register(MaidBeamRenderer.class);
+        }
+    }
+
+    private static void registerSpellEngineCompat() {
+        if (ModList.get().isLoaded("spell_engine")) {
+            MaidCastClientEffects.register();
         }
     }
 

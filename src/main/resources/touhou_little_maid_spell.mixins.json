@@ -95,6 +95,7 @@
   ],
   "client": [
     "tlm.RemoteMaidClientPackageMixin",
+    "tlm.MaidControllerCollectionMixin",
     "AnchorClientLevelMixin",
     "ClientPacketListenerMixin",
     "GameRendererMixin",

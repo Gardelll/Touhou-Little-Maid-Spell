@@ -3,7 +3,11 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.dimension.PlayerRetreatManager;
 import com.github.yimeng261.maidspell.dimension.RetreatManager;
+import com.github.yimeng261.maidspell.dimension.RetreatTransition;
 import com.github.yimeng261.maidspell.dimension.TheRetreatDimension;
+import com.github.yimeng261.maidspell.stagewright.client.ClientSide;
+import com.github.yimeng261.maidspell.stagewright.client.GuiLayerProbe;
+import com.github.yimeng261.maidspell.stagewright.client.GuiLayerProbe.Layers;
 import com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.Found;
 import com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.Search;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
@@ -18,6 +22,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.HoverEvent;
@@ -45,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.BELLS;
 import static com.github.yimeng261.maidspell.stagewright.scenes.RetreatFixtures.BELL_KEY;
@@ -85,6 +91,10 @@ class RetreatTest {
     private static final int OTHER_CANDIDATE_RINGS = 2;
     /** 远距离进入的缺陷测试里，等搜索出结果的上限。 */
     private static final int FAR_SEARCH_TICKS = 1500;
+    private static final String TOAST_TITLE = "TlmsTransitionToast";
+    /** 等提示框滑入并被采到的上限。 */
+    private static final int TOAST_TICKS = 100;
+    private static final String COVER_SCREENSHOT = "retreat-transition-covers-toast.png";
 
     /** 主世界右键进入自己的私人归隐之地并提示；Shift+右键返回主世界并提示；两次都不消耗铃。 */
     @DisplayName("主世界右键寻风之铃进入私人归隐之地，Shift+右键返回主世界，两次都有提示且不消耗铃")
@@ -322,6 +332,79 @@ class RetreatTest {
                     : result.position == null ? "<没有找到>" : ChunkPos.containing(result.position).toString();
             ctx.check(got).as("搜索结果所在区块").isEqualTo(generated.getFirst().toString());
         });
+    }
+
+    /**
+     * 转场画面盖住整帧界面：转场进行期间右上角弹着提示框，转场雾气所在的层在提示框之后，也是这一帧的最后一层。
+     * 转场前后界面里没有转场的内容。完全遮屏时存一张截图供目视核对。
+     */
+    @DisplayName("进入归隐之地的转场期间弹出提示框，转场画在提示框之后且是整帧界面的最后一层")
+    @Test
+    @Order(7)
+    @Requires(Requires.Capability.CLIENT)
+    void transitionCoversToasts(Game game, @Plot.Size(32) @Plot.Centered Plot plot, Player player, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ServerPlayer host = Players.host(ctx, player);
+        holdBells(ctx, host, BELLS);
+        ctx.cleanup(() -> Minecraft.getInstance().execute(() -> {
+            GuiLayerProbe.hideToast();
+            GuiLayerProbe.uninstall();
+        }));
+        ClientSide.run(ctx, () -> GuiLayerProbe.install(TOAST_TITLE));
+        RetreatFixtures.toOverworldNearOrigin(ctx, host);
+        whenReady(ctx, host);
+        awaitFrame(ctx, TOAST_TICKS, "转场开始前提示框已显示、界面里没有转场", idle -> idle.hasToast() && !idle.hasTransition());
+
+        ctx.run(() -> Players.use(host));
+        List<Layers> covered = new ArrayList<>();
+        boolean[] began = new boolean[1];
+        boolean[] captured = new boolean[1];
+        awaitFrame(ctx, ENTER_TICKS, "转场从开始播到结束", frame -> {
+            if (frame.hasTransition()) {
+                began[0] = true;
+                if (frame.hasToast()) {
+                    covered.add(frame);
+                }
+                if (!captured[0] && frame.hasToast() && frame.fog() >= 0.99F) {
+                    captured[0] = true;
+                    GuiLayerProbe.screenshot(COVER_SCREENSHOT);
+                }
+            }
+            return began[0] && !frame.hasTransition();
+        });
+        ctx.await(ENTER_TICKS, "服务端的转场结束", () -> !RetreatTransition.isPending(host));
+
+        ctx.record("framesWithToastAndTransition", covered.size());
+        ctx.record("coverScreenshot", captured[0] ? "stagewright/screenshots/" + COVER_SCREENSHOT : "<没有截到完全遮屏的一帧>");
+        ctx.check(covered.isEmpty()).as("没有采到提示框与转场同时在场的帧").isFalse();
+        ctx.check(covered.stream().filter(frame -> frame.transition() <= frame.toast()).toList())
+                .as("转场不在提示框之后的帧").isEmpty();
+        ctx.check(covered.stream().filter(frame -> frame.transition() != frame.last()).toList())
+                .as("转场不是最后一层的帧").isEmpty();
+        ctx.check(ctx.get(() -> TheRetreatDimension.isInRetreat(host))).as("转场结束后玩家在归隐之地").isTrue();
+    }
+
+    /**
+     * 每刻在客户端线程上续期提示框、读最近画完的一帧的界面分层并交给 accept（在客户端线程上运行），直到它返回 true；
+     * within 刻内没有等到则测试失败（测试线程）。
+     */
+    private static void awaitFrame(Stage ctx, int within, String what, Predicate<Layers> accept) {
+        int deadline = ctx.tick() + within;
+        while (true) {
+            Layers[] seen = new Layers[1];
+            boolean accepted = ClientSide.call(ctx, () -> {
+                GuiLayerProbe.keepToast(TOAST_TITLE);
+                seen[0] = GuiLayerProbe.latest();
+                return seen[0] != null && accept.test(seen[0]);
+            });
+            if (accepted) {
+                return;
+            }
+            if (ctx.tick() >= deadline) {
+                throw ctx.fail("等待" + what + "超时，最近一帧：" + seen[0]);
+            }
+            ctx.ticks(1);
+        }
     }
 
     // ---- 工具 ----

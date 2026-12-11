@@ -2,10 +2,13 @@ package com.github.yimeng261.maidspell.stagewright.scenes;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
+import com.github.yimeng261.maidspell.api.IMaidSpellData;
 import com.github.yimeng261.maidspell.api.ISpellBookProvider;
 import com.github.yimeng261.maidspell.api.MaidSpellHooks;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
+import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Owners;
+import com.github.yimeng261.maidspell.stagewright.support.Reflect;
 import com.github.yimeng261.maidspell.stagewright.support.SpellEngineProbe;
 import com.github.yimeng261.maidspell.stagewright.support.SpellFixtures;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
@@ -19,6 +22,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
@@ -49,6 +53,8 @@ class SpellEngineTest {
     private static final String ARCANE_BLAST = "wizards:arcane_blast";
     private static final String HEAL = "paladins:heal";
     private static final String CIRCLE_OF_HEALING = "paladins:circle_of_healing";
+    private static final String SPELL_BOOK = "spell_engine:spell_book";
+    private static final String OVERLIMIT_CORE = "touhou_little_maid_spell:spell_overlimit_core";
     private static final String FROZEN = "wizards:frozen";
     /** 女仆索敌、走位到施法距离、读条并打出第一发的上限 */
     private static final int FIRST_CAST_TICKS = 300;
@@ -271,6 +277,45 @@ class SpellEngineTest {
         });
     }
 
+    @DisplayName("法杖与法术书同属一个互斥组，只认先拿到的一件；戴上法术超限核心后重新拿起第二件，两件都生效")
+    @Test
+    void exclusiveGroupKeepsOneUntilOverlimit(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = ctx.get(() -> SpellFixtures.provider(ctx, MOD_ID));
+        ItemStack[] book = new ItemStack[1];
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -2, 0, -2);
+            EntityMaid placed = Owners.maid(ctx, owner, 0, 0, 0);
+            SpellFixtures.equip(ctx, provider, placed, SpellEngineFixtures.staff(ctx, FIRE_STAFF, SCORCH));
+            book[0] = SpellEngineFixtures.staff(ctx, SPELL_BOOK, FROST_NOVA);
+            return placed;
+        });
+        ctx.await(20, "法杖登记进女仆的法术数据", () -> spellItems(provider, maid).size() == 1);
+        ctx.run(() -> {
+            ctx.check(provider.isSpellBook(book[0])).as("提供者认得 Spell Engine 的法术书").isTrue();
+            ctx.check(provider.getExclusiveGroup(maid.getMainHandItem())).as("法杖的互斥组").isEqualTo(MOD_ID);
+            ctx.check(provider.getExclusiveGroup(book[0])).as("法术书的互斥组").isEqualTo(MOD_ID);
+            maid.setItemSlot(EquipmentSlot.OFFHAND, book[0]);
+        });
+        ctx.ticks(5);
+        ctx.run(() -> {
+            List<ItemStack> items = spellItems(provider, maid);
+            ctx.check(items.size()).as("没戴法术超限核心时登记的法术物品数").isEqualTo(1);
+            ctx.check(ItemStack.isSameItemSameComponents(items.getFirst(), maid.getMainHandItem())).as("登记的是先拿到的法杖").isTrue();
+            ctx.check(maid.getOffhandItem().isEmpty()).as("法术书不在副手").isFalse();
+            Maids.equip(maid, OVERLIMIT_CORE);
+            maid.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        });
+        ctx.ticks(3);
+        ctx.run(() -> maid.setItemSlot(EquipmentSlot.OFFHAND, book[0]));
+        ctx.await(20, "戴上法术超限核心后两件法术物品都登记", () -> spellItems(provider, maid).size() == 2);
+        ctx.run(() -> {
+            List<ItemStack> items = spellItems(provider, maid);
+            ctx.check(registered(items, maid.getMainHandItem()) && registered(items, maid.getOffhandItem()))
+                    .as("登记的正是主手的法杖与副手的法术书").isTrue();
+        });
+    }
+
     @DisplayName("指向型治疗：女仆与主人都缺血时先治缺血比例更高的主人；只有主人缺血时也对主人施放")
     @Test
     void healTargetsTheMoreWoundedOfMaidAndOwner(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
@@ -388,6 +433,18 @@ class SpellEngineTest {
             Config.spellBlacklist = List.of();
         });
         ctx.await(FIRST_CAST_TICKS, "解除黑名单后敌人被灼烧打掉血", () -> enemy[0].getHealth() < enemy[0].getMaxHealth());
+    }
+
+    /** 女仆在这个提供者名下登记的法术物品（服务端线程） */
+    private static List<ItemStack> spellItems(ISpellBookProvider<?, ?> provider, EntityMaid maid) {
+        IMaidSpellData data = Reflect.call(provider, ISpellBookProvider.class, "getExistingData",
+                new Class<?>[]{UUID.class}, maid.getUUID());
+        return data == null ? List.of() : data.getSpellBooks();
+    }
+
+    /** 登记表里有没有与 stack 同物品同组件的一件；登记的可能是物品栏读出来的副本，不按同一个对象比 */
+    private static boolean registered(List<ItemStack> items, ItemStack stack) {
+        return items.stream().anyMatch(item -> ItemStack.isSameItemSameComponents(item, stack));
     }
 
     /** 把测试玩家的生命设为上限的 ratio 倍，并压低饱食度，免得自然回血干扰对治疗的判断（服务端线程） */

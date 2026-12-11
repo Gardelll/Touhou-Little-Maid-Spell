@@ -20,6 +20,7 @@ import com.github.yimeng261.maidspell.spell.providers.ArsMagicaLegacyProvider;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.toml.TomlFormat;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
+import com.github.yimeng261.maidspell.stagewright.support.Maids;
 import com.github.yimeng261.maidspell.stagewright.support.Owners;
 import com.github.yimeng261.maidspell.stagewright.support.Reflect;
 import com.github.yimeng261.maidspell.stagewright.support.SpellFixtures;
@@ -49,8 +50,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
+
 /**
- * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却与黑名单、不伤主人一方、不改方块、
+ * Ars Magica: Legacy 适配器：识别法术物品与互斥组、对敌施法、冷却与黑名单、不伤主人一方、不改方块、
  * 持续型法术的开始与结束及其同步给客户端的光束状态。
  * 法术用代码拼出来，最简单的三种：法术弹加魔法伤害、光束加魔法伤害、带范围与点燃的法术弹。
  */
@@ -225,6 +228,37 @@ class ArsMagicaLegacyTest {
             castAt(provider, maid, zombie);
             ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, blinkId)).as("清空黑名单后施放了自身闪现").isTrue();
             ctx.check(Math.abs(maid.getZ() - startZ)).as("清空黑名单后女仆被自己的闪现带走的距离").isGreaterThan(1.0);
+        });
+    }
+
+    @DisplayName("同时带单个法术物品与法术书时只认先拿到的一件；戴上法术超限核心后重新拿起第二件，两件都生效")
+    @Test
+    void exclusiveGroupKeepsOneUntilOverlimit(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = SpellFixtures.provider(ctx, MOD);
+        EntityMaid maid = caster(ctx, provider, ArsMagicaFixtures.spellItem(ArsMagicaFixtures.bolt()));
+        ItemStack book = ArsMagicaFixtures.spellBook(AMItems.SPELL_BOOK.get(), List.of(ArsMagicaFixtures.beam()), ArsMagicaFixtures.blast());
+        ctx.run(() -> {
+            ctx.check(provider.getExclusiveGroup(maid.getMainHandItem())).as("单个法术物品的互斥组").isEqualTo(MOD);
+            ctx.check(provider.getExclusiveGroup(book)).as("法术书的互斥组").isEqualTo(MOD);
+            maid.setItemSlot(EquipmentSlot.OFFHAND, book);
+        });
+        ctx.ticks(5);
+        ctx.run(() -> {
+            List<ItemStack> books = data(provider, maid.getUUID()).getSpellBooks();
+            ctx.check(books.size()).as("没戴法术超限核心时登记的法术物品数").isEqualTo(1);
+            ctx.check(books.getFirst().is(AMItems.SPELL.get())).as("登记的是先拿到的单个法术物品").isTrue();
+            ctx.check(maid.getOffhandItem().isEmpty()).as("法术书不在副手").isFalse();
+            Maids.equip(maid, NS + "spell_overlimit_core");
+            maid.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        });
+        ctx.ticks(3);
+        ctx.run(() -> maid.setItemSlot(EquipmentSlot.OFFHAND, book));
+        ctx.await(20, "戴上法术超限核心后两件法术物品都登记", () -> data(provider, maid.getUUID()).getSpellBooks().size() == 2);
+        ctx.run(() -> {
+            List<ItemStack> books = data(provider, maid.getUUID()).getSpellBooks();
+            ctx.check(books.stream().map(ItemStack::getItem).toList()).as("登记的法术物品")
+                    .isEqualTo(List.of(AMItems.SPELL.get(), AMItems.SPELL_BOOK.get()));
         });
     }
 

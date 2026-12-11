@@ -4,11 +4,10 @@ import com.github.yimeng261.maidspell.stagewright.data.LootSnapshots;
 import com.github.yimeng261.maidspell.stagewright.support.Checks;
 import com.github.yimeng261.maidspell.stagewright.support.LootReach;
 import com.github.yimeng261.maidspell.stagewright.support.Stage;
+import com.github.yimeng261.maidspell.stagewright.support.WorldExtract;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,7 @@ class LootTest {
     /** Spell Engine 会往这张原版表里加法术卷轴，它的可达物品放到不装 Spell Engine 的场景里比对。 */
     static final String JUNGLE_TEMPLE = "minecraft:chests/jungle_temple";
 
-    /** 逐组检查：表已加载，可达物品与快照里仍然注册的物品一致；每项断言的说明里带表名。 */
+    /** 逐组检查：表已加载，可达物品与快照里除旧联动模组以外的物品一致；每项断言的说明里带表名。 */
     @DisplayName("每个结构的战利品表都已加载，可达物品与快照一致")
     @Test
     void tables(Game game, Plot plot, TestReporter reporter) {
@@ -59,21 +58,20 @@ class LootTest {
         boolean exists = LootReach.lootExists(server, table);
         ctx.check(exists).as(group + " 的战利品表 " + table + " 已加载").isTrue();
         if (exists) {
-            Checks.sameSet(ctx, table + " 可达物品", registered(LootSnapshots.REACHABLE.get(table)),
+            Checks.sameSet(ctx, table + " 可达物品", expected(LootSnapshots.REACHABLE.get(table)),
                     LootReach.reachable(server, table));
         }
     }
 
     /**
-     * 快照里物品仍在注册表里的那部分：旧联动模组与已删除的物品连同它们的条目一起从表里拿掉了，
-     * 不该再出现在可达集合里。键可能带 [spell=…]、[potion=…] 限定，判断时只看物品 ID。
+     * 快照里按设计仍该出现的那部分：只把旧联动模组的物品去掉（它们的条目已从表里拿掉），
+     * 其余物品即使注册表里没有也留在预期里，让比对失败。键可能带 [spell=…]、[potion=…] 限定，判断时只看物品 ID。
      */
-    private static Set<String> registered(Set<String> snapshot) {
+    private static Set<String> expected(Set<String> snapshot) {
         Set<String> out = new TreeSet<>();
         for (String key : snapshot) {
             int qualifier = key.indexOf('[');
-            Identifier item = Identifier.tryParse(qualifier < 0 ? key : key.substring(0, qualifier));
-            if (item != null && BuiltInRegistries.ITEM.containsKey(item)) {
+            if (!WorldExtract.absentOptional(qualifier < 0 ? key : key.substring(0, qualifier))) {
                 out.add(key);
             }
         }

@@ -229,14 +229,16 @@ class DreamCrystalTest {
             ctx.check(unclassified).as("没有归类的正面效果").isEmpty();
             ctx.check(blocked).as("被黑名单挡下的正面效果").isEqualTo(new TreeSet<>(added));
             ctx.check(fragrantBlacklist.containsAll(added)).as("馥郁巧思的默认黑名单含这一批").isTrue();
-            ctx.check(blocked).as("奥术唤起与飞行被黑名单挡下").contains("wizards:arcane_evocation", "arsmagicalegacy:flight");
+            ctx.check(blocked).as("奥术唤起、飞行与神圣庇护被黑名单挡下")
+                    .contains("wizards:arcane_evocation", "arsmagicalegacy:flight", "paladins:divine_protection");
             IdMatcher fragrant = IdMatcher.from(fragrantBlacklist);
-            ctx.check(fragrant.matches("wizards:arcane_evocation") && fragrant.matches("arsmagicalegacy:flight"))
-                    .as("馥郁巧思的默认黑名单挡下奥术唤起与飞行").isTrue();
+            ctx.check(fragrant.matches("wizards:arcane_evocation") && fragrant.matches("arsmagicalegacy:flight")
+                    && fragrant.matches("paladins:divine_protection"))
+                    .as("馥郁巧思的默认黑名单挡下奥术唤起、飞行与神圣庇护").isTrue();
             ctx.check(blacklist.matches("spell_engine:energy") || blacklist.matches("paladins:blessed_strikes"))
                     .as("两个发光标记效果被拉黑").isFalse();
             ctx.check(pool).as("随机池").contains("spell_power:haste", "spell_power:critical_chance",
-                    "wizards:arcane_charge", "paladins:divine_protection", "paladins:battle_banner",
+                    "wizards:arcane_charge", "paladins:battle_banner",
                     "paladins:priest_absorption", "arsmagicalegacy:reflect", "arsmagicalegacy:swift_swim");
             ctx.check(crystalBlacklist.contains("irons_spellbooks:thunderstorm") && crystalBlacklist.contains("goety:explosive")
                     && fragrantBlacklist.contains("minecraft:invisibility")).as("旧条目仍在").isTrue();
@@ -260,8 +262,8 @@ class DreamCrystalTest {
             List<String> versionThreeCrystal = joined(withThunderstorm, versionThreeAdded);
 
             ctx.check(currentVersion).as("当前迁移版本").isEqualTo(4);
-            ctx.check(current).as("当前默认值在版本 3 的六项后追加两项").isEqualTo(
-                    joined(versionThreeAdded, List.of("wizards:arcane_evocation", "arsmagicalegacy:flight")));
+            ctx.check(current).as("当前默认值在版本 3 的六项后追加三项").isEqualTo(joined(versionThreeAdded,
+                    List.of("wizards:arcane_evocation", "arsmagicalegacy:flight", "paladins:divine_protection")));
 
             ctx.check(untouched(config, versionZero, 0, false) && untouched(config, versionZero, 0, true)).as("版本 0 的默认值").isTrue();
             ctx.check(untouched(config, legacy, 1, false) && untouched(config, legacy, 1, true)).as("版本 1 的默认值").isTrue();

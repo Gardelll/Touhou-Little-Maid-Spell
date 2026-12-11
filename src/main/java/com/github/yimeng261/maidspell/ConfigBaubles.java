@@ -42,11 +42,11 @@ final class ConfigBaubles {
             "arsmagicalegacy:illumination", "arsmagicalegacy:shrink");
     /**
      * 归类为正面、但随机给到女仆或主人身上是添乱的效果：定身、改重力或体型、到期传送、放置方块，
-     * 以及加重所受伤害的奥术唤起与只对玩家起作用的飞行。
+     * 加重所受伤害的奥术唤起、只对玩家起作用的飞行，以及能连续挡下任何伤害的神圣庇护。
      */
     private static final List<String> SPELL_MOD_BLACKLIST = Stream.concat(
             VERSION_THREE_SPELL_MOD_BLACKLIST.stream(),
-            Stream.of("wizards:arcane_evocation", "arsmagicalegacy:flight")).toList();
+            Stream.of("wizards:arcane_evocation", "arsmagicalegacy:flight", "paladins:divine_protection")).toList();
     private static final List<String> DEFAULT_BLACKLIST = Stream.concat(
             LEGACY_BLACKLIST.stream(), SPELL_MOD_BLACKLIST.stream()).toList();
     private static final List<String> DREAM_CRYSTAL_DEFAULT_BLACKLIST = Stream.of(

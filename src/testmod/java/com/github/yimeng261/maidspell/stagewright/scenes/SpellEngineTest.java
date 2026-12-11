@@ -48,6 +48,7 @@ class SpellEngineTest {
     private static final String ARCANE_BEAM = "wizards:arcane_beam";
     private static final String ARCANE_BLAST = "wizards:arcane_blast";
     private static final String HEAL = "paladins:heal";
+    private static final String CIRCLE_OF_HEALING = "paladins:circle_of_healing";
     private static final String FROZEN = "wizards:frozen";
     /** 女仆索敌、走位到施法距离、读条并打出第一发的上限 */
     private static final int FIRST_CAST_TICKS = 300;
@@ -270,6 +271,97 @@ class SpellEngineTest {
         });
     }
 
+    @DisplayName("指向型治疗：女仆与主人都缺血时先治缺血比例更高的主人；只有主人缺血时也对主人施放")
+    @Test
+    void healTargetsTheMoreWoundedOfMaidAndOwner(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        ServerPlayer owner = ctx.get(() -> wounded(Owners.visitor(ctx, "TlmsSpellEngineOwner", -3, 0, 0), 1F));
+        EntityMaid maid = ctx.get(() -> {
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 8, 0);
+            return SpellEngineFixtures.caster(ctx, owner, 0, 0,
+                    SpellEngineFixtures.staff(ctx, HOLY_STAFF, HEAL), SpellCombatFarTask.UID);
+        });
+        ctx.await(FIRST_CAST_TICKS, "女仆锁定敌人", () -> maid.getTarget() == enemy[0]);
+        float[] before = ctx.get(() -> {
+            Actors.setMaidHealth(maid, maid.getMaxHealth() * 0.75F);
+            owner.setHealth(owner.getMaxHealth() * 0.25F);
+            return new float[]{maid.getHealth(), owner.getHealth()};
+        });
+        SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, HEAL, FIRST_CAST_TICKS);
+        ctx.run(() -> {
+            ctx.record("ownerHealth", owner.getHealth());
+            ctx.check(owner.getHealth()).as("缺血更多的主人被第一发治疗术回血").isGreaterThan(before[1]);
+            ctx.check(maid.getHealth()).as("第一发治疗术没有落在女仆身上").isEqualTo(before[0]);
+            ctx.check(enemy[0].getHealth()).as("敌人的生命没有被治疗").isEqualTo(enemy[0].getMaxHealth());
+        });
+
+        // 只剩主人缺血：女仆满血也照样对主人施放
+        float ownerOnly = ctx.get(() -> {
+            Actors.setMaidHealth(maid, maid.getMaxHealth());
+            owner.setHealth(owner.getMaxHealth() * 0.25F);
+            return owner.getHealth();
+        });
+        ctx.await(FIRST_CAST_TICKS, "满血的女仆给缺血的主人回血", () -> owner.getHealth() > ownerOnly);
+    }
+
+    @DisplayName("陌生玩家缺血不触发治疗：女仆与主人满血时治疗术与治疗之环都不施放，陌生玩家的生命不变")
+    @Test
+    void strangerIsNotHealed(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        ServerPlayer[] stranger = new ServerPlayer[1];
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -3, 0, 0);
+            stranger[0] = wounded(Owners.visitor(ctx, "TlmsSpellEngineStranger", 0, 0, 3), 0.25F);
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 8, 0);
+            return SpellEngineFixtures.caster(ctx, owner, 0, 0,
+                    SpellEngineFixtures.staff(ctx, HOLY_STAFF, HEAL, CIRCLE_OF_HEALING), SpellCombatFarTask.UID);
+        });
+        float before = ctx.get(() -> stranger[0].getHealth());
+        ctx.await(FIRST_CAST_TICKS, "女仆锁定敌人", () -> maid.getTarget() == enemy[0]);
+        ctx.watch(100, () -> {
+            if (MaidSpellHooks.isOnCooldown(maid, MOD_ID, HEAL) || MaidSpellHooks.isOnCooldown(maid, MOD_ID, CIRCLE_OF_HEALING)) {
+                throw ctx.fail("女仆为陌生玩家施放了治疗法术");
+            }
+        });
+        ctx.run(() -> {
+            ctx.check(maid.distanceTo(stranger[0]) <= 8).as("陌生玩家在治疗术射程与治疗之环半径内").isTrue();
+            ctx.check(stranger[0].getHealth()).as("陌生玩家的生命").isEqualTo(before);
+        });
+    }
+
+    @DisplayName("以女仆为中心的范围治疗：女仆满血、半径内的主人缺血时也施放，主人回血")
+    @Test
+    void areaHealTriggersForWoundedOwner(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        ServerPlayer owner = ctx.get(() -> wounded(Owners.visitor(ctx, "TlmsSpellEngineOwner", -3, 0, 0), 1F));
+        EntityMaid maid = ctx.get(() -> {
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 8, 0);
+            EntityMaid caster = SpellEngineFixtures.caster(ctx, owner, 0, 0,
+                    SpellEngineFixtures.staff(ctx, HOLY_STAFF, CIRCLE_OF_HEALING), SpellCombatFarTask.UID);
+            // 远程任务会让女仆走位，主人可能出了治疗之环的半径；把移动速度压成 0，她留在原地施法
+            caster.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            return caster;
+        });
+        ctx.await(FIRST_CAST_TICKS, "女仆锁定敌人", () -> maid.getTarget() == enemy[0]);
+        ctx.watch(60, () -> {
+            if (MaidSpellHooks.isOnCooldown(maid, MOD_ID, CIRCLE_OF_HEALING)) {
+                throw ctx.fail("没有受益者缺血时女仆放了治疗之环");
+            }
+        });
+        float before = ctx.get(() -> {
+            owner.setHealth(owner.getMaxHealth() * 0.25F);
+            return owner.getHealth();
+        });
+        SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, CIRCLE_OF_HEALING, FIRST_CAST_TICKS);
+        ctx.run(() -> {
+            ctx.check(maid.getHealth()).as("女仆自己满血").isEqualTo(maid.getMaxHealth());
+            ctx.check(owner.getHealth()).as("半径内缺血的主人被治疗之环回血").isGreaterThan(before);
+        });
+    }
+
     @DisplayName("法术黑名单：按完整注册名或 regex: 正则列入的法术女仆不施放")
     @Test
     void blacklistedSpellIsNotCast(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
@@ -296,5 +388,12 @@ class SpellEngineTest {
             Config.spellBlacklist = List.of();
         });
         ctx.await(FIRST_CAST_TICKS, "解除黑名单后敌人被灼烧打掉血", () -> enemy[0].getHealth() < enemy[0].getMaxHealth());
+    }
+
+    /** 把测试玩家的生命设为上限的 ratio 倍，并压低饱食度，免得自然回血干扰对治疗的判断（服务端线程） */
+    private static ServerPlayer wounded(ServerPlayer player, float ratio) {
+        player.getFoodData().setFoodLevel(6);
+        player.setHealth(player.getMaxHealth() * ratio);
+        return player;
     }
 }

@@ -2,7 +2,6 @@ package com.github.yimeng261.maidspell.compat.spell_engine;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.yimeng261.maidspell.Config;
-import com.github.yimeng261.maidspell.api.SpellWhiteListApi;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
@@ -143,7 +142,7 @@ public final class SpellEngineBridge {
      * 按法术的意图与射程决定这一轮能不能施放、对谁施放；不能施放时返回空。
      * <ul>
      *     <li>伤害法术：敌人在射程内且看得见。近战与远程任务用同一条规则，站位不同，够得着的法术自然不同</li>
-     *     <li>辅助法术：法术白名单允许时对主人施放，否则对女仆自己；纯治疗法术只在受益者缺血时施放</li>
+     *     <li>辅助法术：受益者是女仆自己或主人；纯治疗法术只在有受益者缺血时施放，治缺血比例最高的那一个</li>
      * </ul>
      */
     @Nullable
@@ -161,14 +160,8 @@ public final class SpellEngineBridge {
             return new MaidCastPlan(entry, spellId, enemy, true);
         }
 
-        LivingEntity recipient = chooseRecipient(maid, entry, spellId);
-        if (recipient == null) {
-            return null;
-        }
-        if (isPureHealing(spell) && recipient.getHealth() >= recipient.getMaxHealth()) {
-            return null;
-        }
-        return new MaidCastPlan(entry, spellId, recipient, false);
+        LivingEntity recipient = isPureHealing(spell) ? chooseWounded(maid, entry) : chooseRecipient(maid, entry);
+        return recipient == null ? null : new MaidCastPlan(entry, spellId, recipient, false);
     }
 
     private static boolean enemyWithinReach(EntityMaid maid, Holder<Spell> entry, LivingEntity enemy) {
@@ -179,18 +172,66 @@ public final class SpellEngineBridge {
         return maid.distanceToSqr(enemy) <= reach * reach && maid.hasLineOfSight(enemy);
     }
 
-    /** 辅助法术的受益者：白名单内且主人够得着时是主人，否则是女仆自己；光束打不到自己，没有主人可照时不施放 */
+    /**
+     * 女仆的辅助法术可以照顾的对象，女仆自己排在最前。谁算受益者只在这里决定，其余判断都从这里取。
+     */
+    private static List<LivingEntity> beneficiaries(EntityMaid maid) {
+        LivingEntity owner = maid.getOwner();
+        if (owner == null || !owner.isAlive() || owner.level() != maid.level()) {
+            return List.of(maid);
+        }
+        return List.of(maid, owner);
+    }
+
+    /** 女仆以外的受益者是否够得着：在法术射程内，且 Spell Engine 的敌我表允许；指向型还要看得见 */
+    private static boolean canHelp(EntityMaid maid, Holder<Spell> entry, LivingEntity recipient, boolean needsSight) {
+        double reach = reach(maid, entry);
+        return maid.distanceToSqr(recipient) <= reach * reach
+                && (!needsSight || maid.hasLineOfSight(recipient))
+                && allowsHelping(entry.value(), maid, recipient);
+    }
+
+    private static float missingHealthRatio(LivingEntity entity) {
+        float maxHealth = entity.getMaxHealth();
+        return maxHealth <= 0 ? 0 : 1F - entity.getHealth() / maxHealth;
+    }
+
+    /**
+     * 纯治疗法术的施法对象，没有受益者缺血时为空。指向型与光束治缺血比例最高的受益者（光束打不到女仆自己）；
+     * 以女仆为中心的范围治疗只要半径内有受益者缺血就由女仆原地施放；只作用于施法者的只看女仆自己。
+     */
     @Nullable
-    private static LivingEntity chooseRecipient(EntityMaid maid, Holder<Spell> entry, String spellId) {
+    private static LivingEntity chooseWounded(EntityMaid maid, Holder<Spell> entry) {
         Spell.Target.Type targetType = entry.value().target.type;
-        if (targetType != Spell.Target.Type.CASTER && SpellWhiteListApi.canTargetOwner(maid, spellId)) {
-            LivingEntity owner = maid.getOwner();
-            if (owner != null && owner.isAlive() && owner.level() == maid.level()) {
-                double reach = reach(maid, entry);
-                if (maid.distanceToSqr(owner) <= reach * reach && maid.hasLineOfSight(owner)
-                        && allowsHelping(entry.value(), maid, owner)) {
-                    return owner;
-                }
+        boolean aimed = targetType == Spell.Target.Type.AIM || targetType == Spell.Target.Type.BEAM;
+        LivingEntity mostWounded = null;
+        float highestRatio = 0;
+        for (LivingEntity candidate : beneficiaries(maid)) {
+            boolean reachable = candidate == maid
+                    ? targetType != Spell.Target.Type.BEAM
+                    : targetType != Spell.Target.Type.CASTER && canHelp(maid, entry, candidate, aimed);
+            if (!reachable) {
+                continue;
+            }
+            float ratio = missingHealthRatio(candidate);
+            if (ratio > highestRatio) {
+                highestRatio = ratio;
+                mostWounded = candidate;
+            }
+        }
+        return mostWounded == null || aimed ? mostWounded : maid;
+    }
+
+    /** 增益法术的施法对象：指向型与光束给够得着的主人，够不着时指向型给女仆自己、光束不施放；其余类型由女仆原地施放 */
+    @Nullable
+    private static LivingEntity chooseRecipient(EntityMaid maid, Holder<Spell> entry) {
+        Spell.Target.Type targetType = entry.value().target.type;
+        if (targetType != Spell.Target.Type.AIM && targetType != Spell.Target.Type.BEAM) {
+            return maid;
+        }
+        for (LivingEntity candidate : beneficiaries(maid)) {
+            if (candidate != maid && canHelp(maid, entry, candidate, true)) {
+                return candidate;
             }
         }
         return targetType == Spell.Target.Type.BEAM ? null : maid;

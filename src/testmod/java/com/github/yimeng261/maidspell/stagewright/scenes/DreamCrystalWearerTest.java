@@ -56,6 +56,7 @@ class DreamCrystalWearerTest {
         });
         ctx.ticks(REFRESH_WAIT * 2);
         ctx.run(() -> {
+            Maids.clearEffects(maid);
             ctx.check(maid.getMaxHealth()).as("生命上限").isCloseTo(base[0] * 1.5, 1e-3);
             // 同场景里别的戴水晶女仆的范围强化也加攻速，只核对水晶自己的修饰符
             AttributeModifier speed = maid.getAttribute(Attributes.ATTACK_SPEED).getModifier(SPEED_MODIFIER);

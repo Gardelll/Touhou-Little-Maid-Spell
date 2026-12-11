@@ -17,6 +17,15 @@ public final class Maids {
     private Maids() {
     }
 
+    /**
+     * 清掉效果与伤害吸收。梦云水晶定时发的随机正面效果里有挡下整次伤害、抵掉伤害和改生命上限的，
+     * 抽没抽到、抽到哪个都不固定，出手或量生命上限前先清掉。
+     */
+    public static void clearEffects(EntityMaid maid) {
+        maid.removeAllEffects();
+        maid.setAbsorptionAmount(0);
+    }
+
     /** 先把生命压到 0.5，再施加绕过原版无敌的大伤害；饰品免疫或复活仍会生效。 */
     public static void kill(EntityMaid maid) {
         Actors.setMaidHealth(maid, 0.5F);

@@ -258,11 +258,13 @@ class BaubleRuntimeTest {
         UUID id = maid.getUUID();
         ctx.ticks(2);
         ctx.run(() -> {
+            Maids.clearEffects(maid);
             buildRuntimeState(maid, zombie);
             ctx.record("before", state(id));
         });
         awaitSoulBookInterval(ctx, maid);
         ctx.run(() -> {
+            Maids.clearEffects(maid);
             Maids.kill(maid);
             ctx.check(maid.isAlive()).as("梦云水晶救下女仆").isTrue();
             ctx.check(maid.getHealth()).as("复活恢复满血").isCloseTo(maid.getMaxHealth(), 1e-3f);

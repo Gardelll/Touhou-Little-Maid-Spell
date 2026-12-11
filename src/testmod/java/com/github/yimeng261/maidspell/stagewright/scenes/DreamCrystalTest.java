@@ -322,9 +322,7 @@ class DreamCrystalTest {
             ctx.check(crystal.has(MaidSpellDataComponents.DREAM_CRYSTAL_INVULNERABLE_UNTIL.get())).as("到期后仍留着截止时间").isFalse();
             Actors.setMaidHealth(maid, maid.getMaxHealth());
             maid.invulnerableTime = 0;
-            // 梦云水晶定时给的随机正面效果里有伤害吸收与抗性提升，会把这一击抵掉
-            maid.removeAllEffects();
-            maid.setAbsorptionAmount(0);
+            Maids.clearEffects(maid);
             maid.hurtServer((net.minecraft.server.level.ServerLevel) maid.level(), maid.damageSources().mobAttack(Actors.spawn(ctx, "minecraft:zombie", 0, 0, 3, true)), 4);
             ctx.check(maid.getHealth() + maid.getAbsorptionAmount()).as("无敌到期后受伤（生命与伤害吸收之和）").isLessThan(maid.getMaxHealth());
         });
@@ -377,6 +375,7 @@ class DreamCrystalTest {
         ctx.run(() -> {
             crystal.set(MaidSpellDataComponents.DREAM_CRYSTAL_REVIVE_CLOCK_VERSION.get(), 1);
             crystal.set(MaidSpellDataComponents.DREAM_CRYSTAL_REVIVE_TIMESTAMPS.get(), Collections.nCopies(10, now(ctx) - 5));
+            Maids.clearEffects(maid);
             Maids.kill(maid);
             ctx.check(maid.isAlive()).as("近期已复活 10 次后致死，女仆存活").isFalse();
         });

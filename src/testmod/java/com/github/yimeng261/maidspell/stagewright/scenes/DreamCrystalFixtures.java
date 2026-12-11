@@ -34,6 +34,7 @@ final class DreamCrystalFixtures {
         ctx.ticks(2);
         ctx.run(() -> {
             long at = now(ctx);
+            Maids.clearEffects(maid);
             Maids.kill(maid);
             ctx.check(maid.isAlive()).as("第一次致死后女仆存活").isTrue();
             ctx.check(maid.getHealth()).as("复活后生命").isCloseTo(maid.getMaxHealth(), 1e-3);

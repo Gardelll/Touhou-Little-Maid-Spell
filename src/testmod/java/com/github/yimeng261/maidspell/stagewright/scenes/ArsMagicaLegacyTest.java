@@ -14,6 +14,7 @@ import com.github.yimeng261.maidspell.api.MaidSpellHooks;
 import com.github.yimeng261.maidspell.compat.MaidSpellAllyResolver;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge.MaidSpell;
+import com.github.yimeng261.maidspell.compat.arsmagicalegacy.MaidBeamSync;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import com.github.yimeng261.maidspell.spell.providers.ArsMagicaLegacyProvider;
 import com.electronwill.nightconfig.core.CommentedConfig;
@@ -31,6 +32,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
@@ -49,7 +51,7 @@ import java.util.UUID;
 
 /**
  * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却与黑名单、不伤主人一方、不改方块、
- * 持续型法术的开始与结束。
+ * 持续型法术的开始与结束及其同步给客户端的光束状态。
  * 法术用代码拼出来，最简单的三种：法术弹加魔法伤害、光束加魔法伤害、带范围与点燃的法术弹。
  */
 @DisplayName("Ars Magica: Legacy 适配器")
@@ -389,6 +391,12 @@ class ArsMagicaLegacyTest {
         });
         ctx.await(20, "光束打伤铁傀儡", () -> golem.getHealth() < golem.getMaxHealth());
         ctx.check(ctx.get(() -> provider.isCasting(maid))).as("打伤铁傀儡后女仆仍在施法").isTrue();
+        ctx.run(() -> {
+            MaidBeamSync.Beam beam = MaidBeamSync.current(maid);
+            ctx.check(beam != null).as("施法期间女仆带着同步给客户端的光束状态").isTrue();
+            ctx.check(beam.targetIds()).as("光束指向的实体").isEqualTo(List.of(golem.getId()));
+            ctx.check(beam.color()).as("没设颜色的法术的光束颜色（不透明白色）").isEqualTo(0xffffffff);
+        });
         ctx.await(cap + 20, "光束到时长上限后结束", () -> !provider.isCasting(maid));
         ctx.run(() -> {
             int lasted = ctx.tick() - started;
@@ -401,6 +409,7 @@ class ArsMagicaLegacyTest {
             int expected = ArsMagicaLegacyProvider.cooldownTicks(25, cap);
             ctx.check(expected).as("每刻法力消耗 25、持续 3 秒的光束的冷却").isEqualTo(75);
             ctx.check(MaidSpellHooks.getCooldownRemaining(maid, MOD, ArsMagicaFixtures.BEAM_ID)).as("光束结束后的冷却").isBetween(expected - 3, expected);
+            ctx.check(MaidBeamSync.current(maid) == null).as("光束结束后同步状态已清空").isTrue();
         });
     }
 
@@ -423,9 +432,27 @@ class ArsMagicaLegacyTest {
         ctx.await(30, "僵尸被光束打死", () -> !zombie.isAlive());
         ctx.await(5, "目标死亡后施法结束", () -> !provider.isCasting(maid));
         ctx.run(() -> {
+            ctx.check(MaidBeamSync.current(maid) == null).as("目标死亡后光束的同步状态已清空").isTrue();
             ctx.record("continuousTicks", ctx.tick() - started);
             ctx.check(ctx.tick() - started).as("目标死亡时光束已持续的刻数").isLessThan(ArsMagicaLegacyProvider.MAX_CONTINUOUS_TICKS / 2);
             ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, ArsMagicaFixtures.BEAM_ID)).as("提前结束的光束进入冷却").isTrue();
+        });
+    }
+
+    @DisplayName("光束施放途中女仆的法术物品被拿走，施法随即结束，光束的同步状态清空")
+    @Test
+    void continuousStopsWhenItemRemoved(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = SpellFixtures.provider(ctx, MOD);
+        Mob golem = ctx.get(() -> Actors.spawn(ctx, "minecraft:iron_golem", 0, 0, 5, true));
+        EntityMaid maid = caster(ctx, provider, ArsMagicaFixtures.spellItem(ArsMagicaFixtures.beam()));
+        ctx.run(() -> castAt(provider, maid, golem));
+        ctx.await(20, "施法期间女仆带着光束的同步状态", () -> MaidBeamSync.current(maid) != null);
+        ctx.run(() -> maid.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY));
+        ctx.await(10, "法术物品被拿走后施法结束", () -> !provider.isCasting(maid));
+        ctx.run(() -> {
+            ctx.check(MaidBeamSync.current(maid) == null).as("法术物品被拿走后光束的同步状态已清空").isTrue();
+            ctx.check(golem.isAlive()).as("铁傀儡还活着（施法不是因目标死亡结束的）").isTrue();
         });
     }
 

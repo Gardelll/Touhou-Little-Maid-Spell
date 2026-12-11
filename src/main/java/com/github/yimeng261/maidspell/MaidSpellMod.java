@@ -2,6 +2,7 @@ package com.github.yimeng261.maidspell;
 
 import com.github.yimeng261.maidspell.client.EnderPocketClientConfig;
 import com.github.yimeng261.maidspell.compat.curios.CuriosCompat;
+import com.github.yimeng261.maidspell.compat.arsmagicalegacy.MaidBeamSync;
 import com.github.yimeng261.maidspell.compat.spell_engine.MaidCastProcessSync;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidLegacyModelPackCleaner;
 import com.github.yimeng261.maidspell.compat.touhou_little_maid.TouhouLittleMaidModelPackInstaller;
@@ -80,6 +81,7 @@ public class MaidSpellMod {
         MaidSpellParticles.PARTICLES.register(modEventBus);
         CuriosCompat.init();
         MaidCastProcessSync.register(modEventBus);
+        MaidBeamSync.register(modEventBus);
         // 注册自定义结构
         MaidSpellStructures.STRUCTURE_TYPES.register(modEventBus);
         MaidSpellStructurePlacements.STRUCTURE_PLACEMENTS.register(modEventBus);

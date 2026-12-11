@@ -11,6 +11,7 @@ import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellComponent;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellHelper;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellModifier;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellPart;
+import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellShapeGroup;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMAttachments;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMDataComponents;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMSpells;
@@ -19,6 +20,8 @@ import at.minecraftschurli.mods.arsmagicalegacy.item.SpellBookItem;
 import at.minecraftschurli.mods.arsmagicalegacy.item.SpellItem;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.component.Effect;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.component.Heal;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Beam;
+import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Chain;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Projectile;
 import at.minecraftschurli.mods.arsmagicalegacy.spell.shape.Touch;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -183,6 +186,32 @@ public final class ArsMagicaLegacyBridge {
         }
         playCastSound(spell, level, maid);
         return true;
+    }
+
+    /**
+     * 持续施放这个法术时该画的光束：只有光束与锁链两种形状有，其余形状返回 null。
+     * 颜色的取法与 Ars Magica 画玩家的光束时相同；锁链顺次跳到的实体按它施法时的规则算出。
+     */
+    @Nullable
+    public static MaidBeamSync.Beam beam(MaidSpell maidSpell, EntityMaid maid, LivingEntity target) {
+        Spell spell = maidSpell.spell();
+        SpellShapeGroup shapeGroup = spell.currentShapeGroup();
+        PrimarySpellShape shape = shapeGroup.primaryShape();
+        boolean chain = shape instanceof Chain;
+        if (!chain && !(shape instanceof Beam)) {
+            return null;
+        }
+        List<SpellModifier> modifiers = shapeGroup.primaryModifiers();
+        int color = 0xff000000 | ArsMagicaApi.spellHelper().getColor(modifiers, spell, spell.activeShapeGroup());
+        List<Integer> targetIds = new ArrayList<>();
+        targetIds.add(target.getId());
+        if (chain) {
+            SpellCastContext context = new SpellCastContext(spell, maid.level(), maid, false, false, maidSpell.statMultiplier());
+            for (Entity linked : Chain.getEntities(target, modifiers, context, maid)) {
+                targetIds.add(linked.getId());
+            }
+        }
+        return new MaidBeamSync.Beam(color, targetIds);
     }
 
     private static void playCastSound(Spell spell, Level level, EntityMaid maid) {

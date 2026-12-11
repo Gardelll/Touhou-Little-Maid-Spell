@@ -6,6 +6,7 @@ import com.github.yimeng261.maidspell.api.ISpellBookProvider;
 import com.github.yimeng261.maidspell.api.MaidSpellHooks;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge;
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge.MaidSpell;
+import com.github.yimeng261.maidspell.compat.arsmagicalegacy.MaidBeamSync;
 import com.github.yimeng261.maidspell.spell.data.MaidArsMagicaSpellData;
 import com.github.yimeng261.maidspell.utils.IdMatcher;
 import net.minecraft.util.Mth;
@@ -104,6 +105,8 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
         if (data.getContinuousTicks() == 0) {
             MaidSpellHooks.onSpellCast(maid, MOD_ID, spell.spellId(), target);
         }
+        // 锁链跳到的实体逐刻在变，每刻重算；内容没变时不会重发
+        MaidBeamSync.declare(maid, ArsMagicaLegacyBridge.beam(spell, maid, target));
         data.countContinuousTick();
         if (data.getContinuousTicks() >= MAX_CONTINUOUS_TICKS) {
             stopCasting(maid);
@@ -112,6 +115,7 @@ public class ArsMagicaLegacyProvider extends ISpellBookProvider<MaidArsMagicaSpe
 
     @Override
     public void stopCasting(EntityMaid maid) {
+        MaidBeamSync.declare(maid, null);
         MaidArsMagicaSpellData data = getExistingData(maid);
         if (data == null || !data.isCasting()) {
             return;

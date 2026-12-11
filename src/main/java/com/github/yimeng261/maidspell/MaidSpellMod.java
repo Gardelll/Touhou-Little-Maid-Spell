@@ -23,7 +23,6 @@ import com.github.yimeng261.maidspell.network.NetworkHandler;
 import com.github.yimeng261.maidspell.particle.MaidSpellParticles;
 import com.github.yimeng261.maidspell.block.MaidSpellBlocks;
 import com.github.yimeng261.maidspell.block.entity.MaidSpellBlockEntities;
-import com.github.yimeng261.maidspell.crafting.MaidSpellIngredientTypes;
 import com.github.yimeng261.maidspell.dimension.RetreatTickets;
 import com.github.yimeng261.maidspell.entity.MaidSpellEntities;
 import com.github.yimeng261.maidspell.loot.OptionalModLootItem;
@@ -86,7 +85,6 @@ public class MaidSpellMod {
         MaidSpellStructurePlacements.STRUCTURE_PLACEMENTS.register(modEventBus);
         MaidSpellStructurePieceTypes.STRUCTURE_PIECE_TYPES.register(modEventBus);
         MaidSpellPoolElementTypes.POOL_ELEMENT_TYPES.register(modEventBus);
-        MaidSpellIngredientTypes.INGREDIENT_TYPES.register(modEventBus);
         OptionalModLootItem.TYPES.register(modEventBus);
 
         // 配置文件按功能放进 config/<modid>/ 目录；旧的根目录配置先迁移，再注册新配置

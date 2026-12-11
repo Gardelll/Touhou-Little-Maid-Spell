@@ -13,8 +13,8 @@ import java.util.stream.Stream;
 final class ConfigBaubles {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     /**
-     * 白名单按模组放行；Wizards 与 Ars Magica: Legacy 各有一个副作用未定的正面效果（奥术唤起、飞行），
-     * 这两个模组改为逐个列出，不整命名空间放行。
+     * 白名单按模组放行；Wizards 与 Ars Magica: Legacy 各有默认拉黑的正面效果，
+     * 这两个模组只逐个列出放行的效果，不整命名空间放行。
      */
     private static final List<String> DEFAULT_WHITELIST = List.of(
             "regex:minecraft:.*", "regex:goety:.*", "regex:irons_spellbooks:.*",
@@ -35,17 +35,24 @@ final class ConfigBaubles {
             "goety:rampage", "goety:shadow_walk", "goety:fiery_aura", "goety:frosty_aura",
             "minecraft:invisibility", "irons_spellbooks:true_invisibility", "goety:explosive");
     private static final String LEGACY_DREAM_CRYSTAL_EXTRA = "irons_spellbooks:thunderstorm";
-    /** 归类为正面、但会定身、改重力或体型、到期传送、放置方块的效果，随机给到女仆或主人身上是添乱。 */
-    private static final List<String> SPELL_MOD_BLACKLIST = List.of(
+    /** 迁移版本 3 的黑名单默认值在旧内容后多出的六项；条目与顺序同样不能动。 */
+    private static final List<String> VERSION_THREE_SPELL_MOD_BLACKLIST = List.of(
             "wizards:frost_shield", "paladins:levitate",
             "arsmagicalegacy:entangle", "arsmagicalegacy:temporal_anchor",
             "arsmagicalegacy:illumination", "arsmagicalegacy:shrink");
+    /**
+     * 归类为正面、但随机给到女仆或主人身上是添乱的效果：定身、改重力或体型、到期传送、放置方块，
+     * 以及加重所受伤害的奥术唤起与只对玩家起作用的飞行。
+     */
+    private static final List<String> SPELL_MOD_BLACKLIST = Stream.concat(
+            VERSION_THREE_SPELL_MOD_BLACKLIST.stream(),
+            Stream.of("wizards:arcane_evocation", "arsmagicalegacy:flight")).toList();
     private static final List<String> DEFAULT_BLACKLIST = Stream.concat(
             LEGACY_BLACKLIST.stream(), SPELL_MOD_BLACKLIST.stream()).toList();
     private static final List<String> DREAM_CRYSTAL_DEFAULT_BLACKLIST = Stream.of(
             LEGACY_BLACKLIST.stream(), Stream.of(LEGACY_DREAM_CRYSTAL_EXTRA), SPELL_MOD_BLACKLIST.stream())
             .flatMap(entries -> entries).toList();
-    private static final int DREAM_CRYSTAL_BLACKLIST_VERSION = 3;
+    private static final int DREAM_CRYSTAL_BLACKLIST_VERSION = 4;
 
     private static final ModConfigSpec.DoubleValue SILVER_CERCIS_TRUE_DAMAGE_MULTIPLIER;
     private static final ModConfigSpec.DoubleValue SPRING_RING_MAX_DAMAGE_BONUS;
@@ -339,8 +346,6 @@ final class ConfigBaubles {
 
     /**
      * 已有的 TOML 不会跟随默认值更新，这里只把与已知旧默认值完全相同的黑名单改写为当前默认，玩家自定义过的保持不动。
-     * 版本 0 的旧默认是 LEGACY_BLACKLIST 去掉末项 goety:explosive；版本 1 两份名单的旧默认都是 LEGACY_BLACKLIST；
-     * 版本 2 梦云水晶的旧默认多一项雷暴。
      */
     private static void migrateRandomEffectBlacklists() {
         int version = DREAM_CRYSTAL_EFFECT_BLACKLIST_MIGRATION_VERSION.get();
@@ -348,22 +353,32 @@ final class ConfigBaubles {
             return;
         }
 
-        List<String> versionZeroDefaults = LEGACY_BLACKLIST.subList(0, LEGACY_BLACKLIST.size() - 1);
-        List<String> versionTwoCrystalDefaults = Stream.concat(
-                LEGACY_BLACKLIST.stream(), Stream.of(LEGACY_DREAM_CRYSTAL_EXTRA)).toList();
-        List<? extends String> fragrant = FRAGRANT_INGENUITY_EFFECT_BLACKLIST.get();
-        if (fragrant.equals(LEGACY_BLACKLIST) || (version == 0 && fragrant.equals(versionZeroDefaults))) {
+        if (isUntouchedBlacklist(FRAGRANT_INGENUITY_EFFECT_BLACKLIST.get(), version, false)) {
             FRAGRANT_INGENUITY_EFFECT_BLACKLIST.set(new ArrayList<>(DEFAULT_BLACKLIST));
         }
-        List<? extends String> crystal = DREAM_CRYSTAL_EFFECT_BLACKLIST.get();
-        // 版本 2 的名单若等于不含雷暴的旧默认，是玩家自己删掉了雷暴，不算没改过
-        if (crystal.equals(versionTwoCrystalDefaults)
-                || (version < 2 && crystal.equals(LEGACY_BLACKLIST))
-                || (version == 0 && crystal.equals(versionZeroDefaults))) {
+        if (isUntouchedBlacklist(DREAM_CRYSTAL_EFFECT_BLACKLIST.get(), version, true)) {
             DREAM_CRYSTAL_EFFECT_BLACKLIST.set(new ArrayList<>(DREAM_CRYSTAL_DEFAULT_BLACKLIST));
         }
 
         DREAM_CRYSTAL_EFFECT_BLACKLIST_MIGRATION_VERSION.set(DREAM_CRYSTAL_BLACKLIST_VERSION);
         SPEC.save();
+    }
+
+    /**
+     * 名单是否与某个迁移版本的默认值逐项相同。版本 0 的默认是 LEGACY_BLACKLIST 去掉末项 goety:explosive；
+     * 版本 1 两份都是 LEGACY_BLACKLIST；版本 2 梦云水晶多一项雷暴；版本 3 两份各再多六项。
+     * 名单等于比自己版本更早的默认值时，是玩家自己删掉了后加的条目，不算没改过。
+     */
+    private static boolean isUntouchedBlacklist(List<? extends String> current, int version, boolean dreamCrystal) {
+        List<String> versionTwoDefaults = dreamCrystal
+                ? Stream.concat(LEGACY_BLACKLIST.stream(), Stream.of(LEGACY_DREAM_CRYSTAL_EXTRA)).toList()
+                : LEGACY_BLACKLIST;
+        List<String> versionThreeDefaults = Stream.concat(
+                versionTwoDefaults.stream(), VERSION_THREE_SPELL_MOD_BLACKLIST.stream()).toList();
+        boolean beforeThunderstorm = version < 2 || !dreamCrystal;
+        return (version == 0 && current.equals(LEGACY_BLACKLIST.subList(0, LEGACY_BLACKLIST.size() - 1)))
+                || (version < 3 && beforeThunderstorm && current.equals(LEGACY_BLACKLIST))
+                || (version < 3 && current.equals(versionTwoDefaults))
+                || current.equals(versionThreeDefaults);
     }
 }

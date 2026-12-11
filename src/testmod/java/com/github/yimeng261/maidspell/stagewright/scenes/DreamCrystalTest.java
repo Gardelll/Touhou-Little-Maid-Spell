@@ -190,23 +190,16 @@ class DreamCrystalTest {
 
     // ---- 随机正面效果的默认名单 ----
 
-    /** 法术模组注册的正面效果里，副作用还没定论的两个：默认既不放行也不拉黑。 */
-    private static final Set<String> UNDECIDED_EFFECTS = Set.of("wizards:arcane_evocation", "arsmagicalegacy:flight");
     private static final Set<String> SPELL_MOD_NAMESPACES = Set.of(
             "spell_engine", "spell_power", "wizards", "paladins", "arsmagicalegacy");
 
-    /** Spell Engine 系列与 Ars Magica: Legacy 实际注册的每个正面效果都已归类：进随机池、在黑名单里，或在未定的两个里。 */
+    /** Spell Engine 系列与 Ars Magica: Legacy 实际注册的每个正面效果都已归类：进随机池，或在黑名单里。 */
     @DisplayName("默认名单覆盖 Spell Engine 系列与 Ars Magica: Legacy 注册的全部正面效果，添乱的效果不进随机池")
     @Test
     void defaultEffectListsCoverSpellMods(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> {
-            Class<?> config;
-            try {
-                config = Class.forName("com.github.yimeng261.maidspell.ConfigBaubles");
-            } catch (ClassNotFoundException e) {
-                throw new IllegalStateException("找不到饰品配置类", e);
-            }
+            Class<?> config = baublesConfig();
             List<String> crystalBlacklist = Reflect.field(null, config, "DREAM_CRYSTAL_DEFAULT_BLACKLIST");
             List<String> fragrantBlacklist = Reflect.field(null, config, "DEFAULT_BLACKLIST");
             List<String> added = Reflect.field(null, config, "SPELL_MOD_BLACKLIST");
@@ -227,7 +220,7 @@ class DreamCrystalTest {
                     blocked.add(id);
                 } else if (whitelist.matches(id)) {
                     pool.add(id);
-                } else if (!UNDECIDED_EFFECTS.contains(id)) {
+                } else {
                     unclassified.add(id);
                 }
             }
@@ -236,13 +229,72 @@ class DreamCrystalTest {
             ctx.check(unclassified).as("没有归类的正面效果").isEmpty();
             ctx.check(blocked).as("被黑名单挡下的正面效果").isEqualTo(new TreeSet<>(added));
             ctx.check(fragrantBlacklist.containsAll(added)).as("馥郁巧思的默认黑名单含这一批").isTrue();
-            ctx.check(beneficial.containsAll(UNDECIDED_EFFECTS)).as("未定的两个效果确有注册且归类为正面").isTrue();
+            ctx.check(blocked).as("奥术唤起与飞行被黑名单挡下").contains("wizards:arcane_evocation", "arsmagicalegacy:flight");
+            IdMatcher fragrant = IdMatcher.from(fragrantBlacklist);
+            ctx.check(fragrant.matches("wizards:arcane_evocation") && fragrant.matches("arsmagicalegacy:flight"))
+                    .as("馥郁巧思的默认黑名单挡下奥术唤起与飞行").isTrue();
+            ctx.check(blacklist.matches("spell_engine:energy") || blacklist.matches("paladins:blessed_strikes"))
+                    .as("两个发光标记效果被拉黑").isFalse();
             ctx.check(pool).as("随机池").contains("spell_power:haste", "spell_power:critical_chance",
                     "wizards:arcane_charge", "paladins:divine_protection", "paladins:battle_banner",
                     "paladins:priest_absorption", "arsmagicalegacy:reflect", "arsmagicalegacy:swift_swim");
             ctx.check(crystalBlacklist.contains("irons_spellbooks:thunderstorm") && crystalBlacklist.contains("goety:explosive")
                     && fragrantBlacklist.contains("minecraft:invisibility")).as("旧条目仍在").isTrue();
         });
+    }
+
+    /** 各迁移版本下与当时默认值逐项相同的黑名单算没改过；删掉过后加条目的、自己加过条目的都算改过。 */
+    @DisplayName("黑名单迁移认得出各版本未改动过的默认值，改动过的名单不动")
+    @Test
+    void blacklistMigrationRecognisesUntouchedDefaults(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> {
+            Class<?> config = baublesConfig();
+            List<String> legacy = Reflect.field(null, config, "LEGACY_BLACKLIST");
+            List<String> versionThreeAdded = Reflect.field(null, config, "VERSION_THREE_SPELL_MOD_BLACKLIST");
+            List<String> current = Reflect.field(null, config, "SPELL_MOD_BLACKLIST");
+            int currentVersion = Reflect.<Integer>field(null, config, "DREAM_CRYSTAL_BLACKLIST_VERSION");
+            List<String> versionZero = legacy.subList(0, legacy.size() - 1);
+            List<String> withThunderstorm = joined(legacy, List.of("irons_spellbooks:thunderstorm"));
+            List<String> versionThreeFragrant = joined(legacy, versionThreeAdded);
+            List<String> versionThreeCrystal = joined(withThunderstorm, versionThreeAdded);
+
+            ctx.check(currentVersion).as("当前迁移版本").isEqualTo(4);
+            ctx.check(current).as("当前默认值在版本 3 的六项后追加两项").isEqualTo(
+                    joined(versionThreeAdded, List.of("wizards:arcane_evocation", "arsmagicalegacy:flight")));
+
+            ctx.check(untouched(config, versionZero, 0, false) && untouched(config, versionZero, 0, true)).as("版本 0 的默认值").isTrue();
+            ctx.check(untouched(config, legacy, 1, false) && untouched(config, legacy, 1, true)).as("版本 1 的默认值").isTrue();
+            ctx.check(untouched(config, legacy, 2, false) && untouched(config, withThunderstorm, 2, true)).as("版本 2 的默认值").isTrue();
+            ctx.check(untouched(config, versionThreeFragrant, 3, false) && untouched(config, versionThreeCrystal, 3, true))
+                    .as("版本 3 的默认值").isTrue();
+
+            ctx.check(untouched(config, legacy, 2, true)).as("版本 2 的梦云水晶名单删掉了雷暴").isFalse();
+            ctx.check(untouched(config, legacy, 3, false) || untouched(config, withThunderstorm, 3, true))
+                    .as("版本 3 的名单删掉了六项").isFalse();
+            ctx.check(untouched(config, versionZero, 1, false)).as("版本 1 的名单删掉了 goety:explosive").isFalse();
+            ctx.check(untouched(config, joined(versionThreeFragrant, List.of("minecraft:speed")), 3, false))
+                    .as("版本 3 的名单自己加过条目").isFalse();
+        });
+    }
+
+    private static Class<?> baublesConfig() {
+        try {
+            return Class.forName("com.github.yimeng261.maidspell.ConfigBaubles");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("找不到饰品配置类", e);
+        }
+    }
+
+    private static boolean untouched(Class<?> config, List<String> blacklist, int version, boolean dreamCrystal) {
+        return Reflect.<Boolean>call(null, config, "isUntouchedBlacklist",
+                new Class<?>[]{List.class, int.class, boolean.class}, blacklist, version, dreamCrystal);
+    }
+
+    private static List<String> joined(List<String> head, List<String> tail) {
+        List<String> out = new ArrayList<>(head);
+        out.addAll(tail);
+        return out;
     }
 
     // ---- 复活 ----

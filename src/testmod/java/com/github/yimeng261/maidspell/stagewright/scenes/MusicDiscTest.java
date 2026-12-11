@@ -9,17 +9,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 
 /**
- * 星海与 Vivaldi 两张音乐唱片：物品属性、jukebox_song 数据、唱片标签、创造栏、三种语言文本、
+ * Vivaldi 音乐唱片：物品属性、jukebox_song 数据、唱片标签、创造栏、三种语言文本、
  * 曲目时长与音频实际时长一致、放进唱片机能播放且比较器读数为 15。
  */
 @Scene("tlms")
-@DisplayName("音乐唱片：星海与 Vivaldi")
+@DisplayName("音乐唱片：Vivaldi")
 class MusicDiscTest {
     @DisplayName("唱片物品属性、曲目数据、唱片标签与三种语言文本都正确")
     @Test
     void itemsAndSongs(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> MusicDiscFixtures.itemsAndSongs(ctx));
+    }
+
+    @DisplayName("「星途终岸」唱片与它的曲目都不注册，语言条目保留")
+    @Test
+    void stellarEndshoreDiscAbsent(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> MusicDiscFixtures.stellarEndshoreDiscAbsent(ctx));
     }
 
     @DisplayName("曲目时长与音频文件实际时长相差不到 0.1 秒")

@@ -9,6 +9,7 @@ import com.github.yimeng261.maidspell.stagewright.support.Stage;
 import com.github.yimeng261.maidspell.stagewright.support.Lang;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -36,7 +37,7 @@ import java.util.Optional;
 import static com.github.yimeng261.maidspell.stagewright.support.Checks.NS;
 
 /**
- * 星海与 Vivaldi 两张音乐唱片的检查内容，完整模组组合与只装车万女仆的组合共用。
+ * Vivaldi 音乐唱片的检查内容，完整模组组合与只装车万女仆的组合共用。
  * <p>唱片不依赖任何可选模组，这个类只引用原版与本模组的通用类。
  */
 final class MusicDiscFixtures {
@@ -44,8 +45,6 @@ final class MusicDiscFixtures {
     }
 
     private static final List<Disc> DISCS = List.of(
-            new Disc("music_disc_stellar_endshore", "stellar_endshore", 185.15F, 3703,
-                    "music.starfall_endshore", "starfall_endshore_bgm"),
             new Disc("music_disc_concerto_no_10_b_minor", "concerto_no_10_b_minor", 211.35F, 4227,
                     "music.stellar_witch", "stellar_witch"));
 
@@ -101,6 +100,22 @@ final class MusicDiscFixtures {
                 ctx.check(lang.containsKey("item." + MaidSpellMod.MOD_ID + "." + disc.item())).as(code + " 有物品名 " + disc.item()).isTrue();
                 ctx.check(lang.containsKey("jukebox_song." + MaidSpellMod.MOD_ID + "." + disc.song())).as(code + " 有曲目名 " + disc.song()).isTrue();
             }
+        }
+    }
+
+    /** 「星途终岸」唱片不注册，曲目也不登记；物品名与曲目名的语言条目仍保留。 */
+    static void stellarEndshoreDiscAbsent(Stage ctx) {
+        Identifier disc = Identifier.parse(NS + "music_disc_stellar_endshore");
+        ctx.check(BuiltInRegistries.ITEM.containsKey(disc)).as(disc + " 已注册").isFalse();
+        Identifier song = Identifier.parse(NS + "stellar_endshore");
+        ctx.check(ctx.server().registryAccess().lookupOrThrow(Registries.JUKEBOX_SONG).containsKey(song))
+                .as("曲目 " + song + " 已登记").isFalse();
+        for (String code : List.of("zh_cn", "en_us", "ja_jp")) {
+            Map<String, String> lang = Lang.read(code);
+            ctx.check(lang.containsKey("item." + MaidSpellMod.MOD_ID + ".music_disc_stellar_endshore"))
+                    .as(code + " 保留物品名").isTrue();
+            ctx.check(lang.containsKey("jukebox_song." + MaidSpellMod.MOD_ID + ".stellar_endshore"))
+                    .as(code + " 保留曲目名").isTrue();
         }
     }
 

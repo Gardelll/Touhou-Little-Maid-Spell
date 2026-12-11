@@ -87,9 +87,7 @@ public class MaidSpellItems {
     // 观星罗盘：在末地指向星途终岸
     public static final DeferredItem<Item> STARWATCH_COMPASS = ITEMS.register("starwatch_compass", StarwatchCompassItem::new);
 
-    // 星途终岸与星之魔女战斗曲的音乐唱片，曲目由 jukebox_song 数据定义。
-    public static final DeferredItem<Item> MUSIC_DISC_STELLAR_ENDSHORE =
-        ITEMS.register("music_disc_stellar_endshore", id -> new Item(musicDiscProperties(id, "stellar_endshore")));
+    // 星之魔女战斗曲的音乐唱片，曲目由 jukebox_song 数据定义。
     public static final DeferredItem<Item> MUSIC_DISC_CONCERTO_NO_10_B_MINOR =
         ITEMS.register("music_disc_concerto_no_10_b_minor", id -> new Item(musicDiscProperties(id, "concerto_no_10_b_minor")));
 

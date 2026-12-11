@@ -69,6 +69,10 @@ class StructureTest {
     private record SingleTemplate(String template, String structure, boolean maid) {
     }
 
+    /** 本模组不再注册的物品；模板里已经不引用它们。 */
+    private static final List<String> UNREGISTERED_OWN_ITEMS = List.of("blue_note", "arc_cross", "star_meteorite",
+            "ritual_hilt", "star_witch_hat", "nebula_core", "music_disc_stellar_endshore");
+
     private static final List<String> VILLAGE_BIOMES = List.of("desert", "plains", "savanna", "snowy", "taiga");
 
     private static final String VILLAGE = Checks.NS + "enchantress_footsteps/village/";
@@ -480,6 +484,21 @@ class StructureTest {
     void templatesUseOnlyRegisteredItems(Game game, Plot plot, TestReporter reporter) {
         Stage ctx = Stage.sky(game, plot, reporter);
         ctx.run(() -> onlyRegisteredItems(ctx));
+    }
+
+    @DisplayName("本模组不再注册的实体与物品都不在注册表里")
+    @Test
+    void withdrawnContentStaysUnregistered(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> {
+            // 结构比对按这份名单把实体从预期里去掉；哪个实体重新注册了，名单要跟着收回
+            for (String entity : WorldExtract.UNREGISTERED_OWN_ENTITIES) {
+                ctx.check(BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse(entity))).as(entity + " 已注册").isFalse();
+            }
+            for (String item : UNREGISTERED_OWN_ITEMS) {
+                ctx.check(BuiltInRegistries.ITEM.containsKey(Identifier.parse(Checks.NS + item))).as(item + " 已注册").isFalse();
+            }
+        });
     }
 
     /** 放置 NS + path 结构，依次检查各类内容。 */

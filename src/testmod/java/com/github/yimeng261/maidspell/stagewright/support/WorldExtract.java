@@ -2,7 +2,6 @@ package com.github.yimeng261.maidspell.stagewright.support;
 
 import com.github.yimeng261.maidspell.stagewright.data.StructureSnapshots;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -57,10 +56,15 @@ public final class WorldExtract {
     }
 
     /**
-     * 没有本游戏版本的旧联动模组：模板文件里还留着它们的方块、物品与实体，放置时按设计被跳过（方块变成空气），不算缺失。
+     * 已删除联动的旧模组：模板文件与快照里还留着它们的方块、物品、实体与效果，放置时按设计被跳过（方块变成空气），不算缺失。
      */
-    private static final Set<String> LEGACY_INTEGRATION_MODS = Set.of("irons_spellbooks", "goety", "farmersdelight",
+    private static final Set<String> REMOVED_INTEGRATION_MODS = Set.of("irons_spellbooks", "goety", "farmersdelight",
             "youkaishomecoming", "youkaisfeasts");
+
+    /** 本模组不再注册的实体：模板文件与快照里还留着，放置时按设计被跳过。 */
+    public static final Set<String> UNREGISTERED_OWN_ENTITIES = Set.of(Checks.NS + "astro_mancer",
+            Checks.NS + "corrupted_knight", Checks.NS + "elf_templar", Checks.NS + "holy_construct",
+            Checks.NS + "shadow_assassin", Checks.NS + "stellar_witch");
 
     /** 快照里的女仆床是不分颜色的一种方块，现在按颜色拆成了多种；比对时只看有没有床，颜色不比。 */
     private static final String MAID_BED = "touhou_little_maid:maid_bed";
@@ -86,7 +90,15 @@ public final class WorldExtract {
         Identifier location = Identifier.tryParse(id);
         return location != null && !ModList.get().isLoaded(location.getNamespace())
                 && (OPTIONAL_DECORATION_MODS.contains(location.getNamespace())
-                || LEGACY_INTEGRATION_MODS.contains(location.getNamespace()));
+                || REMOVED_INTEGRATION_MODS.contains(location.getNamespace()));
+    }
+
+    /**
+     * 快照里按设计不会出现在放置结果中的内容，只认两类：未安装的可选装饰模组与旧联动模组的，以及本模组不再注册的实体。
+     * 除此之外的内容即使注册表里没有也留在预期里，让比对失败。
+     */
+    private static boolean skippedByDesign(String id) {
+        return absentOptional(id) || UNREGISTERED_OWN_ENTITIES.contains(id);
     }
 
     /** 本模组模板对应的拼图片（原版补充片不参与快照比对）。 */
@@ -96,8 +108,8 @@ public final class WorldExtract {
 
     /**
      * 已放置的本模组模板在快照里的预期内容合集。
-     * 快照是改模板时的基准，记着模板文件里的全部内容；其中注册表里已经没有的方块、物品、实体与效果
-     * （旧联动模组的，以及本模组删掉的）放置时被跳过，比对前先从预期里去掉。
+     * 快照是改模板时的基准，记着模板文件里的全部内容；其中旧联动模组的方块、物品、实体与效果
+     * 以及本模组不再注册的实体放置时被跳过，比对前先从预期里去掉。
      */
     public static StructureSnapshots.Template expected(StructureStage.Placed placed) {
         Set<String> special = new TreeSet<>();
@@ -107,7 +119,7 @@ public final class WorldExtract {
         for (StructureStage.Piece piece : ownPieces(placed)) {
             StructureSnapshots.Template template = StructureSnapshots.TEMPLATES.get(piece.template());
             template.specialBlocks().stream()
-                    .filter(block -> block.equals(MAID_BED) || !absentOptional(block) && registered(BuiltInRegistries.BLOCK, block))
+                    .filter(block -> !skippedByDesign(block))
                     .forEach(special::add);
             List<String> templateContainers = new ArrayList<>(template.containers());
             for (String[] change : LEGACY_POTION_STANDS.getOrDefault(piece.template(), List.of())) {
@@ -115,16 +127,11 @@ public final class WorldExtract {
                     templateContainers.add(change[1]);
                 }
             }
-            templateContainers.stream().map(WorldExtract::registeredContainer).filter(Objects::nonNull).forEach(containers::add);
-            template.entities().stream().map(WorldExtract::registeredEntity).filter(Objects::nonNull).forEach(entities::add);
-            template.maids().stream().map(WorldExtract::registeredMaid).forEach(maids::add);
+            templateContainers.stream().map(WorldExtract::placedContainer).filter(Objects::nonNull).forEach(containers::add);
+            template.entities().stream().map(WorldExtract::placedEntity).filter(Objects::nonNull).forEach(entities::add);
+            template.maids().stream().map(WorldExtract::placedMaid).forEach(maids::add);
         }
         return new StructureSnapshots.Template(List.copyOf(special), containers, entities, maids);
-    }
-
-    private static boolean registered(Registry<?> registry, String id) {
-        Identifier location = Identifier.tryParse(id);
-        return location != null && registry.containsKey(location);
     }
 
     /** 逗号分隔的列表里只留下 keep 认可的项。 */
@@ -132,10 +139,10 @@ public final class WorldExtract {
         return Arrays.stream(list.split(",")).filter(keep).collect(Collectors.joining(","));
     }
 
-    /** 容器签名里去掉未注册的物品；容器方块未注册，或固定物品一件不剩时返回 null（放置后不会有这一条）。 */
-    private static String registeredContainer(String signature) {
+    /** 容器签名里去掉按设计跳过的物品；容器方块按设计跳过，或固定物品一件不剩时返回 null（放置后不会有这一条）。 */
+    private static String placedContainer(String signature) {
         int separator = signature.indexOf('|');
-        if (!registered(BuiltInRegistries.BLOCK, signature.substring(0, separator))) {
+        if (skippedByDesign(signature.substring(0, separator))) {
             return null;
         }
         String itemsMark = "|items=";
@@ -143,25 +150,25 @@ public final class WorldExtract {
             return signature;
         }
         String items = keepListed(signature.substring(separator + itemsMark.length()),
-                item -> registered(BuiltInRegistries.ITEM, item.substring(0, item.lastIndexOf('*'))));
+                item -> !skippedByDesign(item.substring(0, item.lastIndexOf('*'))));
         return items.isEmpty() ? null : signature.substring(0, separator) + itemsMark + items;
     }
 
-    /** 实体签名里去掉未注册的展示物品与装备；实体类型未注册时返回 null（放置时被跳过）。 */
-    private static String registeredEntity(String signature) {
+    /** 实体签名里去掉按设计跳过的展示物品与装备；实体类型按设计跳过时返回 null。 */
+    private static String placedEntity(String signature) {
         String[] parts = signature.split("\\|");
-        if (!registered(BuiltInRegistries.ENTITY_TYPE, parts[0])) {
+        if (skippedByDesign(parts[0])) {
             return null;
         }
         StringBuilder out = new StringBuilder(parts[0]);
         for (int i = 1; i < parts.length; i++) {
             String part = parts[i];
             if (part.startsWith("item=")) {
-                if (registered(BuiltInRegistries.ITEM, part.substring("item=".length()))) {
+                if (!skippedByDesign(part.substring("item=".length()))) {
                     out.append('|').append(part);
                 }
             } else if (part.startsWith("gear=")) {
-                String gear = keepListed(part.substring("gear=".length()), item -> registered(BuiltInRegistries.ITEM, item));
+                String gear = keepListed(part.substring("gear=".length()), item -> !skippedByDesign(item));
                 if (!gear.isEmpty()) {
                     out.append("|gear=").append(gear);
                 }
@@ -172,18 +179,18 @@ public final class WorldExtract {
         return out.toString();
     }
 
-    /** 女仆的手持、护甲、背包、饰品、饰品上的法术列表与效果里去掉未注册的项；手持与护甲按槽位排列，去掉的位置留空。 */
-    private static Map<String, String> registeredMaid(Map<String, String> maid) {
+    /** 女仆的手持、护甲、背包、饰品与效果里去掉按设计跳过的项；手持与护甲按槽位排列，去掉的位置留空。 */
+    private static Map<String, String> placedMaid(Map<String, String> maid) {
         Map<String, String> out = new LinkedHashMap<>(maid);
         for (String field : List.of("hand", "armor")) {
             out.computeIfPresent(field, (key, value) -> Arrays.stream(value.split(",", -1))
-                    .map(item -> registered(BuiltInRegistries.ITEM, item) ? item : "").collect(Collectors.joining(",")));
+                    .map(item -> skippedByDesign(item) ? "" : item).collect(Collectors.joining(",")));
         }
         for (String field : List.of("inventory", "baubles")) {
             out.computeIfPresent(field, (key, value) -> keepListed(value,
-                    slot -> registered(BuiltInRegistries.ITEM, slot.substring(slot.indexOf(':') + 1))));
+                    slot -> !skippedByDesign(slot.substring(slot.indexOf(':') + 1))));
         }
-        out.computeIfPresent("effects", (key, value) -> keepListed(value, effect -> registered(BuiltInRegistries.MOB_EFFECT, effect)));
+        out.computeIfPresent("effects", (key, value) -> keepListed(value, effect -> !skippedByDesign(effect)));
         return out;
     }
 

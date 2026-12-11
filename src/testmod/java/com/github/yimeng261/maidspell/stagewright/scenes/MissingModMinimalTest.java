@@ -55,6 +55,13 @@ class MissingModMinimalTest {
                     "minecraft:glowstone_dust", "minecraft:blaze_powder", "touhou_little_maid:power_point"));
 
 
+    @DisplayName("精灵秘境用到的丛林神庙战利品表在不装 Spell Engine 时可达物品与快照一致")
+    @Test
+    void jungleTempleLootMatchesSnapshot(Game game, Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.sky(game, plot, reporter);
+        ctx.run(() -> LootTest.checkTable(ctx, "elven_realm", LootTest.JUNGLE_TEMPLE));
+    }
+
     @DisplayName("只装车万女仆时本模组的数据加载没有错误")
     @Test
     void noDataLoadErrors(Game game, Plot plot, TestReporter reporter) {

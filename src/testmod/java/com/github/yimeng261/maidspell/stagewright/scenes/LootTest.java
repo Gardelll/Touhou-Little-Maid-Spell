@@ -31,6 +31,9 @@ class LootTest {
     private static final Set<String> WITHDRAWN_GROUPS = Set.of("fairy_maid_cafe", "yin_yang_altar",
             "enchantress_footsteps_graveyard", "entities");
 
+    /** Spell Engine 会往这张原版表里加法术卷轴，它的可达物品放到不装 Spell Engine 的场景里比对。 */
+    static final String JUNGLE_TEMPLE = "minecraft:chests/jungle_temple";
+
     /** 逐组检查：表已加载，可达物品与快照里仍然注册的物品一致；每项断言的说明里带表名。 */
     @DisplayName("每个结构的战利品表都已加载，可达物品与快照一致")
     @Test
@@ -44,14 +47,20 @@ class LootTest {
     }
 
     private static void checkTables(Stage ctx, String group, List<String> tables) {
-        MinecraftServer server = ctx.server();
         for (String table : tables) {
-            boolean exists = LootReach.lootExists(server, table);
-            ctx.check(exists).as(group + " 的战利品表 " + table + " 已加载").isTrue();
-            if (exists) {
-                Checks.sameSet(ctx, table + " 可达物品", registered(LootSnapshots.REACHABLE.get(table)),
-                        LootReach.reachable(server, table));
+            if (!table.equals(JUNGLE_TEMPLE)) {
+                checkTable(ctx, group, table);
             }
+        }
+    }
+
+    static void checkTable(Stage ctx, String group, String table) {
+        MinecraftServer server = ctx.server();
+        boolean exists = LootReach.lootExists(server, table);
+        ctx.check(exists).as(group + " 的战利品表 " + table + " 已加载").isTrue();
+        if (exists) {
+            Checks.sameSet(ctx, table + " 可达物品", registered(LootSnapshots.REACHABLE.get(table)),
+                    LootReach.reachable(server, table));
         }
     }
 

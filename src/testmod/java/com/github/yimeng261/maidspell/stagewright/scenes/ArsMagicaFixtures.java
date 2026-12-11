@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.stagewright.scenes;
 
+import at.minecraftschurli.mods.arsmagicalegacy.api.constants.AMRegistries;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.Spell;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellDataComponentMap;
 import at.minecraftschurli.mods.arsmagicalegacy.api.spell.SpellGrammar;
@@ -9,6 +10,7 @@ import at.minecraftschurli.mods.arsmagicalegacy.init.AMDataComponents;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMItems;
 import at.minecraftschurli.mods.arsmagicalegacy.init.AMSpells;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ItemLike;
@@ -57,6 +59,16 @@ final class ArsMagicaFixtures {
     static Spell mixedBlessing() {
         return spell(List.of(AMSpells.PROJECTILE.get()),
                 List.of(AMSpells.HEAL.get(), AMSpells.REGENERATION.get(), AMSpells.SLOWNESS.get()));
+    }
+
+    /** 自身加闪现：女仆放出来只会把自己往前传走。 */
+    static Spell selfBlink() {
+        return spell(List.of(AMSpells.SELF.get()), List.of(AMSpells.BLINK.get()));
+    }
+
+    /** 这个注册名对应着一个已注册的法术部件。 */
+    static boolean isSpellPart(String id) {
+        return AMRegistries.SPELL_PARTS.containsKey(Identifier.parse(id));
     }
 
     static Spell spell(List<SpellPart> shape, List<SpellPart> grammar) {

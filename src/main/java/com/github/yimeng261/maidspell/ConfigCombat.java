@@ -41,11 +41,31 @@ final class ConfigCombat {
             .comment("远程任务攻击间隔 (默认: 5 tick，即 0.25 秒)",
                     "Minimum ticks between two attacks in a far task (default 5 ticks = 0.25 seconds).")
             .defineInRange("farAttackInterval", 5, 1, 100);
+    /**
+     * 预置的条目都是 Ars Magica: Legacy 的法术部件：女仆挑法术时不判断该不该放，
+     * 这些部件会把她自己传走、招来不分敌我的闪电，或在战斗里毫无作用。
+     */
+    private static final List<String> DEFAULT_SPELL_BLACKLIST = List.of(
+            "arsmagicalegacy:blink",
+            "arsmagicalegacy:recall",
+            "arsmagicalegacy:random_teleport",
+            "arsmagicalegacy:transplace",
+            "arsmagicalegacy:divine_intervention",
+            "arsmagicalegacy:ender_intervention",
+            "arsmagicalegacy:storm",
+            "arsmagicalegacy:light",
+            "arsmagicalegacy:daylight",
+            "arsmagicalegacy:moonrise",
+            "arsmagicalegacy:banish_rain");
     private static final ModConfigSpec.ConfigValue<List<? extends String>> SPELL_BLACKLIST = BUILDER
             .comment("女仆不施放列表中的法术；可填完整 id 或 regex: 前缀的正则",
-                    "Maids will not cast listed spells. Use full ids or regex: patterns.")
+                    "Ars Magica: Legacy 的法术没有 id，按法术部件的 id 匹配：含有任一被列部件的法术整个不施放",
+                    "默认预置了它的传送类部件（会把女仆自己传走）、风暴，以及照明、改时间、驱雨这些没有战斗意义的部件",
+                    "Maids will not cast listed spells. Use full ids or regex: patterns.",
+                    "Ars Magica: Legacy spells have no id and are matched by spell part id: a spell containing any listed part is not cast.",
+                    "The defaults list its teleport parts (they would carry the maid away), Storm, and the utility parts Light, Daylight, Moonrise and Banish Rain.")
             .defineListAllowEmpty(List.of("spellBlacklist"),
-                    List::of,
+                    () -> DEFAULT_SPELL_BLACKLIST,
                     obj -> obj instanceof String);
     private static final ModConfigSpec.BooleanValue POWERFUL_FRIENDLY_FIRE_PROTECTION = BUILDER
             .comment("强力防友伤：阻止绕过普通伤害事件的友方伤害，包括强制写入生命值 (默认: 关闭)",

@@ -16,6 +16,8 @@ import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBrid
 import com.github.yimeng261.maidspell.compat.arsmagicalegacy.ArsMagicaLegacyBridge.MaidSpell;
 import com.github.yimeng261.maidspell.spell.manager.SpellBookManager;
 import com.github.yimeng261.maidspell.spell.providers.ArsMagicaLegacyProvider;
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.toml.TomlFormat;
 import com.github.yimeng261.maidspell.stagewright.support.Actors;
 import com.github.yimeng261.maidspell.stagewright.support.Owners;
 import com.github.yimeng261.maidspell.stagewright.support.Reflect;
@@ -45,7 +47,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却、不伤主人一方、持续型法术的开始与结束。
+ * Ars Magica: Legacy 适配器：识别法术物品、对敌施法、冷却与黑名单、不伤主人一方、
+ * 持续型法术的开始与结束。
  * 法术用代码拼出来，最简单的三种：法术弹加魔法伤害、光束加魔法伤害、带范围与点燃的法术弹。
  */
 @DisplayName("Ars Magica: Legacy 适配器")
@@ -185,6 +188,40 @@ class ArsMagicaLegacyTest {
             Config.spellBlacklist = List.of(ArsMagicaFixtures.IGNITION, "regex:arsmagicalegacy:beam\\|.*");
             castAt(provider, maid, zombie);
             ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, ArsMagicaFixtures.BOLT_ID)).as("黑名单只列了别的部件时施放了法术").isTrue();
+        });
+    }
+
+    @DisplayName("默认法术黑名单预置了传送类、风暴与纯功能部件：女仆不施放自身闪现，清空黑名单后才会施放")
+    @Test
+    void defaultBlacklistBlocksSelfTeleport(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        ISpellBookProvider<?, ?> provider = SpellFixtures.provider(ctx, MOD);
+        CommentedConfig defaults = TomlFormat.instance().createConfig();
+        Config.COMBAT_SPEC.correct(defaults);
+        List<String> preset = List.copyOf(defaults.<List<String>>get("combat.spellBlacklist"));
+        ctx.check(preset).as("配置文件里法术黑名单的默认值").isEqualTo(List.of(
+                "arsmagicalegacy:blink", "arsmagicalegacy:recall", "arsmagicalegacy:random_teleport",
+                "arsmagicalegacy:transplace", "arsmagicalegacy:divine_intervention", "arsmagicalegacy:ender_intervention",
+                "arsmagicalegacy:storm",
+                "arsmagicalegacy:light", "arsmagicalegacy:daylight", "arsmagicalegacy:moonrise", "arsmagicalegacy:banish_rain"));
+        ctx.run(() -> preset.forEach(entry -> ctx.check(ArsMagicaFixtures.isSpellPart(entry))
+                .as("预置条目 " + entry + " 是已注册的法术部件").isTrue()));
+
+        String blinkId = "arsmagicalegacy:self|arsmagicalegacy:blink";
+        Mob zombie = ctx.get(() -> Actors.spawn(ctx, "minecraft:zombie", 0, 0, 5, true));
+        EntityMaid maid = caster(ctx, provider, ArsMagicaFixtures.spellItem(ArsMagicaFixtures.selfBlink()));
+        List<String> original = Config.spellBlacklist;
+        ctx.cleanup(() -> Config.spellBlacklist = original);
+        ctx.run(() -> {
+            double startZ = maid.getZ();
+            Config.spellBlacklist = preset;
+            castAt(provider, maid, zombie);
+            ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, blinkId)).as("默认黑名单下施放了自身闪现").isFalse();
+            ctx.check(maid.getZ()).as("默认黑名单下女仆的位置").isCloseTo(startZ, 1e-6);
+            Config.spellBlacklist = List.of();
+            castAt(provider, maid, zombie);
+            ctx.check(MaidSpellHooks.isOnCooldown(maid, MOD, blinkId)).as("清空黑名单后施放了自身闪现").isTrue();
+            ctx.check(Math.abs(maid.getZ() - startZ)).as("清空黑名单后女仆被自己的闪现带走的距离").isGreaterThan(1.0);
         });
     }
 

@@ -20,13 +20,13 @@
   self-teleporting parts such as Blink, Recall and Random Teleport, Storm, and pure utility parts such as light, time
   and weather
 
-- 新增 Spell Engine 兼容（1.10.9 及以上），适用于 Wizards、Paladins & Priests 等以 Spell Engine 为前置的模组：女仆可使用主手、副手或背包里带法术的法杖、剑、法术书等物品，支持瞬发、吟唱与引导法术；蓄力法术、近战挥砍、射箭类与被动法术不会施放。施法不消耗符文与耐久；冷却取法术自带的冷却，自带冷却为 0 的法术按它的吟唱时长计冷却，最短 1 秒。女仆施法时有吟唱姿势、循环吟唱声与光束表现。女仆的法术不伤害主人与友军 /
+- 新增 Spell Engine 兼容（1.10.9 及以上），适用于 Wizards、Paladins & Priests 等以 Spell Engine 为前置的模组：女仆可使用主手、副手或背包里带法术的法杖、剑、法术书等物品，支持瞬发、吟唱与引导法术；蓄力法术、近战挥砍、射箭类与被动法术不会施放。施法不消耗符文与耐久；冷却取法术自带的冷却，自带冷却为 0 的法术按它的吟唱时长计冷却（与玩家读条一样计入女仆的急速属性），最短 1 秒。女仆施法时有吟唱姿势、循环吟唱声与光束表现。女仆的法术不伤害主人与友军 /
   Added Spell Engine compatibility (1.10.9 or newer), covering Wizards, Paladins & Priests and other mods built on
   Spell Engine: maids use staves, swords, spell books and other items that carry spells in their main hand, offhand
   or backpack, and cast instant spells, spells with a cast time and channelled spells; charge-type spells, melee
   swings, bow spells and passive spells are not cast. Casting spends no runes or durability; the cooldown is the
-  spell's own, and a spell whose own cooldown is 0 gets a cooldown equal to its cast time, never shorter than
-  1 second. Maids show a casting pose, the looping cast sound and beams while casting. A maid's spells never damage
+  spell's own, and a spell whose own cooldown is 0 gets a cooldown equal to its cast time (shortened by the maid's haste
+  attribute, as the cast bar is for players), never shorter than 1 second. Maids show a casting pose, the looping cast sound and beams while casting. A maid's spells never damage
   her owner or allies
 
 - 法术超限核心的互斥规则改为按法术模组划分：未装备时，同一个法术模组的法术物品女仆只认一件（Ars Magica: Legacy 的法术物品、法术书与奥术法术书合计一件，Spell Engine 的法杖、剑与法术书合计一件，两个模组之间互不影响）；装备后不受限制。戴上或摘下核心时立即重新清点：戴上后同一模组的其余法术物品马上可用，摘下后每个模组只留主手、副手、背包顺序里最靠前的一件 /

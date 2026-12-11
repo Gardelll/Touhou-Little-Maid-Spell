@@ -278,22 +278,24 @@ public final class MaidSpellEngineCastController {
     }
 
     /**
-     * 一次生效的施法该写入的冷却。法术自己没有冷却时拿它声明的吟唱时长顶上：这类法术对玩家靠读条限速，
-     * 取不计急速的声明值，女仆的施法频率才不随急速属性浮动。
+     * 一次生效的施法该写入的冷却。法术自己没有冷却时拿它的吟唱时长顶上：这类法术对玩家靠读条限速，
+     * 所以取 Spell Engine 给读条算出的时长，与玩家一样计入施法者的急速属性。
      *
      * @param progress 读条走完的比例，只影响按比例冷却的法术
      */
     public static int cooldownTicks(LivingEntity caster, Holder<Spell> entry, float progress) {
         Spell spell = entry.value();
         float seconds = SpellParameters.getCooldownDuration(caster, entry);
+        int ticks = 0;
         if (seconds > 0) {
             if (spell.cost.cooldown.proportional) {
                 seconds *= Math.clamp(progress, 0F, 1F);
             }
+            ticks = Math.round(seconds * 20F);
         } else if (spell.active != null && spell.active.cast != null) {
-            seconds = spell.active.cast.duration;
+            ticks = SpellParameters.getCastTimeDetails(caster, spell).length();
         }
-        return Math.max(Math.round(seconds * 20F), MINIMUM_COOLDOWN_TICKS);
+        return Math.max(ticks, MINIMUM_COOLDOWN_TICKS);
     }
 
     private static void applyMinimumCooldown(EntityMaid maid, MaidCastPlan castPlan) {

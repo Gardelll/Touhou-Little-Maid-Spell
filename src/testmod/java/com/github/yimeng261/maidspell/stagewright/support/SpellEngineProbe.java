@@ -1,8 +1,11 @@
 package com.github.yimeng261.maidspell.stagewright.support;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.yimeng261.maidspell.compat.spell_engine.MaidSpellEngineCastController;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.spell_engine.api.spell.registry.SpellRegistry;
 import net.spell_engine.internals.casting.SpellCast;
 import net.spell_engine.internals.casting.SpellCaster;
 import net.spell_engine.internals.target.EntityRelations;
@@ -32,5 +35,12 @@ public final class SpellEngineProbe {
     /** Spell Engine 敌我表里 attacker 对 target 的关系名 */
     public static String relation(LivingEntity attacker, Entity target) {
         return EntityRelations.getRelation(attacker, target).name();
+    }
+
+    /** 施法者完整放完一次 spellId 后该写入的冷却 tick；法术没有注册时抛出 */
+    public static int cooldownTicks(LivingEntity caster, String spellId) {
+        var spell = SpellRegistry.from(caster.level()).get(Identifier.parse(spellId))
+                .orElseThrow(() -> new IllegalArgumentException("没有注册法术 " + spellId));
+        return MaidSpellEngineCastController.cooldownTicks(caster, spell, 1F);
     }
 }

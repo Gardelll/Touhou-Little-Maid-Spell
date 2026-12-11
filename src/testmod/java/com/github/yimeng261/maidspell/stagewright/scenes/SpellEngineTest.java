@@ -56,6 +56,7 @@ class SpellEngineTest {
     private static final String CIRCLE_OF_HEALING = "paladins:circle_of_healing";
     private static final String SPELL_BOOK = "spell_engine:spell_book";
     private static final String OVERLIMIT_CORE = "touhou_little_maid_spell:spell_overlimit_core";
+    private static final String HASTE_ATTRIBUTE = "spell_power:haste";
     private static final String ROCK_CRYSTAL = "touhou_little_maid_spell:rock_crystal";
     private static final String FROZEN = "wizards:frozen";
     /** 女仆索敌、走位到施法距离、读条并打出第一发的上限 */
@@ -275,6 +276,41 @@ class SpellEngineTest {
             int expected = (int) Math.round(30 * Config.coolDownMultiplier);
             ctx.check(remaining).as("奥秘冲击的剩余冷却（吟唱 1.5 秒折算）").isBetween(expected - 6, expected);
             ctx.check(group).as("共享冷却组的剩余冷却").isBetween(expected - 6, expected);
+            ctx.check(enemy[0].getHealth() < enemy[0].getMaxHealth()).as("敌人掉血").isTrue();
+        });
+    }
+
+    /** 急速 125 时读条是声明值的 1/1.25，折算出的冷却跟着缩短；急速 300 时折算值低于下限，按下限算。 */
+    @DisplayName("折算冷却计入女仆的急速属性：急速 125 时奥秘冲击冷却 24 tick；急速 300 时不低于 20 tick")
+    @Test
+    void zeroCooldownSpellCooldownFollowsHaste(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -2, 0, -2);
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 8, 0);
+            EntityMaid placed = Owners.maid(ctx, owner, 0, 0, 0);
+            var haste = placed.getAttribute(BuiltInRegistries.ATTRIBUTE.get(Identifier.parse(HASTE_ATTRIBUTE))
+                    .orElseThrow(() -> ctx.fail("没有注册属性 " + HASTE_ATTRIBUTE)));
+            if (haste == null) {
+                throw ctx.fail("女仆没有属性 " + HASTE_ATTRIBUTE);
+            }
+            ctx.check(haste.getValue()).as("女仆急速属性的默认值").isEqualTo(100.0);
+            ctx.check(SpellEngineProbe.cooldownTicks(placed, ARCANE_BLAST)).as("急速 100 时的折算冷却").isEqualTo(30);
+            haste.setBaseValue(300);
+            ctx.check(SpellEngineProbe.cooldownTicks(placed, ARCANE_BLAST)).as("急速 300 时的折算冷却（下限）").isEqualTo(20);
+            haste.setBaseValue(125);
+            ctx.check(SpellEngineProbe.cooldownTicks(placed, ARCANE_BLAST)).as("急速 125 时的折算冷却").isEqualTo(24);
+            SpellFixtures.equip(ctx, SpellFixtures.provider(ctx, MOD_ID), placed, SpellEngineFixtures.staff(ctx, ARCANE_STAFF, ARCANE_BLAST));
+            SpellFixtures.assign(ctx, placed, SpellCombatFarTask.UID);
+            return placed;
+        });
+        SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, ARCANE_BLAST, FIRST_CAST_TICKS);
+        ctx.run(() -> {
+            int remaining = MaidSpellHooks.getCooldownRemaining(maid, MOD_ID, ARCANE_BLAST);
+            ctx.record("cooldownRemaining", remaining);
+            int expected = (int) Math.round(24 * Config.coolDownMultiplier);
+            ctx.check(remaining).as("急速 125 的女仆施放奥秘冲击后的剩余冷却").isBetween(expected - 6, expected);
             ctx.check(enemy[0].getHealth() < enemy[0].getMaxHealth()).as("敌人掉血").isTrue();
         });
     }

@@ -72,7 +72,6 @@ public class MaidSpellCreativeTab {
             .withTabsBefore(MAID_SPELL_BAUBLE_TAB.getKey())
             .displayItems((parameters, output) -> {
                 // 材料与道具
-                output.accept(MaidSpellItems.NEBULA_CORE.get());
                 output.accept(MaidSpellItems.WIND_SEEKING_BELL.get());
                 output.accept(MaidSpellItems.RETREAT_IMPRINT.get());
                 output.accept(MaidSpellItems.STARWATCH_COMPASS.get());

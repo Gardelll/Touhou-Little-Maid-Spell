@@ -117,6 +117,8 @@ public abstract class ISpellBookProvider<T extends IMaidSpellData, S> {
      * 法术书的互斥组：同一互斥组的法术书女仆只能带一本，不同互斥组的可以同时带，装备法术超限核心后不限。
      * 默认返回 null，表示按物品类判断（同类或有继承关系的只能带一本）；
      * 同一个物品类里要区分多种法术书、或不同物品类要算作一种时重写
+     *
+     * @since API 2
      */
     public String getExclusiveGroup(ItemStack spellBook) {
         return null;

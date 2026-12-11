@@ -95,6 +95,7 @@ public abstract class IMaidSpellData {
      * 已带的某本书没有互斥组时，与那一本之间仍按物品类判断。
      *
      * @param exclusiveGroup 取一本法术书的互斥组，通常是 {@link ISpellBookProvider#getExclusiveGroup}
+     * @since API 2
      */
     public void addSpellBook(ItemStack spellBook, EntityMaid maid, Function<ItemStack, String> exclusiveGroup) {
         if (spellBook == null || spellBook.isEmpty()) {

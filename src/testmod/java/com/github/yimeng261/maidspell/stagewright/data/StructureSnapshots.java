@@ -119,7 +119,7 @@ public final class StructureSnapshots {
                 "touhou_little_maid:chair",
                 "touhou_little_maid:maid|gear=minecraft:glow_berries"),
             List.of(
-                Map.ofEntries(Map.entry("model_id", "geckolib:rice_cake_fox"), Map.entry("favorability", "102"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:small_backpack"), Map.entry("scheduleMode", "DAY"), Map.entry("hand", "minecraft:glow_berries,"), Map.entry("armor", ",,,"), Map.entry("inventory", "0:irons_spellbooks:gold_spell_book,1:irons_spellbooks:artificer_cane,2:minecraft:sweet_berries,6:farmersdelight:iron_knife"), Map.entry("baubles", "2:touhou_little_maid_spell:blue_note"), Map.entry("blueNoteSpells", ""), Map.entry("effects", "")))));
+                Map.ofEntries(Map.entry("model_id", "geckolib:rice_cake_fox"), Map.entry("favorability", "102"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:small_backpack"), Map.entry("scheduleMode", "DAY"), Map.entry("hand", "minecraft:glow_berries,"), Map.entry("armor", ",,,"), Map.entry("inventory", "0:irons_spellbooks:gold_spell_book,1:irons_spellbooks:artificer_cane,2:minecraft:sweet_berries,6:farmersdelight:iron_knife"), Map.entry("baubles", ""), Map.entry("blueNoteSpells", ""), Map.entry("effects", "")))));
         TEMPLATES.put("touhou_little_maid_spell:cherry_cabin_without_iss", new Template(
             List.of(
                 "farmersdelight:apple_pie",
@@ -219,7 +219,7 @@ public final class StructureSnapshots {
                 "touhou_little_maid:chair",
                 "touhou_little_maid:maid|gear=minecraft:glow_berries"),
             List.of(
-                Map.ofEntries(Map.entry("model_id", "geckolib:rice_cake_fox"), Map.entry("favorability", "102"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:small_backpack"), Map.entry("scheduleMode", "DAY"), Map.entry("hand", "minecraft:glow_berries,"), Map.entry("armor", ",,,"), Map.entry("inventory", "2:minecraft:sweet_berries,6:farmersdelight:iron_knife"), Map.entry("baubles", "2:touhou_little_maid_spell:blue_note"), Map.entry("blueNoteSpells", ""), Map.entry("effects", "")))));
+                Map.ofEntries(Map.entry("model_id", "geckolib:rice_cake_fox"), Map.entry("favorability", "102"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:small_backpack"), Map.entry("scheduleMode", "DAY"), Map.entry("hand", "minecraft:glow_berries,"), Map.entry("armor", ",,,"), Map.entry("inventory", "2:minecraft:sweet_berries,6:farmersdelight:iron_knife"), Map.entry("baubles", ""), Map.entry("blueNoteSpells", ""), Map.entry("effects", "")))));
         TEMPLATES.put("touhou_little_maid_spell:elven_realm/elven_realm_1", new Template(
             List.of(
                 "irons_spellbooks:alchemist_cauldron",
@@ -1221,7 +1221,7 @@ public final class StructureSnapshots {
                 "touhou_little_maid:chair",
                 "touhou_little_maid:maid|gear=irons_spellbooks:artificer_cane,irons_spellbooks:netherite_mage_boots,irons_spellbooks:netherite_mage_chestplate,irons_spellbooks:netherite_mage_helmet,irons_spellbooks:netherite_mage_leggings"),
             List.of(
-                Map.ofEntries(Map.entry("model_id", "geckolib:winefox_magical_3b7aba412b5ededbab0780e258207bf0"), Map.entry("favorability", "384"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:big_backpack"), Map.entry("scheduleMode", "ALL"), Map.entry("hand", "irons_spellbooks:artificer_cane,"), Map.entry("armor", "irons_spellbooks:netherite_mage_boots,irons_spellbooks:netherite_mage_leggings,irons_spellbooks:netherite_mage_chestplate,irons_spellbooks:netherite_mage_helmet"), Map.entry("inventory", "0:irons_spellbooks:druidic_spell_book,1:irons_spellbooks:amethyst_rapier,2:touhou_little_maid:smart_slab_empty,12:minecraft:dandelion,13:minecraft:poppy,14:minecraft:blue_orchid,15:minecraft:allium,16:minecraft:azure_bluet,17:minecraft:cornflower,18:minecraft:oxeye_daisy,19:minecraft:orange_tulip,20:minecraft:white_tulip,21:minecraft:pink_tulip,22:minecraft:red_tulip,23:minecraft:lily_of_the_valley,24:minecraft:pink_petals,25:minecraft:pink_petals,26:minecraft:pink_petals,27:minecraft:pink_petals,28:minecraft:pink_petals,29:minecraft:pink_petals,30:minecraft:pink_petals,31:minecraft:pink_petals,32:minecraft:pink_petals,33:minecraft:pink_petals,34:minecraft:pink_petals,35:minecraft:pink_petals"), Map.entry("baubles", "7:touhou_little_maid_spell:hairpin,11:touhou_little_maid_spell:quick_chant_ring,12:touhou_little_maid_spell:flow_core,13:touhou_little_maid_spell:blue_note,17:touhou_little_maid_spell:double_heart_chain,22:touhou_little_maid_spell:spell_enhancement_core,27:touhou_little_maid_spell:ender_pocket"), Map.entry("blueNoteSpells", "irons_spellbooks:blessing_of_life,irons_spellbooks:fortify,irons_spellbooks:healing_circle"), Map.entry("effects", "")))));
+                Map.ofEntries(Map.entry("model_id", "geckolib:winefox_magical_3b7aba412b5ededbab0780e258207bf0"), Map.entry("favorability", "384"), Map.entry("sitting", "1"), Map.entry("task", "touhou_little_maid:idle"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:big_backpack"), Map.entry("scheduleMode", "ALL"), Map.entry("hand", "irons_spellbooks:artificer_cane,"), Map.entry("armor", "irons_spellbooks:netherite_mage_boots,irons_spellbooks:netherite_mage_leggings,irons_spellbooks:netherite_mage_chestplate,irons_spellbooks:netherite_mage_helmet"), Map.entry("inventory", "0:irons_spellbooks:druidic_spell_book,1:irons_spellbooks:amethyst_rapier,2:touhou_little_maid:smart_slab_empty,12:minecraft:dandelion,13:minecraft:poppy,14:minecraft:blue_orchid,15:minecraft:allium,16:minecraft:azure_bluet,17:minecraft:cornflower,18:minecraft:oxeye_daisy,19:minecraft:orange_tulip,20:minecraft:white_tulip,21:minecraft:pink_tulip,22:minecraft:red_tulip,23:minecraft:lily_of_the_valley,24:minecraft:pink_petals,25:minecraft:pink_petals,26:minecraft:pink_petals,27:minecraft:pink_petals,28:minecraft:pink_petals,29:minecraft:pink_petals,30:minecraft:pink_petals,31:minecraft:pink_petals,32:minecraft:pink_petals,33:minecraft:pink_petals,34:minecraft:pink_petals,35:minecraft:pink_petals"), Map.entry("baubles", "7:touhou_little_maid_spell:hairpin,11:touhou_little_maid_spell:quick_chant_ring,12:touhou_little_maid_spell:flow_core,17:touhou_little_maid_spell:double_heart_chain,22:touhou_little_maid_spell:spell_enhancement_core,27:touhou_little_maid_spell:ender_pocket"), Map.entry("blueNoteSpells", ""), Map.entry("effects", "")))));
         TEMPLATES.put("touhou_little_maid_spell:hidden_retreat/hidden_retreat_flowers", new Template(
             List.of(),
             List.of(),
@@ -1309,7 +1309,7 @@ public final class StructureSnapshots {
                 "touhou_little_maid_spell:holy_construct",
                 "touhou_little_maid_spell:shadow_assassin|gear=irons_spellbooks:amethyst_rapier,irons_spellbooks:shadowwalker_boots,irons_spellbooks:shadowwalker_leggings"),
             List.of(
-                Map.ofEntries(Map.entry("model_id", "geckolib:winefox_saint"), Map.entry("favorability", "0"), Map.entry("sitting", "1"), Map.entry("task", "maidspell:spell_combat_far"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:empty"), Map.entry("scheduleMode", "ALL"), Map.entry("hand", "irons_spellbooks:magehunter,"), Map.entry("armor", ",,,irons_spellbooks:priest_helmet"), Map.entry("inventory", "0:irons_spellbooks:villager_spell_book"), Map.entry("baubles", "2:touhou_little_maid_spell:blue_note,7:touhou_little_maid_spell:arc_cross"), Map.entry("blueNoteSpells", "irons_spellbooks:blessing_of_life,irons_spellbooks:healing_circle"), Map.entry("effects", "irons_spellbooks:fortify,irons_spellbooks:thunderstorm")))));
+                Map.ofEntries(Map.entry("model_id", "geckolib:winefox_saint"), Map.entry("favorability", "0"), Map.entry("sitting", "1"), Map.entry("task", "maidspell:spell_combat_far"), Map.entry("structureSpawn", "0"), Map.entry("backpack", "touhou_little_maid:empty"), Map.entry("scheduleMode", "ALL"), Map.entry("hand", "irons_spellbooks:magehunter,"), Map.entry("armor", ",,,irons_spellbooks:priest_helmet"), Map.entry("inventory", "0:irons_spellbooks:villager_spell_book"), Map.entry("baubles", ""), Map.entry("blueNoteSpells", ""), Map.entry("effects", "irons_spellbooks:fortify,irons_spellbooks:thunderstorm")))));
         TEMPLATES.put("touhou_little_maid_spell:relic_sanctum/relic_sanctum_2", new Template(
             List.of(),
             List.of(
@@ -1621,7 +1621,7 @@ public final class StructureSnapshots {
                 "irons_spellbooks:deepslate_mithril_ore",
                 "irons_spellbooks:mithril_ore"),
             List.of(
-                "minecraft:barrel|items=irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,touhou_little_maid_spell:star_meteorite*1",
+                "minecraft:barrel|items=irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1,irons_spellbooks:arcane_essence*1",
                 "minecraft:chest|loot=touhou_little_maid_spell:chests/starfall_garden_4"),
             List.of(),
             List.of()));
@@ -1699,7 +1699,7 @@ public final class StructureSnapshots {
                 "minecraft:brown_shulker_box|loot=touhou_little_maid_spell:chests/enchantress_footsteps_village_plains",
                 "minecraft:brown_shulker_box|loot=touhou_little_maid_spell:chests/holy_relic_chapel_2",
                 "minecraft:brown_shulker_box|loot=touhou_little_maid_spell:chests/holy_relic_chapel_2",
-                "minecraft:chest|items=irons_spellbooks:mithril_scrap*1,irons_spellbooks:mithril_scrap*1,irons_spellbooks:mithril_scrap*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,touhou_little_maid_spell:ritual_hilt*1",
+                "minecraft:chest|items=irons_spellbooks:mithril_scrap*1,irons_spellbooks:mithril_scrap*1,irons_spellbooks:mithril_scrap*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1,minecraft:iron_ingot*1",
                 "minecraft:chest|loot=touhou_little_maid_spell:chests/enchantress_footsteps_village_food",
                 "minecraft:chiseled_bookshelf|items=minecraft:book*1,minecraft:book*1,minecraft:book*1",
                 "minecraft:chiseled_bookshelf|items=minecraft:book*1,minecraft:book*1,minecraft:book*1",
@@ -1780,7 +1780,7 @@ public final class StructureSnapshots {
             List.of(),
             List.of(),
             List.of(
-                "touhou_little_maid_spell:stellar_witch|gear=touhou_little_maid_spell:star_witch_hat"),
+                "touhou_little_maid_spell:stellar_witch"),
             List.of()));
         TEMPLATES.put("touhou_little_maid_spell:yin_yang_altar/yin_yang_altar", new Template(
             List.of(

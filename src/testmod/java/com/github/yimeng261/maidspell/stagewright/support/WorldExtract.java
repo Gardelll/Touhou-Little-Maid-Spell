@@ -184,10 +184,6 @@ public final class WorldExtract {
                     slot -> registered(BuiltInRegistries.ITEM, slot.substring(slot.indexOf(':') + 1))));
         }
         out.computeIfPresent("effects", (key, value) -> keepListed(value, effect -> registered(BuiltInRegistries.MOB_EFFECT, effect)));
-        // 法术列表记在法术白名单（blue_note）上，这件饰品未注册时随它一起被跳过
-        if (!registered(BuiltInRegistries.ITEM, Checks.NS + "blue_note")) {
-            out.computeIfPresent("blueNoteSpells", (key, value) -> "");
-        }
         return out;
     }
 

@@ -240,6 +240,11 @@
 
 ### 优化 / Improvements
 
+- 馥郁巧思与梦云水晶的效果黑名单、白名单默认值补上了 Spell Engine 系列模组的状态效果，原有条目保留；没有改动过的旧黑名单会自动补上 /
+  The default effect blacklists and whitelists of Fragrant Ingenuity and the Dreamcloud Crystal now also cover the
+  status effects of the Spell Engine family; existing entries are kept, and blacklists left at their old defaults are
+  updated automatically
+
 - 星之魔女的掌心黑洞等标志性或辅助法术施放失败时，不再改射普通远程攻击 /
   The Stellar Witch no longer falls back to a plain ranged attack when a signature or utility spell such as Palm
   Black Hole fails to cast

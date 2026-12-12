@@ -229,12 +229,6 @@
 
 ### 优化 / Improvements
 
-- 缔结誓约改为按玩家记录：同一位星之魔女可以与多位玩家分别缔约，每人各得一份魂符与蛋糕；一次誓约仪式由最先出示归星的玩家独占，其他玩家不能中途接手；缔约后归星的工具提示以金色显示「星之魔女已缔结了誓约」 /
-  Oaths are now recorded per player: the same Stellar Witch can swear the oath with several players, each receiving
-  their own Soul Spell and cake; a ritual belongs to the first player who presents the Returning Star, and other
-  players cannot take it over midway; once the oath is sworn, the Returning Star's tooltip shows "The Stellar Witch
-  has already sworn her vow" in gold
-
 - 星之魔女的掌心黑洞等标志性或辅助法术施放失败时，不再改射普通远程攻击 /
   The Stellar Witch no longer falls back to a plain ranged attack when a signature or utility spell such as Palm
   Black Hole fails to cast

@@ -142,7 +142,8 @@ public final class SpellEngineBridge {
     /**
      * 按法术的意图与射程决定这一轮能不能施放、对谁施放；不能施放时返回空。
      * <ul>
-     *     <li>伤害法术：敌人在射程内且看得见。近战与远程任务用同一条规则，站位不同，够得着的法术自然不同</li>
+     *     <li>伤害法术：敌人在射程内且看得见。近战与远程任务用同一条规则，站位不同，够得着的法术自然不同；
+     *     以施法者为目标的只放在面前铺开伤害区域的那一种</li>
      *     <li>辅助法术：受益者是女仆自己或主人；纯治疗法术只在有受益者缺血时施放，治缺血比例最高的那一个</li>
      * </ul>
      */
@@ -151,14 +152,13 @@ public final class SpellEngineBridge {
         Spell spell = entry.value();
         String spellId = spellId(entry);
         if (isHarmful(spell)) {
-            if (spell.target.type == Spell.Target.Type.CASTER) {
-                // 只作用于施法者自身的减益不是女仆该主动用的
+            if (enemy == null || !enemy.isAlive()) {
                 return null;
             }
-            if (enemy == null || !enemy.isAlive() || !enemyWithinReach(maid, entry, enemy)) {
-                return null;
-            }
-            return new MaidCastPlan(entry, spellId, enemy, true);
+            boolean reachable = spell.target.type == Spell.Target.Type.CASTER
+                    ? enemyWithinCloudReach(maid, spell, enemy)
+                    : enemyWithinReach(maid, entry, enemy);
+            return reachable ? new MaidCastPlan(entry, spellId, enemy, true) : null;
         }
 
         LivingEntity recipient = isPureHealing(spell) ? chooseWounded(maid, entry) : chooseRecipient(maid, entry);
@@ -171,6 +171,33 @@ public final class SpellEngineBridge {
             reach = SELF_CENTERED_FALLBACK_REACH;
         }
         return maid.distanceToSqr(enemy) <= reach * reach && maid.hasLineOfSight(enemy);
+    }
+
+    /**
+     * 以施法者为目标的伤害法术只有一种是女仆该用的：沿视线在面前铺开伤害区域（冰刺、火墙）。
+     * 敌人落在最远一块区域的外沿以内才放；不铺区域的是只作用于施法者自身的减益，不施放。
+     */
+    private static boolean enemyWithinCloudReach(EntityMaid maid, Spell spell, LivingEntity enemy) {
+        if (spell.deliver.type != Spell.Delivery.Type.CLOUD || spell.deliver.clouds == null) {
+            return false;
+        }
+        double reach = 0;
+        for (Spell.Delivery.Cloud cloud : spell.deliver.clouds) {
+            if (cloud.volume == null) {
+                continue;
+            }
+            double radius = cloud.volume.radius;
+            if (cloud.placement != null) {
+                reach = Math.max(reach, cloud.placement.location_offset_by_look + radius);
+            }
+            if (cloud.additional_placements != null) {
+                for (Spell.EntityPlacement placement : cloud.additional_placements) {
+                    reach = Math.max(reach, placement.location_offset_by_look + radius);
+                }
+            }
+        }
+        reach = Math.min(reach * maid.getScale(), Config.maxSpellRange);
+        return reach > 0 && maid.distanceToSqr(enemy) <= reach * reach && maid.hasLineOfSight(enemy);
     }
 
     /**

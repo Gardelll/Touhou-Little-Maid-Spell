@@ -50,6 +50,7 @@ import static com.github.yimeng261.maidspell.stagewright.scenes.SpellEngineFixtu
 class SpellEngineTest {
     private static final String SCORCH = "wizards:fire_scorch";
     private static final String FROST_NOVA = "wizards:frost_nova";
+    private static final String FROST_SPIKES = "wizards:frost_spikes";
     private static final String ARCANE_BEAM = "wizards:arcane_beam";
     private static final String ARCANE_BLAST = "wizards:arcane_blast";
     private static final String HEAL = "paladins:heal";
@@ -122,6 +123,22 @@ class SpellEngineTest {
             ctx.check(remaining).as("冰霜新星的剩余冷却（法术自带 10 秒）").isBetween(expected - 20, expected);
             ctx.check(enemy[0].getHealth() < enemy[0].getMaxHealth()).as("敌人掉血").isTrue();
         });
+    }
+
+    @DisplayName("远程任务：女仆朝敌人铺出冰刺，敌人掉血，冰刺进入冷却")
+    @Test
+    void laysDamagingCloudsTowardsEnemy(Game game, @Plot.Size(32) @Plot.Centered Plot plot, TestReporter reporter) {
+        Stage ctx = Stage.flat(game, plot, reporter);
+        Mob[] enemy = new Mob[1];
+        EntityMaid maid = ctx.get(() -> {
+            ServerPlayer owner = Owners.visitor(ctx, "TlmsSpellEngineOwner", -2, 0, -2);
+            enemy[0] = SpellEngineFixtures.dummy(ctx, 5, 0);
+            return SpellEngineFixtures.caster(ctx, owner, 0, 0,
+                    SpellEngineFixtures.staff(ctx, FROST_STAFF, FROST_SPIKES), SpellCombatFarTask.UID);
+        });
+        // 冰刺是唯一的法术，远程任务不普攻，敌人掉血只能来自冰刺
+        ctx.await(FIRST_CAST_TICKS, "敌人被冰刺打掉血", () -> enemy[0].getHealth() < enemy[0].getMaxHealth());
+        SpellFixtures.awaitCooldown(ctx, maid, MOD_ID, FROST_SPIKES, 20);
     }
 
     @DisplayName("范围法术不伤主人、主人的狼与主人的另一只女仆，也不给他们上冻结，敌人照常挨打")

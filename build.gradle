@@ -75,8 +75,8 @@ repositories {
 }
 
 base {
-    // 打包制品以 mod_id 命名添加版本后缀
-    archivesName = "$mod_id-$minecraft_version"
+    // 模组版本号的后缀已带游戏版本，文件名里不再另拼一遍
+    archivesName = mod_id
 }
 
 java {
@@ -362,7 +362,8 @@ def getChangelogForVersion(String version) {
     }
 
     def lines = changelogFile.readLines()
-    def versionHeader = "## ${version}"
+    // 更新日志的标题不带游戏版本后缀
+    def versionHeader = '## ' + version.tokenize('+')[0]
     def inVersionSection = false
     def changelog = new StringBuilder()
 

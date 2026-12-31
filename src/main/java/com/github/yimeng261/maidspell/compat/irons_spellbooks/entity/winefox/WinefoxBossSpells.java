@@ -11,6 +11,7 @@ import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -129,7 +130,16 @@ public final class WinefoxBossSpells {
                 return false;
             }
             MagicData magicData = boss.getMagicData();
-            spell.onCast(boss.level(), level, boss, io.redspace.ironsspellbooks.api.spells.CastSource.MOB, magicData);
+            try {
+                spell.onCast(boss.level(), level, boss, io.redspace.ironsspellbooks.api.spells.CastSource.MOB, magicData);
+                if (spell.getCastType() == CastType.CONTINUOUS) {
+                    // 部分 3.x 持续法术只在 tick 钩子中生效，模仿时也要推进第一帧。
+                    magicData.handleCastDuration();
+                    spell.onServerCastTick(boss.level(), level, boss, magicData);
+                }
+            } finally {
+                boss.clearCopiedRecast(spell.getSpellId());
+            }
             boss.castComplete();
             return true;
         } catch (RuntimeException | LinkageError exception) {

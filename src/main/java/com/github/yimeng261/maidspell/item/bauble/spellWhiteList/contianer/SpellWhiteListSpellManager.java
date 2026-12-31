@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.item.bauble.spellWhiteList.contianer;
 
+import com.github.yimeng261.maidspell.compat.irons_spellbooks.IronsSpellbooksDataBridge;
 import com.github.yimeng261.maidspell.item.MaidSpellDataComponents;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -114,7 +115,7 @@ public class SpellWhiteListSpellManager {
         if (stack == null || stack.isEmpty() || !ModList.get().isLoaded("irons_spellbooks")) {
             return false;
         }
-        return IronsSpellbooksBridge.isSpellContainer(stack);
+        return IronsSpellbooksDataBridge.isContainer(stack);
     }
 
     /**
@@ -125,31 +126,11 @@ public class SpellWhiteListSpellManager {
         if (!ModList.get().isLoaded("irons_spellbooks")) {
             return spellIds;
         }
-        IronsSpellbooksBridge.extractSpellIds(scrollHandler, spellIds);
+        for (int i = 0; i < scrollHandler.getSlots(); i++) {
+            ItemStack stack = scrollHandler.getStackInSlot(i);
+            IronsSpellbooksDataBridge.collectSpellIds(stack, spellIds);
+        }
         return spellIds;
-    }
-
-    private static final class IronsSpellbooksBridge {
-        private static boolean isSpellContainer(ItemStack stack) {
-            return io.redspace.ironsspellbooks.api.spells.ISpellContainer.isSpellContainer(stack);
-        }
-
-        private static void extractSpellIds(ItemStackHandler scrollHandler, List<String> spellIds) {
-            for (int i = 0; i < scrollHandler.getSlots(); i++) {
-                ItemStack stack = scrollHandler.getStackInSlot(i);
-                if (!stack.isEmpty() && io.redspace.ironsspellbooks.api.spells.ISpellContainer.isSpellContainer(stack)) {
-                    io.redspace.ironsspellbooks.api.spells.ISpellContainer container =
-                            io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(stack);
-                    if (!container.isEmpty()) {
-                        for (io.redspace.ironsspellbooks.api.spells.SpellSlot spellSlot : container.getAllSpells()) {
-                            if (spellSlot != null && spellSlot.getSpell() != null) {
-                                spellIds.add(spellSlot.getSpell().getSpellId());
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /**

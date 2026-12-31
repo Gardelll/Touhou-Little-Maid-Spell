@@ -1,5 +1,6 @@
 package com.github.yimeng261.maidspell.client.animation;
 
+import com.github.yimeng261.maidspell.compat.irons_spellbooks.Iss4Access;
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.LittleMaidExtension;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.magic.MagicCastingAnimationManager;
@@ -23,7 +24,9 @@ public class MagicAnimationExtension implements ILittleMaid {
     public void addAdditionGeckoMaidLayer(
             com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.GeckoEntityMaidRenderer<? extends net.minecraft.world.entity.Mob> renderer,
             net.minecraft.client.renderer.entity.EntityRendererProvider.Context context) {
-        if (IronsSpellbooksCompat.isLoaded()) {
+        if (Iss4Access.enabled()) {
+            Iss4Access.get().client().layer(renderer, context);
+        } else if (IronsSpellbooksCompat.isLoaded()) {
             renderer.addGeoLayerRenderer(new com.github.yimeng261.maidspell.compat.irons_spellbooks.client.renderer.entity.PalmBlackHoleLocatorLayer<>(renderer, context));
         }
     }
@@ -34,6 +37,10 @@ public class MagicAnimationExtension implements ILittleMaid {
             manager.register(new SpellEngineCastingAnimationProvider());
         }
         if (!IronsSpellbooksCompat.isLoaded()) {
+            return;
+        }
+        if (Iss4Access.enabled()) {
+            Iss4Access.get().client().animations(manager);
             return;
         }
         manager.register(new ISSCastingAnimationProvider());
